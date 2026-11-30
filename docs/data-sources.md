@@ -45,13 +45,13 @@ inventing children. Submit/delete require the full `webmasters` scope and remain
 `first_incomplete_date`/`first_incomplete_hour`) without changing the row shape. Row limits are
 unchanged: at most **25,000 rows per page** and **50,000 rows/day/site/type**.
 
-Only the default web dataset is persisted locally: `type=web`, no filters, `dataState` omitted or
-`final`, `aggregationType` omitted or `auto` (both are Google's documented defaults). Any other
-selector returns rows but writes nothing and reports
-`meta.persistence_skipped=gsc_query_context_not_supported`; the schema 5 metric key has no room for
-a request context, so persisting a different dataset would overwrite the default series. The
-provider itself is bounded too: Search Analytics "does not guarantee to return all data rows but
-rather top ones", so a stored window is the observed response, not a guaranteed complete total.
+All successful GSC queries with a configured store and property are persisted in schema 6 as
+isolated collections identified by a canonical request fingerprint. The row cap, observed count,
+truncation, limitations, requested dimensions and effective aggregation are recorded per collection.
+Only default web requests update the legacy metric tables; new consumers must use collection
+evidence rather than those tables. Search Analytics returns top rows and can omit data: even an
+uncapped response is labelled `provider_limited`, not complete. An exact replay deduplicates;
+partial refreshes never merge missing rows from previous responses.
 
 **Hard rules for this tool**
 

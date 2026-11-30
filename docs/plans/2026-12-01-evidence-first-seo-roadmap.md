@@ -240,6 +240,15 @@ Decision record: `docs/decisions/ADR-0006-gsc-request-context-persistence.md`.
   still stores only what it returned (R11); rows that disappear from a later response keep their old
   values; a `page`/`query` window written by an older release stays ambiguous.
 
+## Milestone 0.16 implementation increment: GSC collection evidence
+
+ADR-0007 introduces schema 6 isolated GSC collection snapshots and a frozen pre-v6 legacy
+archive. This supersedes ADR-0006's non-default persistence containment for the authoritative
+collection store. R1/R10/R11 are addressed for explicit GSC query collections; legacy readers
+remain lossy and are not promoted to authoritative evidence. Weekly report ingestion,
+failed-attempt provenance, indexed row-level analytics, retention and comparable series
+remain follow-ups. No unrelated roadmap components are delivered by this increment.
+
 ## Component decisions
 
 Verdicts are about the proposed component, not the milestone. "Now" means the next release wave.
