@@ -45,6 +45,9 @@ Entry points, in reading order:
 
 ## Decisions, plans and history
 
+Proposed roadmap: [Evidence-first SEO platform](plans/2026-12-01-evidence-first-seo-roadmap.md) —
+review findings, implementation waves, acceptance criteria and verification gates.
+
 | Path | Contents |
 |---|---|
 | [`decisions/`](decisions/) | ADR-0001…ADR-0005; append, never rewrite accepted ADRs |
