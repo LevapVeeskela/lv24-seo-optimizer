@@ -48,7 +48,10 @@
   `errors`, `warnings` and `contents[{type,submitted,indexed}]` (GSC's `indexed` count is deprecated;
   child sitemap URLs of an index are not exposed); `gsc query` forwards `--type`, repeatable
   `--filter`, `--filter-list`, `--data-state`, `--aggregation`, `--search-appearance` and `--branded`,
-  and returns `responseAggregationType` plus incomplete-data `metadata`. Sitemap submit/delete stay
+  and returns `responseAggregationType` plus incomplete-data `metadata`. It persists only the
+  default web dataset; an image/video/news/discover query, filters, fresh data or a different
+  aggregation returns rows but writes nothing and reports `meta.persistence_skipped`, because
+  schema 5 keys cannot store the request context. Sitemap submit/delete stay
   `WRITE_DISABLED` (full `webmasters` scope; the engine signs `webmasters.readonly`).
 - Yandex reads/writes: `yandex indexing --date-from/--date-to` merges the `appeared`/`removed`
   event series and indexing HTTP series per date; `yandex samples --kind indexing|events` pages
