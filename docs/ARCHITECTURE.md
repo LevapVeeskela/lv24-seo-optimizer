@@ -125,6 +125,16 @@ Daily rows and window aggregates live in different tables by construction: a req
 `metric_windows` keyed by its real window, so overlapping windows never overwrite each other.
 A single-dimension `key` is stored raw; multi-dimension keys are JSON-encoded, so dimension values
 containing `|` cannot collide.
+
+Neither key includes the GSC *request context* (search type, filters, data state, aggregation), so
+two different datasets can produce the same primary key. Until a dataset identity exists (roadmap
+R1), `gsc query` persists only the default web dataset and reports
+`meta.persistence_skipped=gsc_query_context_not_supported` for any other selector
+(see [cli.md](cli.md) and [data-sources.md](data-sources.md)). Rows stored by older releases may
+already mix contexts; dimension order still creates a second key for the same dataset, and a capped
+response stores only the rows it returned. These are known limitations of schema 5, not silently
+repaired here.
+
 Migration 2 marks pre-migration **GSC** daily rows (other sources are untouched) with `accuracy=legacy_unknown_granularity`; their
 original window cannot be recovered. Normal daily reads exclude them. Repository callers may
 explicitly use `include_legacy=True` to inspect retained data; no historical rows are deleted.

@@ -207,6 +207,18 @@ together with a `query` filter, as the API requires). The response adds
 `first_incomplete_hour`) when Google returns them, plus the echoed `meta.type`,
 `meta.dataState`, `meta.aggregationType`, `meta.filters` and `meta.filterLists`.
 
+The command also writes the returned rows into the local history (`metric_daily` keyed by day, or
+`metric_windows` keyed by the requested window). Only the **default web dataset** is stored:
+`type=web` (or omitted), no filters or filter lists, `dataState` omitted or `final`, and
+`aggregationType` omitted or `auto` — `final` and `auto` are Google's documented defaults, so an
+explicit request with them is the same data and keeps updating the series. Every other selector
+still returns its rows, but persists nothing: schema 5 keys cannot record the request context, so
+storing an image/video/news/discover query, a filtered subset, fresh (`all`/`hourly_all`) data or a
+different aggregation would overwrite the default series. Such a run sets
+`meta.persistence_skipped=gsc_query_context_not_supported`, leaves `meta.persisted` absent and adds
+a warning that names the selectors (`type=image`, `filters`, `dataState=all`, …). Rows written
+before this guard may already mix contexts; the engine does not claim to repair them.
+
 `gsc inspect` calls URL Inspection for exactly one absolute URL. It returns the full
 `indexStatusResult` mapping (`verdict`, `coverage_state`, `robots_txt_state`, `indexing_state`,
 `last_crawl_time`, `page_fetch_state`, `google_canonical`, `user_canonical`, `canonical`,

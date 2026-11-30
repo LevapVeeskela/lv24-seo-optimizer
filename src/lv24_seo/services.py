@@ -169,6 +169,12 @@ _GSC_AGGREGATIONS: dict[str, str] = {
     "byproperty": "byProperty",
     "bynewsshowcasepanel": "byNewsShowcasePanel",
 }
+# Documented API defaults: `type=web`, `dataState=final` and `aggregationType=auto`. An explicit
+# request with these values addresses the same dataset as omitting them, so it stays persistable.
+_GSC_DEFAULT_DATA_STATE = "final"
+_GSC_DEFAULT_AGGREGATION = "auto"
+# Machine-readable reason on `meta.persistence_skipped` (docs/cli.md, roadmap R1).
+_GSC_PERSISTENCE_SKIPPED = "gsc_query_context_not_supported"
 # Dimensions accepted in dimensionFilterGroups[].filters[] and filterLists[].
 _GSC_FILTER_DIMENSIONS: frozenset[str] = frozenset(
     {"country", "device", "page", "query", "searchAppearance", "brandedClassification"}
@@ -981,10 +987,22 @@ class SeoService:
             meta["filterLists"] = query_filter_lists
 
         property_id = _gsc_property(result, self._config)
+        reasons = _gsc_context_reasons(
+            query_type, query_filters, query_filter_lists, state, aggregation_type
+        )
         if self._store is None:
             warnings.append("store: not configured; rows were not stored")
         elif not property_id:
             warnings.append("gsc: property missing; rows were not stored")
+        elif reasons:
+            # The schema v5 metric keys cannot tell one request context from another, so a
+            # non-default query would overwrite the default series. Persist nothing until a
+            # dataset identity exists (roadmap R1); the rows stay readable in this response.
+            meta["persistence_skipped"] = _GSC_PERSISTENCE_SKIPPED
+            warnings.append(
+                f"gsc: query context not persisted ({', '.join(reasons)}); "
+                "stored history accepts only the default web query"
+            )
         else:
             meta["persisted"] = self._persist_gsc(rows, dims, first, last, property_id)
 
@@ -5567,6 +5585,34 @@ def _gsc_aggregation(value: str) -> str:
             next_action=f"pass one of: {', '.join(sorted(set(_GSC_AGGREGATIONS.values())))}",
         )
     return canonical
+
+
+def _gsc_context_reasons(
+    query_type: str,
+    filters: Sequence[Mapping[str, Any]],
+    filter_lists: Sequence[Mapping[str, Any]],
+    data_state: str,
+    aggregation_type: str,
+) -> list[str]:
+    """Name the selectors that make this request a different dataset than the default query.
+
+    ``type=web``, ``dataState=final`` and ``aggregationType=auto`` are the documented API
+    defaults (developers.google.com/webmaster-tools/v1/searchanalytics/query), so an explicit
+    request with them addresses the same rows as omitting them and can still be persisted.
+    Every other selector reshapes the rows; schema v5 metric keys cannot record it.
+    """
+    reasons: list[str] = []
+    if query_type != "web":
+        reasons.append(f"type={query_type}")
+    if filters:
+        reasons.append("filters")
+    if filter_lists:
+        reasons.append("filter_lists")
+    if data_state and data_state != _GSC_DEFAULT_DATA_STATE:
+        reasons.append(f"dataState={data_state}")
+    if aggregation_type and aggregation_type != _GSC_DEFAULT_AGGREGATION:
+        reasons.append(f"aggregationType={aggregation_type}")
+    return reasons
 
 
 def _gsc_filters(values: Sequence[Mapping[str, Any]] | None) -> list[dict[str, str]]:
