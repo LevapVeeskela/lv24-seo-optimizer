@@ -390,20 +390,48 @@ def test_gsc_query_returns_rows_meta_and_persists_metrics(store: Store) -> None:
     assert store.list_pages(PROPERTY) == []
 
 
+# A different request context returns rows with the same keys but different values: if the
+# guard disappears, these overwrite the default series and the assertions below fail.
+GSC_OTHER_CONTEXT = [
+    {"query": "seo", "clicks": 1.0, "impressions": 11.0, "ctr": 0.09, "position": 3.0},
+    {"query": "audit", "clicks": 2.0, "impressions": 22.0, "ctr": 0.09, "position": 5.0},
+]
+
+
+def _window_values(store: Store) -> dict[tuple[str, str, str], float]:
+    return {
+        (str(row["scope"]), str(row["key"]), str(row["metric"])): float(row["value"])
+        for row in store.get_metric_windows(PROPERTY, source="gsc")
+    }
+
+
+def _daily_values(store: Store) -> dict[tuple[str, str, str], float]:
+    return {
+        (str(row["date"]), str(row["key"]), str(row["metric"])): float(row["value"])
+        for row in store.get_metric_daily(PROPERTY, source="gsc")
+    }
+
+
 @pytest.mark.parametrize(
-    "kwargs",
+    ("kwargs", "reason"),
     [
-        {"search_type": "image"},
-        {"filters": [{"dimension": "device", "operator": "equals", "expression": "MOBILE"}]},
-        {"filter_lists": [{"dimension": "device", "expressions": ["MOBILE"]}]},
-        {"data_state": "all"},
-        {"aggregation": "bypage"},
+        ({"search_type": "image"}, "type=image"),
+        ({"search_type": "video"}, "type=video"),
+        (
+            {"filters": [{"dimension": "device", "operator": "equals", "expression": "MOBILE"}]},
+            "filters",
+        ),
+        ({"filter_lists": [{"dimension": "device", "expressions": ["MOBILE"]}]}, "filter_lists"),
+        ({"data_state": "all"}, "dataState=all"),
+        ({"data_state": "hourly_all"}, "dataState=hourly_all"),
+        ({"aggregation": "bypage"}, "aggregationType=byPage"),
+        ({"aggregation": "byproperty"}, "aggregationType=byProperty"),
     ],
 )
-def test_gsc_nondefault_context_does_not_overwrite_history(
-    store: Store, kwargs: dict[str, Any]
+def test_gsc_other_context_never_overwrites_window_history(
+    store: Store, kwargs: dict[str, Any], reason: str
 ) -> None:
-    client = FakeGscClient([GSC_CURRENT, GSC_CURRENT])
+    client = FakeGscClient([GSC_CURRENT, GSC_OTHER_CONTEXT])
     service = SeoService(
         _config(),
         store=store,
@@ -411,17 +439,115 @@ def test_gsc_nondefault_context_does_not_overwrite_history(
         clients={"gsc": client},
     )
     start, end = date(2026, 11, 1), date(2026, 11, 7)
-    assert service.gsc_query(start=start, end=end)["ok"] is True
-    before = store.get_metric_windows(PROPERTY, source="gsc")
-    assert before
+    assert service.gsc_query(start=start, end=end)["meta"]["persisted"] == {
+        "metrics": 4,
+        "pages": 0,
+    }
+    baseline = _window_values(store)
+    assert baseline[("query", "seo", "clicks")] == 10.0
+    assert baseline[("query", "audit", "clicks")] == 5.0
 
     response = service.gsc_query(start=start, end=end, **kwargs)
 
     assert response["ok"] is True
-    assert response["data"]["rows"] == GSC_CURRENT
+    # The rows stay readable in the response; only persistence is withheld.
+    assert response["data"]["rows"] == GSC_OTHER_CONTEXT
     assert response["meta"]["persistence_skipped"] == "gsc_query_context_not_supported"
     assert "persisted" not in response["meta"]
-    assert store.get_metric_windows(PROPERTY, source="gsc") == before
+    assert any(reason in warning for warning in response["warnings"]), response["warnings"]
+    # The corruption check: different values under identical keys must not reach the store.
+    assert _window_values(store) == baseline
+    assert store.list_pages(PROPERTY) == []
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"search_type": "image"},
+        {"filters": [{"dimension": "device", "operator": "equals", "expression": "MOBILE"}]},
+        {"data_state": "all"},
+        {"aggregation": "bypage"},
+    ],
+)
+def test_gsc_other_context_never_overwrites_daily_history(
+    store: Store, kwargs: dict[str, Any]
+) -> None:
+    baseline_rows = [
+        {"date": "2026-11-06", "clicks": 4.0, "impressions": 40.0},
+        {"date": "2026-11-07", "clicks": 6.0, "impressions": 60.0},
+    ]
+    other_rows = [
+        {"date": "2026-11-06", "clicks": 1.0, "impressions": 10.0},
+        {"date": "2026-11-07", "clicks": 2.0, "impressions": 20.0},
+    ]
+    service = SeoService(
+        _config(),
+        store=store,
+        secrets=_secrets(gsc="token"),
+        clients={"gsc": FakeGscClient([baseline_rows, other_rows])},
+    )
+    start, end = date(2026, 11, 6), date(2026, 11, 7)
+    assert service.gsc_query(start=start, end=end, dimensions=("date",))["ok"] is True
+    baseline = _daily_values(store)
+    assert baseline[("2026-11-06", "", "clicks")] == 4.0
+    assert baseline[("2026-11-07", "", "clicks")] == 6.0
+
+    response = service.gsc_query(start=start, end=end, dimensions=("date",), **kwargs)
+
+    assert response["meta"]["persistence_skipped"] == "gsc_query_context_not_supported"
+    assert _daily_values(store) == baseline
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"search_type": "web"},
+        {"data_state": "final"},
+        {"aggregation": "auto"},
+        {"filters": []},
+        {"filter_lists": []},
+    ],
+)
+def test_gsc_documented_default_context_still_persists(
+    store: Store, kwargs: dict[str, Any]
+) -> None:
+    # `type=web`, `dataState=final` and `aggregationType=auto` are the API defaults, so an
+    # explicit request with them is the same dataset and must keep updating the series.
+    service = SeoService(
+        _config(),
+        store=store,
+        secrets=_secrets(gsc="token"),
+        clients={"gsc": FakeGscClient([GSC_CURRENT, GSC_OTHER_CONTEXT])},
+    )
+    start, end = date(2026, 11, 1), date(2026, 11, 7)
+    assert service.gsc_query(start=start, end=end)["ok"] is True
+
+    response = service.gsc_query(start=start, end=end, **kwargs)
+
+    assert response["meta"]["persisted"] == {"metrics": 4, "pages": 0}
+    assert "persistence_skipped" not in response["meta"]
+    values = _window_values(store)
+    assert values[("query", "seo", "clicks")] == 1.0
+    assert values[("query", "audit", "clicks")] == 2.0
+
+
+def test_gsc_default_query_persists_again_after_a_skipped_context(store: Store) -> None:
+    service = SeoService(
+        _config(),
+        store=store,
+        secrets=_secrets(gsc="token"),
+        clients={"gsc": FakeGscClient([GSC_CURRENT, GSC_OTHER_CONTEXT, GSC_PREVIOUS])},
+    )
+    start, end = date(2026, 11, 1), date(2026, 11, 7)
+    service.gsc_query(start=start, end=end)
+    skipped = service.gsc_query(start=start, end=end, search_type="image")
+    response = service.gsc_query(start=start, end=end)
+
+    assert skipped["meta"]["persistence_skipped"] == "gsc_query_context_not_supported"
+    assert response["meta"]["persisted"] == {"metrics": 4, "pages": 0}
+    values = _window_values(store)
+    assert values[("query", "seo", "clicks")] == 8.0
+    assert values[("query", "audit", "clicks")] == 2.0
 
 
 def test_gsc_query_persists_page_rows_as_unknown_status(store: Store) -> None:
