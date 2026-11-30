@@ -25,7 +25,7 @@ import hashlib
 import json
 import logging
 import sqlite3
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
 from types import MappingProxyType, TracebackType
@@ -536,6 +536,102 @@ class Store:
             params,
         ).fetchall()
         return [_row_to_dict(row) for row in rows]
+
+    # -- context-aware GSC evidence (v6) -------------------------------------------------------
+
+    def record_gsc_collection(
+        self,
+        *,
+        dataset_id: str,
+        identity: Mapping[str, Any],
+        start: date,
+        end: date,
+        rows: Sequence[Mapping[str, Any]],
+        metadata: Mapping[str, Any],
+    ) -> str:
+        """Atomically persist a successful observation; exact replay is idempotent.
+
+        Never merge rows between runs, even when the request window is identical.
+        GSC's top-row and privacy limits preclude claiming complete coverage.
+        """
+        if dataset_id != content_hash(identity):
+            raise ValueError("dataset fingerprint does not match identity")
+        if start > end:
+            raise ValueError("collection start must not exceed end")
+        coverage = "truncated" if metadata.get("truncated") else "provider_limited"
+        collection_id = content_hash(
+            {
+                "dataset_id": dataset_id,
+                "start": start.isoformat(),
+                "end": end.isoformat(),
+                "metadata": metadata,
+                "rows": rows,
+            }
+        )
+        with self.atomic():
+            self.conn.execute(
+                """
+                INSERT INTO gsc_datasets (dataset_id, property_id, identity_json)
+                VALUES (?, ?, ?) ON CONFLICT (dataset_id) DO NOTHING
+                """,
+                (dataset_id, identity["property_id"], canonical_json(identity)),
+            )
+            self.conn.execute(
+                """
+                INSERT INTO gsc_collections
+                    (collection_id, dataset_id, start, "end", fetched_at, coverage,
+                     metadata_json, rows_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (collection_id) DO NOTHING
+                """,
+                (
+                    collection_id,
+                    dataset_id,
+                    start.isoformat(),
+                    end.isoformat(),
+                    str(metadata.get("fetched_at") or ""),
+                    coverage,
+                    canonical_json(metadata),
+                    canonical_json(rows),
+                ),
+            )
+        return collection_id
+
+    def get_gsc_collection(self, collection_id: str) -> JsonObject | None:
+        """Read exactly one observed response, including its request and coverage."""
+        row = self.conn.execute(
+            """
+            SELECT c.*, d.identity_json
+            FROM gsc_collections c JOIN gsc_datasets d USING (dataset_id)
+            WHERE c.collection_id = ?
+            """,
+            (collection_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        result = _row_to_dict(row)
+        for name in ("identity", "metadata", "rows"):
+            result[name] = _decode_json(result.pop(name + "_json"))
+        return result
+
+    def list_gsc_collections(
+        self, dataset_id: str, *, limit: int = 100, offset: int = 0
+    ) -> list[JsonObject]:
+        """List bounded collection metadata, newest fetch first; never a merged series."""
+        if not 1 <= limit <= 500 or offset < 0:
+            raise ValueError("limit must be 1..500 and offset nonnegative")
+        rows = self.conn.execute(
+            """
+            SELECT collection_id, dataset_id, start, "end", fetched_at, coverage, metadata_json
+            FROM gsc_collections WHERE dataset_id = ?
+            ORDER BY fetched_at DESC, collection_id DESC LIMIT ? OFFSET ?
+            """,
+            (dataset_id, limit, offset),
+        ).fetchall()
+        results = [_row_to_dict(row) for row in rows]
+        for item in results:
+            item["metadata"] = _decode_json(item.pop("metadata_json"))
+        return results
 
     # -- crawled pages ------------------------------------------------------------------------
 

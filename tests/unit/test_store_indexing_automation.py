@@ -39,7 +39,7 @@ def _versions(conn: sqlite3.Connection) -> list[int]:
 
 
 def test_schema_version_is_five_and_fresh_database_has_the_tables(store: Store) -> None:
-    assert SCHEMA_VERSION == INDEXING_AUTOMATION_MIGRATION
+    assert SCHEMA_VERSION >= INDEXING_AUTOMATION_MIGRATION
     assert {"indexing_state", "indexing_runs", "quota_usage"} <= _tables(store.conn)
     assert _versions(store.conn) == list(range(1, SCHEMA_VERSION + 1))
     indexes = {

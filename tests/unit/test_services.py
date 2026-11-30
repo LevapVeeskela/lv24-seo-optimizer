@@ -362,6 +362,10 @@ def test_gsc_query_returns_rows_meta_and_persists_metrics(store: Store) -> None:
     assert response["meta"]["start"] == "2026-11-01"
     assert response["meta"]["end"] == "2026-11-07"
     assert response["meta"]["dimensions"] == ["query"]
+    collection = response["meta"]["collection"]
+    observed = store.get_gsc_collection(collection["collection_id"])
+    assert observed is not None and observed["rows"] == GSC_CURRENT
+    assert collection["legacy_projection"] is True
     assert response["meta"]["persisted"] == {"metrics": 4, "pages": 0}
     assert client.calls == [
         {
@@ -413,7 +417,7 @@ def _daily_values(store: Store) -> dict[tuple[str, str, str], float]:
 
 
 @pytest.mark.parametrize(
-    ("kwargs", "reason"),
+    ("kwargs", "_reason"),
     [
         ({"search_type": "image"}, "type=image"),
         ({"search_type": "video"}, "type=video"),
@@ -429,7 +433,7 @@ def _daily_values(store: Store) -> dict[tuple[str, str, str], float]:
     ],
 )
 def test_gsc_other_context_never_overwrites_window_history(
-    store: Store, kwargs: dict[str, Any], reason: str
+    store: Store, kwargs: dict[str, Any], _reason: str
 ) -> None:
     client = FakeGscClient([GSC_CURRENT, GSC_OTHER_CONTEXT])
     service = SeoService(
@@ -450,11 +454,13 @@ def test_gsc_other_context_never_overwrites_window_history(
     response = service.gsc_query(start=start, end=end, **kwargs)
 
     assert response["ok"] is True
-    # The rows stay readable in the response; only persistence is withheld.
+    # Both contexts are persisted as separate immutable observations.
     assert response["data"]["rows"] == GSC_OTHER_CONTEXT
-    assert response["meta"]["persistence_skipped"] == "gsc_query_context_not_supported"
     assert "persisted" not in response["meta"]
-    assert any(reason in warning for warning in response["warnings"]), response["warnings"]
+    collection = response["meta"]["collection"]
+    assert collection["legacy_projection"] is False
+    observed = store.get_gsc_collection(collection["collection_id"])
+    assert observed is not None and observed["rows"] == GSC_OTHER_CONTEXT
     # The corruption check: different values under identical keys must not reach the store.
     assert _window_values(store) == baseline
     assert store.list_pages(PROPERTY) == []
@@ -494,7 +500,9 @@ def test_gsc_other_context_never_overwrites_daily_history(
 
     response = service.gsc_query(start=start, end=end, dimensions=("date",), **kwargs)
 
-    assert response["meta"]["persistence_skipped"] == "gsc_query_context_not_supported"
+    assert response["meta"]["collection"]["legacy_projection"] is False
+    observed = store.get_gsc_collection(response["meta"]["collection"]["collection_id"])
+    assert observed is not None and observed["rows"] == other_rows
     assert _daily_values(store) == baseline
 
 
@@ -543,7 +551,7 @@ def test_gsc_default_query_persists_again_after_a_skipped_context(store: Store) 
     skipped = service.gsc_query(start=start, end=end, search_type="image")
     response = service.gsc_query(start=start, end=end)
 
-    assert skipped["meta"]["persistence_skipped"] == "gsc_query_context_not_supported"
+    assert skipped["meta"]["collection"]["legacy_projection"] is False
     assert response["meta"]["persisted"] == {"metrics": 4, "pages": 0}
     values = _window_values(store)
     assert values[("query", "seo", "clicks")] == 8.0

@@ -105,6 +105,7 @@ from lv24_seo.providers.yandex_metrika import ORGANIC_FILTER, YandexMetrikaClien
 from lv24_seo.providers.yandex_oauth import ensure_fresh_access_token
 from lv24_seo.providers.yandex_webmaster import YandexWebmasterClient
 from lv24_seo.report.models import Report, ReportSection
+from lv24_seo.store.datasets import DatasetIdentity
 from lv24_seo.store.repositories import Store
 
 __all__ = ["SeoService"]
@@ -173,8 +174,6 @@ _GSC_AGGREGATIONS: dict[str, str] = {
 # request with these values addresses the same dataset as omitting them, so it stays persistable.
 _GSC_DEFAULT_DATA_STATE = "final"
 _GSC_DEFAULT_AGGREGATION = "auto"
-# Machine-readable reason on `meta.persistence_skipped` (docs/cli.md, roadmap R1).
-_GSC_PERSISTENCE_SKIPPED = "gsc_query_context_not_supported"
 # Dimensions accepted in dimensionFilterGroups[].filters[] and filterLists[].
 _GSC_FILTER_DIMENSIONS: frozenset[str] = frozenset(
     {"country", "device", "page", "query", "searchAppearance", "brandedClassification"}
@@ -941,6 +940,8 @@ class SeoService:
         last = _as_date(end, name="end")
         days_between(first, last)
         dims = _dimensions(dimensions)
+        if len(set(dims)) != len(dims):
+            raise SeoError(code=INVALID_INPUT, message="GSC dimensions must be unique")
         size = _positive_int(limit, name="limit", maximum=_GSC_MAX_LIMIT)
         query_type = _gsc_search_type(search_type)
         query_filters = _gsc_filters(filters)
@@ -994,17 +995,62 @@ class SeoService:
             warnings.append("store: not configured; rows were not stored")
         elif not property_id:
             warnings.append("gsc: property missing; rows were not stored")
-        elif reasons:
-            # The schema v5 metric keys cannot tell one request context from another, so a
-            # non-default query would overwrite the default series. Persist nothing until a
-            # dataset identity exists (roadmap R1); the rows stay readable in this response.
-            meta["persistence_skipped"] = _GSC_PERSISTENCE_SKIPPED
-            warnings.append(
-                f"gsc: query context not persisted ({', '.join(reasons)}); "
-                "stored history accepts only the default web query"
-            )
         else:
-            meta["persisted"] = self._persist_gsc(rows, dims, first, last, property_id)
+            identity = DatasetIdentity.gsc(
+                property_id,
+                dims,
+                search_type=query_type,
+                filters=query_filters,
+                filter_lists=query_filter_lists,
+                data_state=state,
+                aggregation=aggregation_type,
+            )
+            dataset_id = identity.fingerprint
+            # Only normalized provider response metadata, not credentials or headers.
+            provenance: dict[str, Any] = {
+                key: meta[key]
+                for key in (
+                    "fetched_at",
+                    "data_age_days",
+                    "total",
+                    "truncated",
+                    "sampled",
+                    "limitations",
+                    "responseAggregationType",
+                    "metadata",
+                    "data_lag",
+                )
+                if key in meta
+            }
+            provenance.update(
+                {
+                    "requested_dimensions": list(dims),
+                    "row_cap": size,
+                    "observed_count": len(rows),
+                    "warnings": _result_warnings(result),
+                    "response_aggregation": meta.get("responseAggregationType"),
+                }
+            )
+            with self._store.atomic():
+                collection_id = self._store.record_gsc_collection(
+                    dataset_id=dataset_id,
+                    identity=identity.to_dict(),
+                    start=first,
+                    end=last,
+                    rows=rows,
+                    metadata=provenance,
+                )
+                # The v5 tables remain a lossy compatibility projection for default
+                # requests only; the v6 collection is the authoritative observation.
+                if not reasons:
+                    meta["persisted"] = self._persist_gsc(rows, dims, first, last, property_id)
+            meta["collection"] = {
+                "dataset_id": dataset_id,
+                "collection_id": collection_id,
+                "coverage": "truncated" if meta.get("truncated") else "provider_limited",
+                "observed_count": len(rows),
+                "legacy_projection": not reasons,
+            }
 
         return ok({"rows": rows}, meta=meta, warnings=warnings)
 
@@ -5599,7 +5645,7 @@ def _gsc_context_reasons(
     ``type=web``, ``dataState=final`` and ``aggregationType=auto`` are the documented API
     defaults (developers.google.com/webmaster-tools/v1/searchanalytics/query), so an explicit
     request with them addresses the same rows as omitting them and can still be persisted.
-    Every other selector reshapes the rows; schema v5 metric keys cannot record it.
+    Every other selector reshapes the rows; the legacy metric projection cannot record it.
     """
     reasons: list[str] = []
     if query_type != "web":

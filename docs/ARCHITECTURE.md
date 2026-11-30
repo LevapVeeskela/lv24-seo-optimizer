@@ -126,14 +126,21 @@ Daily rows and window aggregates live in different tables by construction: a req
 A single-dimension `key` is stored raw; multi-dimension keys are JSON-encoded, so dimension values
 containing `|` cannot collide.
 
-Neither key includes the GSC *request context* (search type, filters, data state, aggregation), so
-two different datasets can produce the same primary key. Until a dataset identity exists (roadmap
-R1), `gsc query` persists only the default web dataset and reports
-`meta.persistence_skipped=gsc_query_context_not_supported` for any other selector
-(see [cli.md](cli.md) and [data-sources.md](data-sources.md)). Rows stored by older releases may
-already mix contexts; dimension order still creates a second key for the same dataset, and a capped
-response stores only the rows it returned. These are known limitations of schema 5, not silently
-repaired here.
+Schema 6 adds authoritative GSC observations: `gsc_datasets` stores a versioned canonical request
+identity; `gsc_collections` stores immutable response rows, requested window, provider metadata,
+cap, observed count and coverage; `gsc_legacy_metrics` archives pre-v6 GSC values with
+`legacy_unknown_context` while retaining their original accuracy marker and granularity.
+Request fingerprints canonicalize dimension order, AND filter order, list membership and documented
+defaults; effective response aggregation remains per collection. A capped or empty collection never
+fills gaps from a previous response. `provider_limited` is not full coverage.
+
+The v5 metric tables remain a lossy compatibility projection for default requests only. They
+can still mix old or stale observations and are not suitable as context-aware GSC evidence.
+Use `Store.get_gsc_collection(collection_id)` and `Store.list_gsc_collections(dataset_id)`
+for new analysis. Read the exact collection window, coverage and effective aggregation before
+comparing; no cross-run series or complete totals are inferred. Exact replay is idempotent;
+separate fetches remain separate observations. The schema migration is additive and transactional.
+See [ADR-0007](decisions/ADR-0007-gsc-collection-evidence.md).
 
 Migration 2 marks pre-migration **GSC** daily rows (other sources are untouched) with `accuracy=legacy_unknown_granularity`; their
 original window cannot be recovered. Normal daily reads exclude them. Repository callers may
