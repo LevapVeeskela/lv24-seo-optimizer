@@ -134,6 +134,7 @@ R1), `gsc query` persists only the default web dataset and reports
 already mix contexts; dimension order still creates a second key for the same dataset, and a capped
 response stores only the rows it returned. These are known limitations of schema 5, not silently
 repaired here.
+
 Migration 2 marks pre-migration **GSC** daily rows (other sources are untouched) with `accuracy=legacy_unknown_granularity`; their
 original window cannot be recovered. Normal daily reads exclude them. Repository callers may
 explicitly use `include_legacy=True` to inspect retained data; no historical rows are deleted.
