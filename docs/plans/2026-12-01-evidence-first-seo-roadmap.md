@@ -214,6 +214,8 @@ automate a lie.
 
 ## Containment shipped with this PR (R1)
 
+Decision record: `docs/decisions/ADR-0006-gsc-request-context-persistence.md`.
+
 * Persistence is skipped for any request that is not the default web dataset:
   `type` other than `web`, any `filters`/`filterLists`, `dataState` other than omitted/`final`, and
   `aggregationType` other than omitted/`auto`. `final` and `auto` are the documented API defaults
