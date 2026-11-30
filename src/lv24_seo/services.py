@@ -985,6 +985,11 @@ class SeoService:
             warnings.append("store: not configured; rows were not stored")
         elif not property_id:
             warnings.append("gsc: property missing; rows were not stored")
+        elif query_type != "web" or query_filters or query_filter_lists or state or aggregation_type:
+            # The v5 metric keys cannot distinguish request contexts. Until a dataset
+            # identity migration exists, never mix non-default queries into history.
+            meta["persistence_skipped"] = "gsc_query_context_not_supported"
+            warnings.append("gsc: non-default query context returned but not persisted")
         else:
             meta["persisted"] = self._persist_gsc(rows, dims, first, last, property_id)
 

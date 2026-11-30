@@ -390,6 +390,40 @@ def test_gsc_query_returns_rows_meta_and_persists_metrics(store: Store) -> None:
     assert store.list_pages(PROPERTY) == []
 
 
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"search_type": "image"},
+        {"filters": [{"dimension": "device", "operator": "equals", "expression": "MOBILE"}]},
+        {"filter_lists": [{"dimension": "device", "expressions": ["MOBILE"]}]},
+        {"data_state": "all"},
+        {"aggregation": "bypage"},
+    ],
+)
+def test_gsc_nondefault_context_does_not_overwrite_history(
+    store: Store, kwargs: dict[str, Any]
+) -> None:
+    client = FakeGscClient([GSC_CURRENT, GSC_CURRENT])
+    service = SeoService(
+        _config(),
+        store=store,
+        secrets=_secrets(gsc="token"),
+        clients={"gsc": client},
+    )
+    start, end = date(2026, 11, 1), date(2026, 11, 7)
+    assert service.gsc_query(start=start, end=end)["ok"] is True
+    before = store.get_metric_windows(PROPERTY, source="gsc")
+    assert before
+
+    response = service.gsc_query(start=start, end=end, **kwargs)
+
+    assert response["ok"] is True
+    assert response["data"]["rows"] == GSC_CURRENT
+    assert response["meta"]["persistence_skipped"] == "gsc_query_context_not_supported"
+    assert "persisted" not in response["meta"]
+    assert store.get_metric_windows(PROPERTY, source="gsc") == before
+
+
 def test_gsc_query_persists_page_rows_as_unknown_status(store: Store) -> None:
     rows = [
         {
