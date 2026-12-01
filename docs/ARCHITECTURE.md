@@ -310,7 +310,11 @@ query level (clicks/impressions) separately, and the report labels which engine 
 * Logs are redacted at the formatter level, not per call site.
 * Provider quotas are read, not guessed. `indexing status` reads Bing daily/monthly remaining and
   Yandex recrawl remaining live, and keeps local UTC-day counters for GSC URL Inspection (2,000/day)
-  and IndexNow (1,000/day) in `quota_usage`; a plan is capped to the remaining quota and records one
+  and IndexNow (1,000/day) in `quota_usage`. Automated indexing debits a logical attempt
+  before dispatch in a committed transaction (IndexNow together with its write claim), so
+  ambiguous or failed attempts still consume local quota until UTC rollover. Historical counters
+  may undercount pre-upgrade failures. These are local admission counters, not provider billing
+  or transport-request counts; direct CLI/MCP provider calls are outside this cap. A plan records one
   run per provider. Provider-empty and no-per-URL-index answers stay explicit (`no_rows_for_window`,
   `no_per_url_index_count`, `site_scan_no_api`).
 

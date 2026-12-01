@@ -834,6 +834,10 @@ lv24-seo indexing history [--limit 20] [--config seo.toml] [--json]
 `status` is read-only. `--live` reads Bing `GetUrlSubmissionQuota` and Yandex
 `recrawl/quota`; without it the last recorded quota is shown with `quota_not_live`. GSC and
 IndexNow use local UTC-day counters because neither provider exposes a remaining-count endpoint.
+  Automated indexing reserves quota before dispatch and retains failed or ambiguous attempts
+  until UTC day rollover. `accounting: reserved_logical_attempts` identifies this policy;
+  it is not a provider receipt, and earlier counters may undercount failures. Direct provider
+  CLI/MCP commands and HTTP retries are outside these automation counters.
 Each provider entry carries `urls`, `submitted`, `inspected`, `indexed`, `not_indexed`, `crawled`,
 `queued`, `pending`, `stale`, `quota` and `limitations`.
 

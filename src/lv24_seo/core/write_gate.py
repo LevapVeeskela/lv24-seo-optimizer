@@ -37,10 +37,12 @@ from typing import Any
 from lv24_seo.core.errors import (
     CONFIRM_REQUIRED,
     INVALID_INPUT,
+    QUOTA_EXCEEDED,
     WRITE_DISABLED,
     WRITE_OUTCOME_UNKNOWN,
     SeoError,
 )
+from lv24_seo.core.quota import LocalQuotaReservation
 
 __all__ = [
     "DEFAULT_TOKEN_TTL_SECONDS",
@@ -204,6 +206,7 @@ class WriteGate:
         *,
         idempotency_key: str | None = None,
         execute: Callable[[WritePlan], Any] | None = None,
+        quota: LocalQuotaReservation | None = None,
     ) -> GateResult:
         """Verify confirmation and durably claim the key before invoking the provider.
 
@@ -236,7 +239,13 @@ class WriteGate:
             )
         digest = plan_hash(plan)
         key = _idempotency_key(idempotency_key, digest)
-        claim = self._claim(plan, digest, key)
+        claim = self._claim(plan, digest, key, quota)
+        if claim == "quota_exceeded":
+            raise SeoError(
+                code=QUOTA_EXCEEDED,
+                message="local quota exhausted before dispatch",
+                next_action="review the local daily quota before planning another attempt",
+            )
         if claim == "conflict":
             raise SeoError(
                 code=INVALID_INPUT,
@@ -287,7 +296,9 @@ class WriteGate:
             retryable=False,
         )
 
-    def _claim(self, plan: WritePlan, digest: str, key: str) -> str:
+    def _claim(
+        self, plan: WritePlan, digest: str, key: str, quota: LocalQuotaReservation | None
+    ) -> str:
         claim = getattr(self._store, "claim_provider_write", None)
         if not callable(claim) or not all(
             callable(fn)
@@ -298,8 +309,12 @@ class WriteGate:
             )
         ):
             raise SeoError(code=INVALID_INPUT, message="write ledger lacks durable claim support")
-        outcome = claim(plan.action, plan.target, key, digest)
-        if outcome not in {"claimed", "sent", "conflict", "unknown_outcome"}:
+        outcome = (
+            claim(plan.action, plan.target, key, digest)
+            if quota is None
+            else claim(plan.action, plan.target, key, digest, quota=quota)
+        )
+        if outcome not in {"claimed", "sent", "conflict", "unknown_outcome", "quota_exceeded"}:
             raise _unknown_outcome()
         return str(outcome)
 

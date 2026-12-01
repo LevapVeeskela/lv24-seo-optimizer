@@ -254,8 +254,12 @@ remain follow-ups. No unrelated roadmap components are delivered by this increme
 ADR-0008 retains ambiguous claims, rejects payload conflicts, blocks distinct keys for an
 unresolved action/target and refuses apply without a file-backed ledger. Schema 7 adds
 operator-attested whole-operation reconciliation with an attempt-bound audit trail.
-Partial batch/per-URL reconciliation, automated provider evidence and durable quota
-reservations remain open. Same-day changed scheduler batches conservatively refuse.
+Partial batch/per-URL reconciliation and automated provider evidence remain open.
+Same-day changed scheduler batches conservatively refuse. Automated indexing now uses atomic
+pre-dispatch local UTC-day reservations for GSC inspection and IndexNow; the IndexNow debit and
+write claim commit together. Failed/ambiguous attempts remain counted, not refunded. Provider
+quota snapshots (Bing/Yandex), direct calls, transport retries and cross-workspace quotas remain
+outside this local admission policy.
 
 ## Component decisions
 
