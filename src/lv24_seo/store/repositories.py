@@ -1287,6 +1287,7 @@ class Store:
         content_hash: str,
         *,
         quota: LocalQuotaReservation | None = None,
+        attempt_urls: Sequence[str] | None = None,
     ) -> str:
         """Reserve one write key atomically, independent of payload hash.
 
@@ -1297,6 +1298,14 @@ class Store:
             raise ValueError("provider write requires a file-backed ledger")
         if self._batch_depth:
             raise ValueError("provider write claim requires its own committed transaction")
+        if attempt_urls is not None and (
+            kind != "recrawl"
+            or not attempt_urls
+            or isinstance(attempt_urls, str)
+            or any(not isinstance(url, str) or not url for url in attempt_urls)
+            or len(set(attempt_urls)) != len(attempt_urls)
+        ):
+            raise ValueError("recrawl journal requires nonempty unique ordered URLs")
         with self.atomic():
             rows = self.conn.execute(
                 """
@@ -1348,7 +1357,165 @@ class Store:
                 )
                 if not inserted:
                     raise RuntimeError("provider write claim was not inserted")
+            if attempt_urls is not None:
+                cursor = self.conn.execute(
+                    """
+                    INSERT INTO indexing_attempts
+                        (kind, property_id, period, content_hash, claimed_at)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (kind, property_id, period, content_hash, now),
+                )
+                self.conn.executemany(
+                    """
+                    INSERT INTO indexing_attempt_items (attempt_id, ordinal, url, status)
+                    VALUES (?, ?, ?, 'planned')
+                    """,
+                    [(cursor.lastrowid, i, url) for i, url in enumerate(attempt_urls)],
+                )
             return "claimed"
+
+    def active_indexing_attempt(
+        self, kind: str, property_id: str, period: str, content_hash: str
+    ) -> int:
+        """Resolve the journal belonging to the currently pending exact claim."""
+        row = self.conn.execute(
+            """
+            SELECT a.id FROM indexing_attempts a JOIN sends s
+              ON s.kind = a.kind AND s.property_id = a.property_id AND s.period = a.period
+              AND s.content_hash = a.content_hash AND s.sent_at = a.claimed_at
+            WHERE a.kind = ? AND a.property_id = ? AND a.period = ? AND a.content_hash = ?
+              AND s.channel = 'write' AND s.status = 'pending'
+            """,
+            (kind, property_id, period, content_hash),
+        ).fetchone()
+        if row is None:
+            raise ValueError("pending indexing attempt not found")
+        return int(row["id"])
+
+    def _require_active_indexing_attempt(self, attempt_id: int) -> None:
+        row = self.conn.execute(
+            """
+            SELECT 1 FROM indexing_attempts a JOIN sends s
+              ON s.kind = a.kind AND s.property_id = a.property_id AND s.period = a.period
+              AND s.content_hash = a.content_hash AND s.sent_at = a.claimed_at
+            WHERE a.id = ? AND s.channel = 'write' AND s.status = 'pending'
+            """,
+            (attempt_id,),
+        ).fetchone()
+        if row is None:
+            raise ValueError("indexing attempt no longer owns the pending claim")
+
+    def begin_indexing_dispatch(self, attempt_id: int, ordinal: int, url: str) -> None:
+        """Commit dispatch intent before the external call; never replay an intent."""
+        if self._batch_depth:
+            raise ValueError("dispatch requires an independently committed transaction")
+        with self.atomic():
+            self._require_active_indexing_attempt(attempt_id)
+            cursor = self.conn.execute(
+                """
+                UPDATE indexing_attempt_items SET status = 'dispatching', started_at = ?
+                WHERE attempt_id = ? AND ordinal = ? AND url = ? AND status = 'planned'
+                """,
+                (utc_now().isoformat(timespec="microseconds"), attempt_id, ordinal, url),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("indexing item is not eligible for dispatch")
+
+    def finish_indexing_dispatch(
+        self,
+        attempt_id: int,
+        ordinal: int,
+        url: str,
+        status: str,
+        *,
+        error_code: str | None = None,
+        task_id: str | None = None,
+        quota_remainder: int | None = None,
+    ) -> None:
+        """Record a known provider response or ambiguity, never infer nonexecution.
+
+        The caller can atomically update the indexing state projection with this result.
+        """
+        if status not in {"accepted", "already_queued", "unknown_outcome"}:
+            raise ValueError("invalid dispatch result")
+        if (status == "unknown_outcome") != bool(error_code):
+            raise ValueError("ambiguous outcomes require an error code")
+        if status == "accepted" and not task_id:
+            raise ValueError("accepted recrawl requires a task receipt")
+        if status == "unknown_outcome" and (task_id is not None or quota_remainder is not None):
+            raise ValueError("ambiguous outcome cannot claim a receipt")
+        with self.atomic():
+            self._require_active_indexing_attempt(attempt_id)
+            cursor = self.conn.execute(
+                """
+                UPDATE indexing_attempt_items
+                SET status = ?, finished_at = ?, error_code = ?, task_id = ?, quota_remainder = ?
+                WHERE attempt_id = ? AND ordinal = ? AND url = ? AND status = 'dispatching'
+                """,
+                (
+                    status,
+                    utc_now().isoformat(timespec="microseconds"),
+                    error_code,
+                    task_id,
+                    quota_remainder,
+                    attempt_id,
+                    ordinal,
+                    url,
+                ),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("indexing dispatch result does not match an active intent")
+
+    def get_indexing_attempt(self, attempt_id: int) -> JsonObject | None:
+        row = self.conn.execute(
+            "SELECT * FROM indexing_attempts WHERE id = ?", (attempt_id,)
+        ).fetchone()
+        return None if row is None else _row_to_dict(row)
+
+    def indexing_attempt_counts(self, attempt_id: int) -> dict[str, int]:
+        """Count dispatch states without paging or inferring missing outcomes."""
+        rows = self.conn.execute(
+            """
+            SELECT status, COUNT(*) AS total FROM indexing_attempt_items
+            WHERE attempt_id = ? GROUP BY status
+            """,
+            (attempt_id,),
+        ).fetchall()
+        return {str(row["status"]): int(row["total"]) for row in rows}
+
+    def count_indexing_attempts(self, attempt_id: int | None = None) -> int:
+        if attempt_id is None:
+            row = self.conn.execute("SELECT COUNT(*) FROM indexing_attempts").fetchone()
+        else:
+            row = self.conn.execute(
+                "SELECT COUNT(*) FROM indexing_attempt_items WHERE attempt_id = ?", (attempt_id,)
+            ).fetchone()
+        return int(row[0])
+
+    def list_indexing_attempts(self, *, limit: int = 100, offset: int = 0) -> list[JsonObject]:
+        """Bounded history of claim attempts, including historical reconciled attempts."""
+        if not 1 <= limit <= 500 or offset < 0:
+            raise ValueError("limit must be 1..500 and offset nonnegative")
+        rows = self.conn.execute(
+            "SELECT * FROM indexing_attempts ORDER BY id DESC LIMIT ? OFFSET ?",
+            (limit, offset),
+        ).fetchall()
+        return [_row_to_dict(row) for row in rows]
+
+    def list_indexing_attempt_items(
+        self, attempt_id: int, *, limit: int = 100, offset: int = 0
+    ) -> list[JsonObject]:
+        if not 1 <= limit <= 500 or offset < 0:
+            raise ValueError("limit must be 1..500 and offset nonnegative")
+        rows = self.conn.execute(
+            """
+            SELECT * FROM indexing_attempt_items WHERE attempt_id = ?
+            ORDER BY ordinal LIMIT ? OFFSET ?
+            """,
+            (attempt_id, limit, offset),
+        ).fetchall()
+        return [_row_to_dict(row) for row in rows]
 
     def mark_provider_write_unknown(
         self, kind: str, property_id: str, period: str, content_hash: str
@@ -1416,6 +1583,28 @@ class Store:
         status = "sent" if resolution == "confirmed_applied" else "failed_safe"
         now = utc_now().isoformat(timespec="microseconds")
         with self.atomic():
+            contradictory = self.conn.execute(
+                """
+                SELECT 1 FROM indexing_attempts a JOIN indexing_attempt_items i
+                  ON i.attempt_id = a.id
+                WHERE a.kind = ? AND a.property_id = ? AND a.period = ?
+                  AND a.content_hash = ? AND a.claimed_at = ?
+                  AND ((? = 'confirmed_not_applied' AND i.status IN ('accepted','already_queued'))
+                    OR (? = 'confirmed_applied' AND i.status = 'planned'))
+                LIMIT 1
+                """,
+                (
+                    kind,
+                    property_id,
+                    period,
+                    content_hash,
+                    expected_claimed_at,
+                    resolution,
+                    resolution,
+                ),
+            ).fetchone()
+            if contradictory is not None:
+                raise ValueError("whole-operation resolution contradicts indexing attempt evidence")
             cursor = self.conn.execute(
                 """
                 UPDATE sends SET status = ?, sent_at = ?
@@ -1486,6 +1675,14 @@ class Store:
                 SET status = 'sent', sent_at = ?
                 WHERE kind = ? AND property_id = ? AND period = ?
                   AND channel = ? AND content_hash = ? AND status = 'pending'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM indexing_attempts a JOIN indexing_attempt_items i
+                        ON i.attempt_id = a.id
+                      WHERE sends.channel = 'write' AND a.kind = sends.kind
+                        AND a.property_id = sends.property_id AND a.period = sends.period
+                        AND a.content_hash = sends.content_hash AND a.claimed_at = sends.sent_at
+                        AND i.status NOT IN ('accepted', 'already_queued')
+                  )
                 """,
                 (
                     _timestamp(sent_at, name="sent_at"),

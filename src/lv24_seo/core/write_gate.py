@@ -207,6 +207,7 @@ class WriteGate:
         idempotency_key: str | None = None,
         execute: Callable[[WritePlan], Any] | None = None,
         quota: LocalQuotaReservation | None = None,
+        journal_urls: bool = False,
     ) -> GateResult:
         """Verify confirmation and durably claim the key before invoking the provider.
 
@@ -239,7 +240,7 @@ class WriteGate:
             )
         digest = plan_hash(plan)
         key = _idempotency_key(idempotency_key, digest)
-        claim = self._claim(plan, digest, key, quota)
+        claim = self._claim(plan, digest, key, quota, journal_urls)
         if claim == "quota_exceeded":
             raise SeoError(
                 code=QUOTA_EXCEEDED,
@@ -297,7 +298,12 @@ class WriteGate:
         )
 
     def _claim(
-        self, plan: WritePlan, digest: str, key: str, quota: LocalQuotaReservation | None
+        self,
+        plan: WritePlan,
+        digest: str,
+        key: str,
+        quota: LocalQuotaReservation | None,
+        journal_urls: bool,
     ) -> str:
         claim = getattr(self._store, "claim_provider_write", None)
         if not callable(claim) or not all(
@@ -309,11 +315,15 @@ class WriteGate:
             )
         ):
             raise SeoError(code=INVALID_INPUT, message="write ledger lacks durable claim support")
-        outcome = (
-            claim(plan.action, plan.target, key, digest)
-            if quota is None
-            else claim(plan.action, plan.target, key, digest, quota=quota)
-        )
+        options: dict[str, Any] = {}
+        if quota is not None:
+            options["quota"] = quota
+        if journal_urls:
+            urls = plan.payload.get("urls")
+            if plan.action != "recrawl" or not isinstance(urls, list):
+                raise SeoError(code=INVALID_INPUT, message="recrawl journal requires URL list")
+            options["attempt_urls"] = urls
+        outcome = claim(plan.action, plan.target, key, digest, **options)
         if outcome not in {"claimed", "sent", "conflict", "unknown_outcome", "quota_exceeded"}:
             raise _unknown_outcome()
         return str(outcome)

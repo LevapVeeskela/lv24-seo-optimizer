@@ -254,7 +254,10 @@ remain follow-ups. No unrelated roadmap components are delivered by this increme
 ADR-0008 retains ambiguous claims, rejects payload conflicts, blocks distinct keys for an
 unresolved action/target and refuses apply without a file-backed ledger. Schema 7 adds
 operator-attested whole-operation reconciliation with an attempt-bound audit trail.
-Partial batch/per-URL reconciliation and automated provider evidence remain open.
+Schema 8 (ADR-0009) adds durable ordered per-URL membership, dispatch intent and receipt
+evidence for automated Yandex recrawl; incomplete attempts cannot promote the parent to sent.
+Partial batch/per-URL reconciliation, safe resumption and automated provider verification
+remain open, as do Bing/IndexNow attempt journaling.
 Same-day changed scheduler batches conservatively refuse. Automated indexing now uses atomic
 pre-dispatch local UTC-day reservations for GSC inspection and IndexNow; the IndexNow debit and
 write claim commit together. Failed/ambiguous attempts remain counted, not refunded. Provider

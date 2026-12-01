@@ -678,3 +678,81 @@ def test_failed_indexnow_submission_consumes_local_budget(
     assert store.list_provider_writes()[0]["status"] == "unknown_outcome"
     engine.run(_queue(URL_B), provider="indexnow")
     assert calls == [[URL_A]]
+
+
+def test_yandex_quota_stop_records_attempted_url_and_planned_tail(store: Store) -> None:
+    class QuotaStops(FakeYandex):
+        def recrawl_enqueue(self, host_id: str, url: str) -> ProviderResult:
+            if url == URL_B:
+                self.enqueue_calls.append(url)
+                raise SeoError(code="QUOTA_EXCEEDED", message="quota exhausted")
+            return super().recrawl_enqueue(host_id, url)
+
+    yandex = QuotaStops()
+    outcome = _engine(store, {"yandex": yandex}).run(
+        _queue(URL_A, URL_B, URL_C), provider="yandex"
+    )["providers"]["yandex"]
+    assert yandex.enqueue_calls == [URL_A, URL_B]
+    assert outcome["submitted"] == 1
+    assert outcome["errors"] == 1
+    assert outcome["not_attempted"] == 1
+    attempt = store.list_indexing_attempts()[0]["id"]
+    assert [row["status"] for row in store.list_indexing_attempt_items(attempt)] == [
+        "accepted",
+        "unknown_outcome",
+        "planned",
+    ]
+    assert store.list_provider_writes()[0]["status"] == "unknown_outcome"
+
+
+def test_yandex_storage_failure_after_provider_success_retains_intent(store: Store) -> None:
+    # The external callback succeeds but the projection write cannot commit. The item
+    # receipt and projection must roll back together; an earlier receipt stays durable.
+    store.conn.execute(
+        """CREATE TRIGGER injected BEFORE UPDATE ON indexing_state
+           WHEN NEW.url = 'https://example.com/b' AND NEW.submit_status = 'accepted'
+           BEGIN SELECT RAISE(ABORT, 'injected'); END"""
+    )
+    store.conn.commit()
+    yandex = FakeYandex()
+    outcome = _engine(store, {"yandex": yandex}).run(
+        _queue(URL_A, URL_B, URL_C), provider="yandex"
+    )["providers"]["yandex"]
+    assert yandex.enqueue_calls == [URL_A, URL_B]
+    assert outcome["submitted"] == 1
+    assert outcome["errors"] == 1
+    assert outcome["not_attempted"] == 1
+    assert outcome["detail"]["write_outcome"] == "unknown_outcome"
+    attempt = store.list_indexing_attempts()[0]["id"]
+    items = store.list_indexing_attempt_items(attempt)
+    assert [row["status"] for row in items] == ["accepted", "dispatching", "planned"]
+    assert items[0]["task_id"] == "task-1"
+    assert items[1]["task_id"] is None
+    assert store.get_indexing_state("yandex", HOST_ID, URL_A)["submit_status"] == "accepted"
+    assert store.get_indexing_state("yandex", HOST_ID, URL_B)["submit_status"] != "accepted"
+    assert store.list_provider_writes()[0]["status"] == "unknown_outcome"
+    forced = _engine(store, {"yandex": yandex}, force=True)
+    blocked = forced.run(_queue(URL_C), provider="yandex")["providers"]["yandex"]
+    assert "WRITE_OUTCOME_UNKNOWN" in blocked["limitations"]
+    forced.run(_queue(URL_A, URL_C), provider="yandex")
+    assert yandex.enqueue_calls == [URL_A, URL_B]
+    assert store.get_indexing_state("yandex", HOST_ID, URL_A)["submit_status"] == "accepted"
+
+
+def test_yandex_malformed_receipt_never_becomes_accepted(store: Store) -> None:
+    class MissingReceipt(FakeYandex):
+        def recrawl_enqueue(self, host_id: str, url: str) -> ProviderResult:
+            self.enqueue_calls.append(url)
+            return _result(
+                "yandex_webmaster", [{"url": url, "status": "queued"}], property_id=host_id
+            )
+
+    fake = MissingReceipt()
+    outcome = _engine(store, {"yandex": fake}).run(_queue(URL_A), provider="yandex")["providers"][
+        "yandex"
+    ]
+    assert outcome["submitted"] == 0
+    assert outcome["errors"] == 1
+    attempt = store.list_indexing_attempts()[0]["id"]
+    assert store.list_indexing_attempt_items(attempt)[0]["status"] == "unknown_outcome"
+    assert store.list_provider_writes()[0]["status"] == "unknown_outcome"

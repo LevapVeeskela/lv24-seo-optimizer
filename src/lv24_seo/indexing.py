@@ -1270,7 +1270,7 @@ class IndexingEngine:
         try:
             urls, replan_limits = self._replan_for_submit(target, plan.submit)
         except SeoError as exc:
-            self._mark_error(target, plan.submit, exc)
+            # No dispatch: retain any prior confirmed URL projection.
             return {
                 "submitted": 0,
                 "errors": len(plan.submit),
@@ -1288,50 +1288,81 @@ class IndexingEngine:
         error_items: list[dict[str, Any]] = []
         limitations: list[str] = [ONE_URL_PER_CALL, *replan_limits]
         not_attempted = 0
+        attempt_id: int | None = None
         now = utc_now()
         next_check = now + timedelta(days=max(0, self._indexing.check_interval_days))
         try:
             gate = self._gate()
             write_plan = self._write_plan(target, urls)
 
+            key = self._idempotency_key(target.provider)
+            if self._store is None:
+                raise SeoError(code=WRITE_DISABLED, message="indexing requires a durable ledger")
+            store = self._store
+
             def execute(_plan: WritePlan) -> dict[str, Any]:
-                nonlocal queued, already, errors, not_attempted
+                nonlocal queued, already, errors, not_attempted, attempt_id
+                attempt_id = store.active_indexing_attempt(
+                    write_plan.action, write_plan.target, key, plan_hash(write_plan)
+                )
                 for index, url in enumerate(urls):
+                    store.begin_indexing_dispatch(attempt_id, index, url)
                     try:
                         result = _call(client, "recrawl_enqueue", target.property_id, url)
+                        rows = _result_rows(result)
+                        row = rows[0] if rows else {}
+                        task_id = _text_or_none(row.get("task_id"))
+                        if (
+                            row.get("url") != url
+                            or row.get("status") not in {"queued", "already_queued"}
+                            or (row.get("status") == "queued" and not task_id)
+                        ):
+                            raise SeoError(
+                                code=WRITE_OUTCOME_UNKNOWN,
+                                message="recrawl response did not confirm the requested URL",
+                            )
                     except SeoError as exc:
-                        if exc.code == QUOTA_EXCEEDED:
-                            limitations.append(RECRAWL_QUOTA_EXCEEDED)
-                            not_attempted = len(urls) - index
-                            break
+                        with store.atomic():
+                            store.finish_indexing_dispatch(
+                                attempt_id, index, url, "unknown_outcome", error_code=exc.code
+                            )
+                            self._mark_error(target, [url], exc)
                         errors += 1
                         error_items.append({"url": url, "code": exc.code, "message": exc.message})
-                        self._mark_error(target, [url], exc)
+                        if exc.code == QUOTA_EXCEEDED:
+                            limitations.append(RECRAWL_QUOTA_EXCEEDED)
+                            not_attempted = len(urls) - index - 1
+                            break
                         continue
-                    rows = _result_rows(result)
-                    row = rows[0] if rows else {}
                     status = (
                         "already_queued" if row.get("status") == "already_queued" else "accepted"
                     )
+                    with store.atomic():
+                        store.finish_indexing_dispatch(
+                            attempt_id,
+                            index,
+                            url,
+                            status,
+                            task_id=task_id,
+                            quota_remainder=_int_or_none(row.get("quota_remainder")),
+                        )
+                        store.upsert_indexing_state(
+                            target.provider,
+                            target.property_id,
+                            url,
+                            last_submitted_at=now,
+                            submit_status=status,
+                            next_check_at=next_check,
+                            detail={
+                                "task_id": row.get("task_id"),
+                                "quota_remainder": row.get("quota_remainder"),
+                            },
+                        )
                     if status == "already_queued":
                         already += 1
                     else:
                         queued += 1
-                    self._store.upsert_indexing_state(  # type: ignore[union-attr]
-                        target.provider,
-                        target.property_id,
-                        url,
-                        last_submitted_at=now,
-                        submit_status=status,
-                        next_check_at=next_check,
-                        detail={
-                            "task_id": row.get("task_id"),
-                            "quota_remainder": row.get("quota_remainder"),
-                        },
-                    )
                 if errors:
-                    # The per-URL failure may have occurred after provider acceptance.
-                    # Retain the batch claim and preserve the confirmed prefix/results.
                     raise SeoError(
                         code=WRITE_OUTCOME_UNKNOWN,
                         message="recrawl batch contains unconfirmed operations",
@@ -1343,7 +1374,8 @@ class IndexingEngine:
             result = gate.apply(
                 write_plan,
                 token,
-                idempotency_key=self._idempotency_key(target.provider),
+                idempotency_key=key,
+                journal_urls=True,
                 execute=execute,
             )
             if result.status == "skipped":
@@ -1356,21 +1388,38 @@ class IndexingEngine:
                     "not_attempted": 0,
                 }
         except SeoError as exc:
-            if errors:
-                # Per-URL state and confirmed successes were already recorded.
+            if attempt_id is not None:
+                try:
+                    counts = store.indexing_attempt_counts(attempt_id)
+                except Exception:
+                    logger.warning("indexing: could not read durable recrawl attempt counts")
+                    counts = {}
+                if counts:
+                    queued = counts.get("accepted", 0)
+                    already = counts.get("already_queued", 0)
+                    not_attempted = counts.get("planned", 0)
+                    errors = counts.get("dispatching", 0) + counts.get("unknown_outcome", 0)
+                else:
+                    # The journal is unavailable. Do not infer outcomes for unaccounted items.
+                    errors = max(errors, len(urls) - queued - already - not_attempted)
                 return {
                     "submitted": queued + already,
-                    "errors": errors,
-                    "error_items": error_items,
+                    # A parent-level failure is still an error even if all URL receipts exist.
+                    "errors": max(1, errors),
+                    "error_items": error_items
+                    or [{"url": None, "code": exc.code, "message": exc.message}],
                     "limitations": [*limitations, exc.code],
                     "detail": {
                         "queued": queued,
                         "already_queued": already,
                         "write_outcome": "unknown_outcome",
+                        "attempt_id": attempt_id,
+                        "attempt_counts": counts,
                     },
                     "not_attempted": not_attempted,
                 }
-            self._mark_error(target, urls, exc)
+            # The claim may have been blocked before execution. Do not overwrite
+            # a previous accepted URL projection or fabricate provider evidence.
             return {
                 "submitted": 0,
                 "errors": len(urls),
@@ -1388,7 +1437,7 @@ class IndexingEngine:
             "errors": errors,
             "error_items": error_items,
             "limitations": limitations,
-            "detail": {"queued": queued, "already_queued": already},
+            "detail": {"queued": queued, "already_queued": already, "attempt_id": attempt_id},
             "not_attempted": not_attempted,
         }
 
