@@ -70,6 +70,10 @@
   `cwv history (--url URL | --origin ORIGIN) [--device ...] [--weeks 1..40]` returns weekly CrUX p75
   periods with `collectionPeriod` bounds, honest truncation and `null`-gap reporting; nothing is
   persisted.
+- Provider writes require a durable workspace ledger. Pending or unknown outcomes block replay
+  and new keys for the same action/target. `indexing write-ledger` inspects claims;
+  `indexing reconcile-write` records an operator-attested entire-operation outcome only after
+  all workers stop and evidence is verified. No automatic release or provider verification.
 - Backup restore has two modes: `--to DIR` extracts into a new directory (no write gate, never
   overwrites; an existing directory is refused) and `--config ABS` replaces the current workspace
   only with `--allow-write --confirm TOKEN`.

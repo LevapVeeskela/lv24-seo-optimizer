@@ -77,9 +77,7 @@ OPPORTUNITY_LIMIT_DEFAULT = TOOL_LIMIT_DEFAULT
 WRITE_NEXT_ACTION = (
     "review the plan first, then pass allow_write=True; keep the default in agent configs"
 )
-WRITE_LEDGER_OFF = (
-    "write ledger: no workspace store; the confirm token can be replayed within its lifetime"
-)
+WRITE_LEDGER_OFF = "write ledger: no workspace store; applying the plan is disabled"
 
 Envelope = dict[str, Any]
 AnalysisRow = dict[str, float | str | None]
@@ -1179,12 +1177,12 @@ def _gated_write(
     confirm_token: str,
     handler: Callable[..., Any],
 ) -> Envelope:
-    """Run the two-phase write contract: dry run without a token, apply exactly once with it.
+    """Run the two-phase write contract: dry run without a token, guarded apply with it.
 
     The ledger claim is what makes a repeated call safe: a second apply with the same token and
     plan returns ``status: skipped`` / ``reason: duplicate`` without calling the provider. A
-    provider failure raises through ``WriteGate``, which releases the claim so a genuine retry
-    is allowed.
+    provider failure raises through ``WriteGate``, which retains an ambiguous claim and
+    blocks replay.
     """
     ledger = state.write_ledger()
     gate = WriteGate(
@@ -1241,9 +1239,8 @@ def _gated_write(
 def _execute_write(handler: Callable[..., Any], plan: WritePlan) -> Callable[[WritePlan], Any]:
     """Adapt a service write method to ``WriteGate.apply``'s ``execute`` contract.
 
-    A service envelope with ``ok: false`` is an exception here on purpose: the gate must
-    release its pending claim so the write can be retried, and a failed write must never be
-    recorded as sent.
+    A service envelope with ``ok: false`` is raised so the gate retains the ambiguous
+    claim rather than recording an unconfirmed write as sent.
     """
 
     def execute(_plan: WritePlan) -> Any:
@@ -1256,6 +1253,7 @@ def _execute_write(handler: Callable[..., Any], plan: WritePlan) -> Callable[[Wr
                 message=str(error.get("message") or "the provider write failed"),
                 next_action=next_action if isinstance(next_action, str) else None,
                 retryable=bool(error.get("retryable")),
+                detail=dict(_mapping(error.get("detail"))),
             )
         return result
 

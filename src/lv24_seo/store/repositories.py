@@ -1278,6 +1278,179 @@ class Store:
             )
         return cursor.rowcount == 1
 
+    def claim_provider_write(
+        self, kind: str, property_id: str, period: str, content_hash: str
+    ) -> str:
+        """Reserve one write key atomically, independent of payload hash.
+
+        Historical collisions are retained and block reuse. Pending rows are never
+        automatically expired: a crashed worker may already have sent the request.
+        """
+        if self.path == ":memory:":
+            raise ValueError("provider write requires a file-backed ledger")
+        if self._batch_depth:
+            raise ValueError("provider write claim requires its own committed transaction")
+        with self.atomic():
+            rows = self.conn.execute(
+                """
+                SELECT content_hash, status FROM sends
+                WHERE kind = ? AND property_id = ? AND period = ? AND channel = 'write'
+                """,
+                (kind, property_id, period),
+            ).fetchall()
+            if rows:
+                if any(row["content_hash"] != content_hash for row in rows):
+                    return "conflict"
+                if rows[0]["status"] == "sent":
+                    return "sent"
+                if rows[0]["status"] != "failed_safe":
+                    return "unknown_outcome"
+            # A different key (including force or a new scheduler day) must not
+            # bypass an unresolved operation on the same action and target.
+            unresolved = self.conn.execute(
+                """
+                SELECT 1 FROM sends
+                WHERE kind = ? AND property_id = ? AND channel = 'write'
+                  AND status NOT IN ('sent', 'failed_safe')
+                LIMIT 1
+                """,
+                (kind, property_id),
+            ).fetchone()
+            if unresolved is not None:
+                return "unknown_outcome"
+            now = utc_now().isoformat(timespec="microseconds")
+            if rows:
+                # Only a human-confirmed no-effect attempt can be retried. Keep the
+                # original digest binding and a separate reconciliation audit record.
+                self.conn.execute(
+                    """
+                    UPDATE sends SET status = 'pending', sent_at = ?
+                    WHERE kind = ? AND property_id = ? AND period = ?
+                      AND channel = 'write' AND content_hash = ? AND status = 'failed_safe'
+                    """,
+                    (now, kind, property_id, period, content_hash),
+                )
+            else:
+                self.record_send(
+                    kind, property_id, period, content_hash, "write", status="pending", sent_at=now
+                )
+            return "claimed"
+
+    def mark_provider_write_unknown(
+        self, kind: str, property_id: str, period: str, content_hash: str
+    ) -> bool:
+        """Persist ambiguity without deleting the claim or the original payload binding."""
+        with self._write_tx():
+            cursor = self.conn.execute(
+                """
+                UPDATE sends SET status = 'unknown_outcome'
+                WHERE kind = ? AND property_id = ? AND period = ?
+                  AND content_hash = ? AND channel = 'write' AND status = 'pending'
+                """,
+                (kind, property_id, period, content_hash),
+            )
+        return cursor.rowcount == 1
+
+    def list_provider_writes(
+        self, *, unresolved_only: bool = True, limit: int = 100, offset: int = 0
+    ) -> list[JsonObject]:
+        """List local write claims; never infer a provider receipt."""
+        if not 1 <= limit <= 500 or offset < 0:
+            raise ValueError("limit must be 1..500 and offset nonnegative")
+        rows = self.conn.execute(
+            """
+            SELECT kind, property_id, period, content_hash, sent_at, status
+            FROM sends WHERE channel = 'write'
+              AND (? = 0 OR status NOT IN ('sent', 'failed_safe'))
+            ORDER BY sent_at DESC, kind, property_id, period, content_hash
+            LIMIT ? OFFSET ?
+            """,
+            (int(unresolved_only), limit, offset),
+        ).fetchall()
+        return [_row_to_dict(row) for row in rows]
+
+    def reconcile_provider_write(
+        self,
+        kind: str,
+        property_id: str,
+        period: str,
+        content_hash: str,
+        *,
+        expected_claimed_at: str,
+        expected_status: str,
+        resolution: str,
+        evidence_ref: str,
+        workers_stopped: bool = False,
+    ) -> int:
+        """Record an operator-attested resolution, never a provider verification.
+
+        All write workers must have been stopped and the operator must have positive
+        evidence of the entire operation's outcome. Mere absence is not proof.
+        Compare-and-swap binds the resolution to the observed attempt, not just its key.
+        Partial or still ambiguous effects must remain unresolved.
+        """
+        if not workers_stopped:
+            raise ValueError("stop all write workers before reconciliation")
+        if self._batch_depth:
+            raise ValueError("reconciliation requires its own committed transaction")
+        if resolution not in {"confirmed_applied", "confirmed_not_applied"}:
+            raise ValueError("invalid reconciliation resolution")
+        if expected_status not in {"pending", "unknown_outcome"}:
+            raise ValueError("only an unresolved claim can be reconciled")
+        if not evidence_ref.strip() or len(evidence_ref) > 512:
+            raise ValueError("provide a nonsecret evidence reference of 1..512 characters")
+        status = "sent" if resolution == "confirmed_applied" else "failed_safe"
+        now = utc_now().isoformat(timespec="microseconds")
+        with self.atomic():
+            cursor = self.conn.execute(
+                """
+                UPDATE sends SET status = ?, sent_at = ?
+                WHERE kind = ? AND property_id = ? AND period = ? AND content_hash = ?
+                  AND channel = 'write' AND status = ? AND sent_at = ?
+                """,
+                (
+                    status,
+                    now,
+                    kind,
+                    property_id,
+                    period,
+                    content_hash,
+                    expected_status,
+                    expected_claimed_at,
+                ),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("claim changed or does not exist; inspect ledger again")
+            audit = self.conn.execute(
+                """
+                INSERT INTO write_reconciliations
+                    (kind, property_id, period, content_hash, claimed_at, previous_status,
+                     resolution, evidence_ref, reconciled_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    kind,
+                    property_id,
+                    period,
+                    content_hash,
+                    expected_claimed_at,
+                    expected_status,
+                    resolution,
+                    evidence_ref.strip(),
+                    now,
+                ),
+            )
+            return int(audit.lastrowid or 0)
+
+    def list_write_reconciliations(self, *, limit: int = 100) -> list[JsonObject]:
+        """Return bounded, immutable operator reconciliation audit records."""
+        if not 1 <= limit <= 500:
+            raise ValueError("limit must be 1..500")
+        rows = self.conn.execute(
+            "SELECT * FROM write_reconciliations ORDER BY id DESC LIMIT ?", (limit,)
+        ).fetchall()
+        return [_row_to_dict(row) for row in rows]
+
     def mark_send_sent(
         self,
         kind: str,
@@ -1316,8 +1489,11 @@ class Store:
     ) -> bool:
         """Drop a ``pending`` claim after a failed write; a ``sent`` row is never deleted.
 
-        Returns ``True`` when a pending claim was released.
+        Returns ``True`` when a pending delivery claim was released. Provider writes
+        require audited reconciliation instead.
         """
+        if channel == "write":
+            return False
         with self._write_tx():
             cursor = self.conn.execute(
                 """

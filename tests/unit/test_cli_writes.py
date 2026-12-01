@@ -58,6 +58,7 @@ def workspace(tmp_path: Path) -> Path:
         f'host_id = "{HOST_ID}"\n',
         encoding="utf-8",
     )
+    (tmp_path / "data").mkdir()
     return path
 
 
@@ -358,6 +359,7 @@ def test_indexnow_is_not_called_during_the_dry_run(
 
 def test_indexnow_apply_calls_submit_with_the_confirmed_plan(
     monkeypatch: pytest.MonkeyPatch,
+    workspace: Path,
 ) -> None:
     calls: list[dict[str, Any]] = []
 
@@ -386,6 +388,8 @@ def test_indexnow_apply_calls_submit_with_the_confirmed_plan(
         URL_A,
         "--url",
         URL_B,
+        "--config",
+        str(workspace),
         "--json",
     )
     token = _dry_run_token(args)
