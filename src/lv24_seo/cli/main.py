@@ -57,6 +57,7 @@ from lv24_seo.core.errors import (
     INVALID_INPUT,
     QUOTA_EXCEEDED,
     UPSTREAM_UNAVAILABLE,
+    WRITE_DISABLED,
     SeoError,
 )
 from lv24_seo.core.logging import configure_logging_from_env
@@ -2290,6 +2291,92 @@ def indexing_history_command(
     emit(payload, as_json=as_json, lines=_indexing_history_lines(payload))
 
 
+@indexing_app.command("write-ledger")
+def indexing_write_ledger_command(
+    all_claims: Annotated[bool, typer.Option("--all", help="Include resolved claims.")] = False,
+    limit: Annotated[int, typer.Option("--limit", min=1, max=500)] = 100,
+    offset: Annotated[int, typer.Option("--offset", min=0)] = 0,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Inspect local provider write claims and reconciliation evidence (no provider calls)."""
+
+    def action() -> dict[str, Any]:
+        store = _store_for(load_config(config_path))
+        if store is None:
+            raise SeoError(code=WRITE_DISABLED, message="workspace ledger unavailable")
+        with store:
+            claims = store.list_provider_writes(
+                unresolved_only=not all_claims, limit=limit, offset=offset
+            )
+            return ok(
+                {"claims": claims, "reconciliations": store.list_write_reconciliations(limit=limit)}
+            )
+
+    payload = run_envelope(action)
+    lines = [
+        f"{row['kind']} {row['property_id']} {row['period']} {row['status']} "
+        f"{row['content_hash']} {row['sent_at']}"
+        for row in payload.get("data", {}).get("claims", [])
+    ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
+@indexing_app.command("reconcile-write")
+def indexing_reconcile_write_command(
+    kind: Annotated[str, typer.Option("--action")],
+    target: Annotated[str, typer.Option("--target")],
+    key: Annotated[str, typer.Option("--key")],
+    digest: Annotated[str, typer.Option("--digest")],
+    claimed_at: Annotated[str, typer.Option("--claimed-at")],
+    status: Annotated[str, typer.Option("--status")],
+    resolution: Annotated[str, typer.Option("--resolution")],
+    evidence_ref: Annotated[str, typer.Option("--evidence-ref")],
+    allow_write: Annotated[bool, typer.Option("--allow-write")] = False,
+    workers_stopped: Annotated[bool, typer.Option("--confirm-workers-stopped")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Record a human-verified entire-operation outcome; never contact a provider."""
+
+    def action() -> dict[str, Any]:
+        if not allow_write or not workers_stopped:
+            raise SeoError(
+                code=WRITE_DISABLED,
+                message="reconciliation requires operator confirmation and stopped workers",
+                next_action="stop write workers; verify the provider outcome; review the ledger",
+            )
+        store = _store_for(load_config(config_path))
+        if store is None:
+            raise SeoError(code=WRITE_DISABLED, message="workspace ledger unavailable")
+        with store:
+            try:
+                audit_id = store.reconcile_provider_write(
+                    kind,
+                    target,
+                    key,
+                    digest,
+                    expected_claimed_at=claimed_at,
+                    expected_status=status,
+                    resolution=resolution,
+                    evidence_ref=evidence_ref,
+                    workers_stopped=workers_stopped,
+                )
+            except ValueError as exc:
+                raise SeoError(code=INVALID_INPUT, message=str(exc)) from exc
+        return ok(
+            {"audit_id": audit_id, "resolution": resolution, "provider_verified": False},
+            warnings=["operator-attested evidence; the engine did not verify the provider outcome"],
+        )
+
+    payload = run_envelope(action)
+    emit(
+        payload,
+        as_json=as_json,
+        lines=["Reconciliation recorded locally."] if payload.get("ok") else [],
+    )
+
+
 def _write_command(
     prepare: Callable[[], tuple[WritePlan, Callable[[WritePlan], Any] | None]],
     *,
@@ -2390,28 +2477,22 @@ def _with_write_context(
 
 
 def _write_ledger(config_path: Path | None = None) -> tuple[Store | None, list[str]]:
-    """Open the shared idempotency ledger, or explain why replay protection is off.
+    """Open the shared idempotency ledger, or explain why apply is disabled.
 
     ``WriteGate`` can only recognise a replayed ``confirm_token`` when it has the SQLite
     ledger: without it the same token stays valid for its whole TTL and the provider write can
     happen twice. The ledger lives in the *selected* workspace data directory, so
     ``--config /srv/site/seo.toml`` opens ``/srv/site/data`` even when the shell is elsewhere;
-    resolving it from the CWD silently disabled replay protection. A write command must still
-    work (with an explicit warning) when the config is missing or invalid, because sitemap and
-    IndexNow submissions need no config.
+    resolving it from the CWD silently disabled replay protection. A missing or invalid
+    workspace allows a dry run but refuses actual provider execution.
     """
     try:
         config = load_config(config_path)
     except SeoError:
-        return None, [
-            "write ledger: config could not be loaded; replay protection is off for this run"
-        ]
+        return None, ["write ledger: config could not be loaded; applying is disabled"]
     store = _store_for(config)
     if store is None:
-        return None, [
-            "write ledger: no data directory (run `lv24-seo init`); "
-            "the confirm token can be replayed within its 5-minute lifetime"
-        ]
+        return None, ["write ledger: no data directory (run `lv24-seo init`); applying is disabled"]
     return store, []
 
 
@@ -2420,7 +2501,7 @@ def _service_write_result(result: Mapping[str, Any]) -> dict[str, Any]:
 
     The service returns envelopes for every public method, but ``WriteGate.apply`` treats any
     returned value as a completed write: it marks the ledger claim ``sent``. A failed envelope
-    must therefore be raised so the gate releases the claim and the CLI exits non-zero.
+    must therefore be raised so the gate retains the ambiguous claim and the CLI exits non-zero.
     """
     if not result.get("ok", False):
         error = result.get("error")

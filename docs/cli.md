@@ -936,13 +936,24 @@ lv24-seo export tools [--out schemas/tools.json]                    # registry f
   must not already exist; it never modifies the current workspace. Bing sitemap submit, Bing URL
   submit and IndexNow actually submit; GSC sitemap submit, Bing sitemap delete and Yandex recrawl
   refuse with `WRITE_DISABLED` when the provider path is not wired, instead of pretending. With an
-  initialised workspace the
-  apply uses the SQLite idempotency ledger, so replaying the same token returns
-  `status: skipped` / `reason: duplicate` and the provider is called once. The ledger lives in the
-  workspace selected by `--config`, so `--config /srv/site/seo.toml` opens `/srv/site/data` even
-  when the shell is elsewhere; without a workspace the command still applies but warns that replay
-  protection is off for the token's five-minute lifetime. The plan opens no ledger and creates no
-  database.
+  initialised workspace the apply uses the SQLite idempotency ledger. A replay of a confirmed
+  success returns `status: skipped` / `reason: duplicate`. The ledger lives in the workspace
+  selected by `--config`. Without a workspace apply is refused; the plan still creates no
+  database. A provider exception retains an ambiguous claim and disables automatic retry;
+  repeating a pending or unknown claim returns `WRITE_OUTCOME_UNKNOWN`. Reusing an explicit key
+  with a different plan is rejected. Review provider state before any further mutation.
+- **Write recovery (local only):** `lv24-seo indexing write-ledger --json` lists unresolved
+  claims with action, target, period/key, digest, status and attempt timestamp (`sent_at`).
+  Add `--all` to inspect resolved claims. Before reconciliation, stop every write worker
+  (including scheduler and old binaries) and independently verify the entire provider outcome.
+  To record an attestation, use `lv24-seo indexing reconcile-write --action ACTION --target TARGET
+  --key KEY --digest DIGEST --claimed-at TIMESTAMP --status STATUS --resolution RESOLUTION
+  --evidence-ref REFERENCE --allow-write --confirm-workers-stopped --json`.
+  Copy exact claim values from the ledger; resolution is `confirmed_applied` or
+  `confirmed_not_applied`. The latter requires positive proof of no effects, not missing
+  search results. Evidence references must not contain secrets. The engine does not verify
+  the provider outcome. Partial/ambiguous outcomes remain blocked; never guess or delete
+  ledger rows. Reconciliation is audited in schema 7 and is not an external provider call.
 - Storage failures are typed, not generic `INTERNAL`: `STORE_LOCKED` (another process holds the
   write lock; `retryable: true`), `STORE_CORRUPT` (the file is not SQLite; a byte copy is preserved
   as `<db>.corrupt-<utc>` and `detail.backup_path` names it) and `STORE_UNAVAILABLE` (permissions,

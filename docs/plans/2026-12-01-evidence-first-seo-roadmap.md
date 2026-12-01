@@ -249,6 +249,14 @@ remain lossy and are not promoted to authoritative evidence. Weekly report inges
 failed-attempt provenance, indexed row-level analytics, retention and comparable series
 remain follow-ups. No unrelated roadmap components are delivered by this increment.
 
+## Milestone 0.16 R2 increment: durable writes and operator reconciliation
+
+ADR-0008 retains ambiguous claims, rejects payload conflicts, blocks distinct keys for an
+unresolved action/target and refuses apply without a file-backed ledger. Schema 7 adds
+operator-attested whole-operation reconciliation with an attempt-bound audit trail.
+Partial batch/per-URL reconciliation, automated provider evidence and durable quota
+reservations remain open. Same-day changed scheduler batches conservatively refuse.
+
 ## Component decisions
 
 Verdicts are about the proposed component, not the milestone. "Now" means the next release wave.

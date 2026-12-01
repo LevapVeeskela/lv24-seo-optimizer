@@ -600,3 +600,43 @@ def test_service_cached_client_is_not_closed_between_indexing_phases(store: Stor
     assert first[1] == 7
     assert second[1] == 7
     assert fake.closed is False
+
+
+def test_same_day_changed_batch_refuses_conflicting_key(store: Store) -> None:
+    bing = FakeBing()
+    engine = _engine(store, {"bing": bing})
+    assert engine.run(_queue(URL_A), provider="bing")["providers"]["bing"]["submitted"] == 1
+    changed = engine.run(_queue(URL_B), provider="bing")["providers"]["bing"]
+    assert changed["submitted"] == 0
+    assert changed["errors"] == 1
+    assert "INVALID_INPUT" in changed["limitations"]
+    assert bing.submit_calls == [[URL_A]]
+
+
+def test_force_does_not_bypass_uncertain_batch(store: Store) -> None:
+    bing = FakeBing(fail=True)
+    engine = _engine(store, {"bing": bing})
+    assert engine.run(_queue(URL_A), provider="bing")["providers"]["bing"]["errors"] == 1
+    bing.fail = False
+    forced = _engine(store, {"bing": bing}, force=True)
+    outcome = forced.run(_queue(URL_B), provider="bing")["providers"]["bing"]
+    assert outcome["submitted"] == 0
+    assert "WRITE_OUTCOME_UNKNOWN" in outcome["limitations"]
+    assert bing.submit_calls == [[URL_A]]
+
+
+def test_yandex_partial_batch_retains_ambiguity(store: Store) -> None:
+    yandex = FakeYandex(fail_urls={URL_A})
+    outcome = _engine(store, {"yandex": yandex}).run(_queue(URL_A, URL_B), provider="yandex")[
+        "providers"
+    ]["yandex"]
+    assert outcome["submitted"] == 1
+    assert "WRITE_OUTCOME_UNKNOWN" in outcome["limitations"]
+    assert store.get_indexing_state("yandex", HOST_ID, URL_B)["submit_status"] == "accepted"
+    assert (
+        store.conn.execute("SELECT status FROM sends WHERE channel='write'").fetchone()[0]
+        == "unknown_outcome"
+    )
+    forced = _engine(store, {"yandex": yandex}, force=True)
+    assert forced.run(_queue(URL_C), provider="yandex")["providers"]["yandex"]["submitted"] == 0
+    assert yandex.enqueue_calls == [URL_A, URL_B]

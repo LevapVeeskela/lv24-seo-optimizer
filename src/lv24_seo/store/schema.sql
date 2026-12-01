@@ -317,3 +317,19 @@ CREATE TABLE IF NOT EXISTS gsc_legacy_metrics (
                 CHECK (context = 'legacy_unknown_context'),
     PRIMARY KEY (property_id, granularity, start, "end", "scope", "key", metric)
 );
+
+-- Schema 7: operator-attested reconciliation audit.
+CREATE TABLE IF NOT EXISTS write_reconciliations (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind             TEXT NOT NULL,
+    property_id      TEXT NOT NULL,
+    period           TEXT NOT NULL,
+    content_hash     TEXT NOT NULL,
+    claimed_at       TEXT NOT NULL,
+    previous_status  TEXT NOT NULL CHECK (previous_status IN ('pending','unknown_outcome')),
+    resolution       TEXT NOT NULL CHECK (resolution IN ('confirmed_applied','confirmed_not_applied')),
+    evidence_ref     TEXT NOT NULL,
+    reconciled_at    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_write_reconciliations_target
+    ON write_reconciliations(kind, property_id, reconciled_at);

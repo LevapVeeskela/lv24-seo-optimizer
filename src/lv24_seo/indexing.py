@@ -39,6 +39,7 @@ from lv24_seo.core.errors import (
     QUOTA_EXCEEDED,
     UPSTREAM_UNAVAILABLE,
     WRITE_DISABLED,
+    WRITE_OUTCOME_UNKNOWN,
     SeoError,
 )
 from lv24_seo.core.timeutil import utc_now
@@ -1323,6 +1324,14 @@ class IndexingEngine:
                             "quota_remainder": row.get("quota_remainder"),
                         },
                     )
+                if errors:
+                    # The per-URL failure may have occurred after provider acceptance.
+                    # Retain the batch claim and preserve the confirmed prefix/results.
+                    raise SeoError(
+                        code=WRITE_OUTCOME_UNKNOWN,
+                        message="recrawl batch contains unconfirmed operations",
+                        detail={"submitted": queued + already, "errors": errors},
+                    )
                 return {"queued": queued, "already_queued": already, "errors": errors}
 
             token = gate.plan(write_plan).confirm_token
@@ -1342,6 +1351,20 @@ class IndexingEngine:
                     "not_attempted": 0,
                 }
         except SeoError as exc:
+            if errors:
+                # Per-URL state and confirmed successes were already recorded.
+                return {
+                    "submitted": queued + already,
+                    "errors": errors,
+                    "error_items": error_items,
+                    "limitations": [*limitations, exc.code],
+                    "detail": {
+                        "queued": queued,
+                        "already_queued": already,
+                        "write_outcome": "unknown_outcome",
+                    },
+                    "not_attempted": not_attempted,
+                }
             self._mark_error(target, urls, exc)
             return {
                 "submitted": 0,

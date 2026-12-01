@@ -126,11 +126,23 @@ def test_ledger_warning_when_no_workspace_exists(
     monkeypatch.chdir(tmp_path)
     token = _plan(monkeypatch, sent)
 
-    payload = _apply(token)
-
-    assert payload["data"]["status"] == "applied"
-    assert len(sent) == 1
-    assert any("replay" in warning for warning in payload["warnings"])
+    result = _invoke(
+        "indexnow",
+        "submit",
+        "--host",
+        "example.com",
+        "--key",
+        "abc12345",
+        "--url",
+        "https://example.com/a",
+        "--allow-write",
+        "--confirm",
+        token,
+        "--json",
+    )
+    assert result.exit_code == 2
+    assert json.loads(result.output)["error"]["code"] == "WRITE_DISABLED"
+    assert sent == []
 
 
 def test_dry_run_does_not_create_a_database(

@@ -284,10 +284,13 @@ query level (clicks/impressions) separately, and the report labels which engine 
 * Crawl persistence is one transaction per sync (`Store.atomic`); a crash mid-window cannot leave a
   half-synced period. Crawl and provider operations record `runs` rows with stats. Retained page
   text is capped at 20,000 characters; `word_count` uses the full visible text.
-* Write-gate claims are `pending` until the provider confirms the write, then promoted to `sent`;
-  a provider exception releases the claim so a retry is allowed. A completed or in-flight claim is
-  a duplicate. A crash between provider success and promotion leaves a `pending` row that is
-  treated as in-flight; the engine has no TTL or automatic cleanup.
+* Write-gate claims are committed as `pending` before provider execution, then promoted to `sent`
+  on confirmed success. An exception retains the claim as `unknown_outcome`; a crash can leave
+  `pending`. Neither is safe to replay. Only `sent` is a confirmed duplicate. Reusing a key with
+  another plan fails. A missing store refuses apply. No automatic expiry, release or exactly-once
+  external guarantee; see ADR-0008. Schema 7 records operator-attested reconciliation in
+  `write_reconciliations`; it binds the exact attempt and requires stopped workers.
+  Unknown or pending claims block new keys for the same action/target. Partial outcomes stay held.
 * The crawler is serial with `Crawl-delay` pacing; `concurrency` stays reserved. Read POST retry
   opt-in changes retry safety, not concurrency.
 

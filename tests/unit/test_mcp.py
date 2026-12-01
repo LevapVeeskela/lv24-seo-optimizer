@@ -1030,7 +1030,7 @@ def test_sitemap_rejects_an_unknown_provider(monkeypatch: pytest.MonkeyPatch) ->
     assert _payload(result)["error"]["code"] == INVALID_INPUT
 
 
-def test_a_failed_provider_write_releases_the_ledger_claim(
+def test_a_failed_provider_write_retains_the_ledger_claim(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class FailingWrite(WriteService):
@@ -1063,8 +1063,10 @@ def test_a_failed_provider_write_releases_the_ledger_claim(
         store.close()
 
     assert _payload(first)["error"]["code"] == UPSTREAM_UNAVAILABLE
-    assert _payload(second)["error"]["code"] == UPSTREAM_UNAVAILABLE
-    assert service.recrawl_calls == 2, "a failed write must release its claim for a retry"
+    assert _payload(first)["error"]["retryable"] is False
+    assert _payload(first)["error"]["detail"]["write_outcome"] == "unknown_outcome"
+    assert _payload(second)["error"]["code"] == "WRITE_OUTCOME_UNKNOWN"
+    assert service.recrawl_calls == 1, "ambiguous write must never replay"
 
 
 def test_write_tools_validate_inputs_after_the_gate() -> None:
