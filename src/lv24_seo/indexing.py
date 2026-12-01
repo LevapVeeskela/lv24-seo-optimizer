@@ -42,6 +42,7 @@ from lv24_seo.core.errors import (
     WRITE_OUTCOME_UNKNOWN,
     SeoError,
 )
+from lv24_seo.core.quota import LocalQuotaReservation
 from lv24_seo.core.timeutil import utc_now
 from lv24_seo.core.write_gate import WriteGate, WritePlan, plan_hash
 from lv24_seo.crawl.fetcher import Fetcher
@@ -857,6 +858,7 @@ class IndexingEngine:
         )
         return {
             "source": "local",
+            "accounting": "reserved_logical_attempts",
             "kind": kind,
             "day": today.isoformat(),
             "used": used,
@@ -1104,12 +1106,17 @@ class IndexingEngine:
         now: datetime,
         next_check: datetime,
     ) -> int:
+        if self._store is None or not self._store.reserve_local_quota(
+            target.property_id,
+            LocalQuotaReservation("gsc", "inspect", 1, self._indexing.gsc_inspect_daily_limit),
+        ):
+            raise SeoError(code=QUOTA_EXCEEDED, message="local inspection quota exhausted")
         result = _call(client, "inspect_url", url, language_code="en-US")
         rows = _result_rows(result)
         row = rows[0] if rows else {}
         status = gsc_index_status(row.get("verdict"), row.get("coverage_state"))
         last_crawled = parse_timestamp(row.get("last_crawl_time"))
-        self._store.upsert_indexing_state(  # type: ignore[union-attr]
+        self._store.upsert_indexing_state(
             target.provider,
             target.property_id,
             url,
@@ -1126,8 +1133,6 @@ class IndexingEngine:
                 "last_crawl_time": row.get("last_crawl_time"),
             },
         )
-        if self._store is not None:
-            self._store.increment_quota_usage("gsc", target.property_id, now.date(), "inspect")
         return 1
 
     def _check_bing(
@@ -1439,6 +1444,9 @@ class IndexingEngine:
                 write_plan,
                 token,
                 idempotency_key=self._idempotency_key(target.provider),
+                quota=LocalQuotaReservation(
+                    "indexnow", "submit", len(urls), self._indexing.indexnow_daily_limit
+                ),
                 execute=lambda _plan: indexnow_submit(
                     host=target.property_id,
                     key=key,
@@ -1476,10 +1484,6 @@ class IndexingEngine:
                 submit_status="accepted",
                 next_check_at=next_check,
                 detail={"accepted": True},
-            )
-        if self._store is not None:
-            self._store.increment_quota_usage(
-                "indexnow", target.property_id, now.date(), "submit", len(urls)
             )
         return {
             "submitted": len(urls),

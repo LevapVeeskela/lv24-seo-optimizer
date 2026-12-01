@@ -640,3 +640,41 @@ def test_yandex_partial_batch_retains_ambiguity(store: Store) -> None:
     forced = _engine(store, {"yandex": yandex}, force=True)
     assert forced.run(_queue(URL_C), provider="yandex")["providers"]["yandex"]["submitted"] == 0
     assert yandex.enqueue_calls == [URL_A, URL_B]
+
+
+def test_failed_gsc_inspection_consumes_local_budget(store: Store) -> None:
+    class FailingGsc(FakeGsc):
+        def inspect_url(self, url: str, *, language_code: str = "en-US") -> ProviderResult:
+            self.inspect_calls.append(url)
+            raise SeoError(code="UPSTREAM_UNAVAILABLE", message="response lost")
+
+    gsc = FailingGsc()
+    config = _config(gsc_inspect_daily_limit=1)
+    engine = _engine(store, {"gsc": gsc}, config=config, allow_write=False)
+    result = engine.run(_queue(URL_A), provider="gsc")
+    assert result["providers"]["gsc"]["errors"] == 1
+    assert store.get_quota_usage("gsc", PROPERTY, utc_now().date(), "inspect") == 1
+    engine.run(_queue(URL_B), provider="gsc")
+    assert gsc.inspect_calls == [URL_A]
+
+
+def test_failed_indexnow_submission_consumes_local_budget(
+    store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[list[str]] = []
+
+    def fake_indexnow(**kwargs: Any) -> ProviderResult:
+        calls.append(list(kwargs["urls"]))
+        raise SeoError(code="UPSTREAM_UNAVAILABLE", message="response lost")
+
+    monkeypatch.setattr(indexing_module, "indexnow_submit", fake_indexnow)
+    config = _config(indexnow_daily_limit=1)
+    engine = _engine(store, {}, config=config)
+    outcome = engine.run(_queue(URL_A), provider="indexnow")["providers"]["indexnow"]
+    assert outcome["errors"] == 1
+    assert outcome["submitted"] == 0
+    assert outcome["quota_after"]["used"] == 1
+    assert outcome["quota_after"]["accounting"] == "reserved_logical_attempts"
+    assert store.list_provider_writes()[0]["status"] == "unknown_outcome"
+    engine.run(_queue(URL_B), provider="indexnow")
+    assert calls == [[URL_A]]

@@ -31,6 +31,7 @@ from pathlib import Path
 from types import MappingProxyType, TracebackType
 from typing import Any, Final, cast
 
+from lv24_seo.core.quota import LocalQuotaReservation
 from lv24_seo.core.timeutil import utc_now
 from lv24_seo.store.db import connect, initialize
 from lv24_seo.store.errors import translate_sqlite_error
@@ -1279,7 +1280,13 @@ class Store:
         return cursor.rowcount == 1
 
     def claim_provider_write(
-        self, kind: str, property_id: str, period: str, content_hash: str
+        self,
+        kind: str,
+        property_id: str,
+        period: str,
+        content_hash: str,
+        *,
+        quota: LocalQuotaReservation | None = None,
     ) -> str:
         """Reserve one write key atomically, independent of payload hash.
 
@@ -1318,6 +1325,11 @@ class Store:
             ).fetchone()
             if unresolved is not None:
                 return "unknown_outcome"
+            if quota is not None:
+                if kind != "indexnow" or quota.provider != "indexnow":
+                    raise ValueError("only IndexNow write claims support local quota reservation")
+                if not self._reserve_local_quota(property_id, quota):
+                    return "quota_exceeded"
             now = utc_now().isoformat(timespec="microseconds")
             if rows:
                 # Only a human-confirmed no-effect attempt can be retried. Keep the
@@ -1331,9 +1343,11 @@ class Store:
                     (now, kind, property_id, period, content_hash),
                 )
             else:
-                self.record_send(
+                inserted = self.record_send(
                     kind, property_id, period, content_hash, "write", status="pending", sent_at=now
                 )
+                if not inserted:
+                    raise RuntimeError("provider write claim was not inserted")
             return "claimed"
 
     def mark_provider_write_unknown(
@@ -1908,6 +1922,29 @@ class Store:
             (provider, property_id, _day(day, name="day"), kind),
         ).fetchone()
         return 0 if row is None else int(row["used"])
+
+    def reserve_local_quota(self, property_id: str, reservation: LocalQuotaReservation) -> bool:
+        """Commit a conservative logical-attempt debit before any provider call.
+
+        A failed, interrupted or ambiguous attempt retains its debit until UTC
+        day rollover. This is local admission control, not provider usage evidence.
+        """
+        if self.path == ":memory:" or self._batch_depth:
+            raise ValueError("quota admission requires an independently committed file ledger")
+        with self.atomic():
+            return self._reserve_local_quota(property_id, reservation)
+
+    def _reserve_local_quota(self, property_id: str, reservation: LocalQuotaReservation) -> bool:
+        if not self._batch_depth:
+            raise ValueError("quota admission requires an active write transaction")
+        today = utc_now().date()
+        used = self.get_quota_usage(reservation.provider, property_id, today, reservation.kind)
+        if used + reservation.units > reservation.limit:
+            return False
+        self.increment_quota_usage(
+            reservation.provider, property_id, today, reservation.kind, reservation.units
+        )
+        return True
 
     def increment_quota_usage(
         self,
