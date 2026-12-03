@@ -114,6 +114,8 @@ def test_atomic_settlement_rollback_and_migration(tmp_path: Path) -> None:
     path = tmp_path / "db.sqlite"
     with Store(path) as store:
         attempt = _claim(store)
+        store.conn.execute("DROP TABLE indexing_recovery_handoffs")
+        store.conn.execute("DELETE FROM schema_migrations WHERE version = 11")
         store.conn.execute("DROP TABLE indexing_recovery_settlements")
         store.conn.execute("DELETE FROM schema_migrations WHERE version = 10")
         store.conn.commit()

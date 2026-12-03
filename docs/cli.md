@@ -979,7 +979,8 @@ lv24-seo export tools [--out schemas/tools.json]                    # registry f
   `--snapshot-hash HASH --evidence-ref REF --allow-write --confirm-workers-stopped`.
   All-applied settles as sent, all-no-effect as failed_safe; mixed attempts remain held.
   The manifest is available from `write-attempts`. No provider dispatch is authorized by
-  this command, and no quota debit is refunded.
+  this command, and no quota debit is refunded. Schema 11 exposes any persisted successor link in
+  `write-attempts`; the internal recovery admission path is not yet a CLI dispatch command.
 - Storage failures are typed, not generic `INTERNAL`: `STORE_LOCKED` (another process holds the
   write lock; `retryable: true`), `STORE_CORRUPT` (the file is not SQLite; a byte copy is preserved
   as `<db>.corrupt-<utc>` and `detail.backup_path` names it) and `STORE_UNAVAILABLE` (permissions,

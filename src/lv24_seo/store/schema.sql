@@ -386,3 +386,14 @@ CREATE TABLE IF NOT EXISTS indexing_recovery_settlements (
     evidence_ref TEXT NOT NULL,
     settled_at TEXT NOT NULL
 );
+
+-- Schema 11: atomic recovery handoffs.
+CREATE TABLE IF NOT EXISTS indexing_recovery_handoffs (
+    source_attempt_id INTEGER PRIMARY KEY REFERENCES indexing_recovery_settlements(attempt_id),
+    successor_attempt_id INTEGER NOT NULL UNIQUE REFERENCES indexing_attempts(id),
+    snapshot_hash TEXT NOT NULL,
+    successor_period TEXT NOT NULL,
+    successor_hash TEXT NOT NULL,
+    transferred_at TEXT NOT NULL,
+    CHECK (source_attempt_id != successor_attempt_id)
+);

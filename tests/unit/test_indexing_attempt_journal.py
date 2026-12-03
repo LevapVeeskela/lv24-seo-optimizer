@@ -148,6 +148,8 @@ def test_v7_migration_preserves_legacy_unknown_claim(tmp_path: Path) -> None:
     path = tmp_path / "legacy.db"
     with Store(path) as store:
         store.record_send("recrawl", TARGET, KEY, DIGEST, "write", status="pending")
+        store.conn.execute("DROP TABLE indexing_recovery_handoffs")
+        store.conn.execute("DELETE FROM schema_migrations WHERE version = 11")
         store.conn.execute("DROP TABLE indexing_recovery_settlements")
         store.conn.execute("DELETE FROM schema_migrations WHERE version = 10")
         store.conn.execute("DROP TABLE indexing_item_reconciliations")

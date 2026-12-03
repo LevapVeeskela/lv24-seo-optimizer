@@ -258,7 +258,8 @@ Schema 8 (ADR-0009) adds durable ordered per-URL membership, dispatch intent and
 evidence for automated Yandex recrawl; incomplete attempts cannot promote the parent to sent.
 Schema 9 (ADR-0011) adds per-item operator attestation evidence, not release.
 Schema 10 (ADR-0012) seals recovery manifests and settles homogeneous outcomes; mixed
-settlement handoff, safe resumption and automated provider verification remain open. ADR-0010
+settlement handoff is implemented in schema 11 (ADR-0013) as an internal admission primitive;
+provider execution/resumption and automated provider verification remain open. ADR-0010
 extends the existing journal to automated Bing and IndexNow batches;
 all three providers stop at the first ambiguous dispatch.
 Same-day changed scheduler batches conservatively refuse. Automated indexing now uses atomic
