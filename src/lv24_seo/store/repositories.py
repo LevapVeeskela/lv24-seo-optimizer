@@ -1591,12 +1591,132 @@ class Store:
             raise ValueError("limit must be 1..500 and offset nonnegative")
         rows = self.conn.execute(
             """
-            SELECT * FROM indexing_attempt_items WHERE attempt_id = ?
-            ORDER BY ordinal LIMIT ? OFFSET ?
+            SELECT i.*, r.resolution AS operator_resolution,
+                   r.evidence_ref AS operator_evidence_ref,
+                   r.reconciled_at AS operator_reconciled_at
+            FROM indexing_attempt_items i LEFT JOIN indexing_item_reconciliations r
+              ON r.attempt_id = i.attempt_id AND r.ordinal = i.ordinal
+            WHERE i.attempt_id = ? ORDER BY i.ordinal LIMIT ? OFFSET ?
             """,
             (attempt_id, limit, offset),
         ).fetchall()
         return [_row_to_dict(row) for row in rows]
+
+    def reconcile_indexing_item(
+        self,
+        attempt_id: int,
+        ordinal: int,
+        url: str,
+        *,
+        expected_claimed_at: str,
+        expected_status: str,
+        expected_started_at: str | None,
+        expected_finished_at: str | None,
+        resolution: str,
+        evidence_ref: str,
+        workers_stopped: bool = False,
+    ) -> int:
+        """Append operator evidence without rewriting dispatch history or releasing the hold."""
+        if not workers_stopped:
+            raise ValueError("stop all write workers before reconciliation")
+        if self._batch_depth:
+            raise ValueError("reconciliation requires its own committed transaction")
+        if expected_status not in {"planned", "dispatching", "unknown_outcome"}:
+            raise ValueError("only unresolved items can be reconciled")
+        if resolution not in {"confirmed_applied", "confirmed_not_applied"}:
+            raise ValueError("invalid reconciliation resolution")
+        if expected_status == "planned" and resolution != "confirmed_not_applied":
+            raise ValueError("no dispatch intent cannot attest an applied attempt")
+        if not evidence_ref.strip() or len(evidence_ref) > 512:
+            raise ValueError("provide a nonsecret evidence reference of 1..512 characters")
+        with self.atomic():
+            row = self.conn.execute(
+                """
+                SELECT a.kind, a.property_id, a.period, a.content_hash, a.claimed_at,
+                       i.status, i.started_at, i.finished_at
+                FROM indexing_attempts a JOIN indexing_attempt_items i ON i.attempt_id = a.id
+                JOIN sends s ON s.kind = a.kind AND s.property_id = a.property_id
+                  AND s.period = a.period AND s.content_hash = a.content_hash
+                  AND s.sent_at = a.claimed_at AND s.channel = 'write'
+                WHERE a.id = ? AND i.ordinal = ? AND i.url = ?
+                  AND s.status IN ('pending','unknown_outcome')
+                """,
+                (attempt_id, ordinal, url),
+            ).fetchone()
+            if row is None or (
+                row["claimed_at"],
+                row["status"],
+                row["started_at"],
+                row["finished_at"],
+            ) != (expected_claimed_at, expected_status, expected_started_at, expected_finished_at):
+                raise ValueError("attempt or item changed; inspect write-attempts again")
+            if (
+                self.conn.execute(
+                    "SELECT 1 FROM indexing_item_reconciliations "
+                    "WHERE attempt_id = ? AND ordinal = ?",
+                    (attempt_id, ordinal),
+                ).fetchone()
+                is not None
+            ):
+                raise ValueError("item already has a reconciliation attestation")
+            # Fence late dispatch/receipt updates. This does not stop an already running
+            # external request, hence the mandatory stopped-workers attestation.
+            self.conn.execute(
+                """
+                UPDATE sends SET status = 'unknown_outcome'
+                WHERE kind = ? AND property_id = ? AND period = ? AND content_hash = ?
+                  AND sent_at = ? AND channel = 'write' AND status = 'pending'
+                """,
+                (
+                    row["kind"],
+                    row["property_id"],
+                    row["period"],
+                    row["content_hash"],
+                    expected_claimed_at,
+                ),
+            )
+            cursor = self.conn.execute(
+                """
+                INSERT INTO indexing_item_reconciliations
+                    (attempt_id, ordinal, url, previous_status, resolution, evidence_ref,
+                     reconciled_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    attempt_id,
+                    ordinal,
+                    url,
+                    expected_status,
+                    resolution,
+                    evidence_ref.strip(),
+                    utc_now().isoformat(timespec="microseconds"),
+                ),
+            )
+            return int(cursor.lastrowid or 0)
+
+    def indexing_recovery_summary(self, attempt_id: int) -> JsonObject:
+        """Count evidence categories; candidates are not permission to dispatch."""
+        if self.get_indexing_attempt(attempt_id) is None:
+            raise ValueError("indexing attempt not found")
+        rows = self.conn.execute(
+            """
+            SELECT CASE
+                WHEN i.status IN ('accepted','already_queued')
+                    OR r.resolution = 'confirmed_applied' THEN 'do_not_replay'
+                WHEN r.resolution = 'confirmed_not_applied' THEN 'attested_no_effect'
+                WHEN i.status = 'planned' THEN 'no_dispatch_intent'
+                ELSE 'unresolved'
+            END AS category, COUNT(*) AS total
+            FROM indexing_attempt_items i LEFT JOIN indexing_item_reconciliations r
+              ON r.attempt_id = i.attempt_id AND r.ordinal = i.ordinal
+            WHERE i.attempt_id = ? GROUP BY category
+            """,
+            (attempt_id,),
+        ).fetchall()
+        return {
+            "counts": {str(row["category"]): int(row["total"]) for row in rows},
+            "dispatch_authorized": False,
+        }
 
     def mark_provider_write_unknown(
         self, kind: str, property_id: str, period: str, content_hash: str
@@ -1664,6 +1784,17 @@ class Store:
         status = "sent" if resolution == "confirmed_applied" else "failed_safe"
         now = utc_now().isoformat(timespec="microseconds")
         with self.atomic():
+            item_audit = self.conn.execute(
+                """
+                SELECT 1 FROM indexing_attempts a JOIN indexing_item_reconciliations r
+                    ON r.attempt_id = a.id
+                WHERE a.kind = ? AND a.property_id = ? AND a.period = ?
+                  AND a.content_hash = ? AND a.claimed_at = ? LIMIT 1
+                """,
+                (kind, property_id, period, content_hash, expected_claimed_at),
+            ).fetchone()
+            if item_audit is not None:
+                raise ValueError("item reconciliation exists; whole-operation release is disabled")
             contradictory = self.conn.execute(
                 """
                 SELECT 1 FROM indexing_attempts a JOIN indexing_attempt_items i

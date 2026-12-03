@@ -359,3 +359,20 @@ CREATE TABLE IF NOT EXISTS indexing_attempt_items (
     PRIMARY KEY (attempt_id, ordinal),
     UNIQUE (attempt_id, url)
 );
+
+-- Schema 9: append-only item reconciliation evidence.
+CREATE TABLE IF NOT EXISTS indexing_item_reconciliations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    attempt_id INTEGER NOT NULL,
+    ordinal INTEGER NOT NULL,
+    url TEXT NOT NULL,
+    previous_status TEXT NOT NULL
+        CHECK (previous_status IN ('planned','dispatching','unknown_outcome')),
+    resolution TEXT NOT NULL
+        CHECK (resolution IN ('confirmed_applied','confirmed_not_applied')),
+    evidence_ref TEXT NOT NULL,
+    reconciled_at TEXT NOT NULL,
+    UNIQUE (attempt_id, ordinal),
+    FOREIGN KEY (attempt_id, ordinal) REFERENCES indexing_attempt_items(attempt_id, ordinal),
+    CHECK (previous_status != 'planned' OR resolution = 'confirmed_not_applied')
+);
