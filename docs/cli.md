@@ -216,6 +216,12 @@ collection in SQLite schema 6. The response adds `meta.collection` with `dataset
 legacy projection. GSC can omit rows even without truncation; absence is not zero. Pre-v6
 history is retained in the legacy archive with unknown context, not assigned to a new dataset.
 
+Weekly reports additionally carry `data.gsc_evidence` and `meta.gsc_evidence` for the four
+date/query-page current/previous requests. Each stored observation links its exact collection ID,
+dataset ID, window, cap and coverage; failed and not-attempted requests have no collection ID.
+An unavailable collection store is explicit and makes the report incomplete. The same links
+are saved inside the weekly snapshot. Weekly collection does not update the legacy projection.
+
 `gsc inspect` calls URL Inspection for exactly one absolute URL. It returns the full
 `indexStatusResult` mapping (`verdict`, `coverage_state`, `robots_txt_state`, `indexing_state`,
 `last_crawl_time`, `page_fetch_state`, `google_canonical`, `user_canonical`, `canonical`,

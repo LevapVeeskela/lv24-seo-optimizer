@@ -2211,3 +2211,95 @@ def test_weekly_issue_read_failure_is_unavailable_not_clean(
     assert issues["rows"] == []
     assert issues["summary"] == "Stored issue evidence unavailable"
     assert any("stored issues unavailable" in limit for limit in response["data"]["limitations"])
+
+
+def test_weekly_gsc_snapshot_links_four_exact_observations(store: Store) -> None:
+    client = FakeGscClient([GSC_CURRENT, GSC_PREVIOUS, GSC_CURRENT, GSC_PREVIOUS])
+    service = SeoService(
+        _config(), store=store, secrets=_secrets(gsc="gsc"), clients={"gsc": client}
+    )
+    response = service.weekly_report()
+    assert response["ok"]
+    evidence = response["data"]["gsc_evidence"]
+    assert evidence == response["meta"]["gsc_evidence"]
+    assert [entry["role"] for entry in evidence] == [
+        "headline_current",
+        "headline_previous",
+        "query_page_current",
+        "query_page_previous",
+    ]
+    assert len({entry["collection_id"] for entry in evidence}) == 4
+    assert evidence[0]["dataset_id"] == evidence[1]["dataset_id"]
+    assert evidence[2]["dataset_id"] == evidence[3]["dataset_id"]
+    assert evidence[0]["dataset_id"] != evidence[2]["dataset_id"]
+    for entry, call in zip(evidence, client.calls, strict=True):
+        assert entry["status"] == "stored"
+        observed = store.get_gsc_collection(entry["collection_id"])
+        assert observed is not None
+        assert observed["dataset_id"] == entry["dataset_id"]
+        assert observed["start"] == call["start_date"].isoformat()
+        assert observed["end"] == call["end_date"].isoformat()
+        assert observed["metadata"]["requested_dimensions"] == list(call["dimensions"])
+        assert observed["metadata"]["row_cap"] == call["max_rows"]
+        assert observed["coverage"] == "provider_limited"
+        assert observed["rows"] == client.responses[client.calls.index(call)]
+    period = response["meta"]["period"]
+    assert (
+        store.load_snapshot("weekly", PROPERTY, f"{period['start']}..{period['end']}")
+        == response["data"]
+    )
+    assert store.conn.execute("SELECT COUNT(*) FROM metric_daily").fetchone()[0] == 0
+    assert store.conn.execute("SELECT COUNT(*) FROM metric_windows").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("failed_index", [0, 1, 2, 3])
+def test_weekly_gsc_partial_failure_retains_prior_observations(
+    store: Store, monkeypatch: pytest.MonkeyPatch, failed_index: int
+) -> None:
+    client = FakeGscClient([GSC_CURRENT, GSC_PREVIOUS, GSC_CURRENT, GSC_PREVIOUS])
+    original = client.search_analytics
+
+    def fail_at(**kwargs: Any) -> Any:
+        if len(client.calls) == failed_index:
+            raise SeoError(code=QUOTA_EXCEEDED, message="injected failure")
+        return original(**kwargs)
+
+    monkeypatch.setattr(client, "search_analytics", fail_at)
+    response = SeoService(
+        _config(), store=store, secrets=_secrets(gsc="gsc"), clients={"gsc": client}
+    ).weekly_report()
+    assert response["ok"]
+    evidence = response["data"]["gsc_evidence"]
+    assert [row["status"] for row in evidence] == (
+        ["stored"] * failed_index + ["failed"] + ["not_attempted"] * (3 - failed_index)
+    )
+    assert "gsc" in response["meta"]["sources_failed"]
+    assert not response["meta"]["complete"]
+    assert store.conn.execute("SELECT COUNT(*) FROM gsc_collections").fetchone()[0] == failed_index
+    assert all("collection_id" not in row for row in evidence[failed_index:])
+
+
+def test_weekly_gsc_storage_failure_is_not_a_fake_collection(
+    store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(**kwargs: Any) -> str:
+        raise RuntimeError("injected storage failure")
+
+    monkeypatch.setattr(store, "record_gsc_collection", fail)
+    response = SeoService(
+        _config(),
+        store=store,
+        secrets=_secrets(gsc="gsc"),
+        clients={"gsc": FakeGscClient([GSC_CURRENT, GSC_PREVIOUS])},
+    ).weekly_report()
+    assert response["ok"]
+    assert not response["meta"]["complete"]
+    assert len(response["data"]["gsc_evidence"]) == 4
+    assert all(
+        row["status"] == "unavailable" and "collection_id" not in row
+        for row in response["data"]["gsc_evidence"]
+    )
+    assert (
+        "gsc: one or more observed collections could not be persisted"
+        in response["data"]["limitations"]
+    )

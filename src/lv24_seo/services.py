@@ -1007,39 +1007,9 @@ class SeoService:
                 aggregation=aggregation_type,
             )
             dataset_id = identity.fingerprint
-            # Only normalized provider response metadata, not credentials or headers.
-            provenance: dict[str, Any] = {
-                key: meta[key]
-                for key in (
-                    "fetched_at",
-                    "data_age_days",
-                    "total",
-                    "truncated",
-                    "sampled",
-                    "limitations",
-                    "responseAggregationType",
-                    "metadata",
-                    "data_lag",
-                )
-                if key in meta
-            }
-            provenance.update(
-                {
-                    "requested_dimensions": list(dims),
-                    "row_cap": size,
-                    "observed_count": len(rows),
-                    "warnings": _result_warnings(result),
-                    "response_aggregation": meta.get("responseAggregationType"),
-                }
-            )
             with self._store.atomic():
-                collection_id = self._store.record_gsc_collection(
-                    dataset_id=dataset_id,
-                    identity=identity.to_dict(),
-                    start=first,
-                    end=last,
-                    rows=rows,
-                    metadata=provenance,
+                collection_id = self._record_gsc_observation(
+                    identity, dims, first, last, size, result, rows, meta
                 )
                 # The v5 tables remain a lossy compatibility projection for default
                 # requests only; the v6 collection is the authoritative observation.
@@ -1054,6 +1024,53 @@ class SeoService:
             }
 
         return ok({"rows": rows}, meta=meta, warnings=warnings)
+
+    def _record_gsc_observation(
+        self,
+        identity: DatasetIdentity,
+        dimensions: Sequence[str],
+        start: date,
+        end: date,
+        cap: int,
+        result: object,
+        rows: Sequence[Mapping[str, Any]],
+        meta: Mapping[str, Any],
+    ) -> str:
+        """Persist the exact normalized response, without updating the legacy projection."""
+        if self._store is None:
+            raise RuntimeError("collection store is unavailable")
+        provenance: dict[str, Any] = {
+            key: meta[key]
+            for key in (
+                "fetched_at",
+                "data_age_days",
+                "total",
+                "truncated",
+                "sampled",
+                "limitations",
+                "responseAggregationType",
+                "metadata",
+                "data_lag",
+            )
+            if key in meta
+        }
+        provenance.update(
+            {
+                "requested_dimensions": list(dimensions),
+                "row_cap": cap,
+                "observed_count": len(rows),
+                "warnings": _result_warnings(result),
+                "response_aggregation": meta.get("responseAggregationType"),
+            }
+        )
+        return self._store.record_gsc_collection(
+            dataset_id=identity.fingerprint,
+            identity=identity.to_dict(),
+            start=start,
+            end=end,
+            rows=rows,
+            metadata=provenance,
+        )
 
     def gsc_inspect(self, url: str, language: str = "en-US") -> dict[str, Any]:
         """Inspect one URL with GSC URL Inspection (one URL per call, read-only)."""
@@ -3801,6 +3818,7 @@ class SeoService:
         sources_failed: list[str] = []
         gsc_query_current: list[dict[str, Any]] = []
         gsc_query_previous: list[dict[str, Any]] = []
+        gsc_evidence: list[dict[str, Any]] = []
 
         self._isolated_collect(
             "gsc",
@@ -3817,6 +3835,7 @@ class SeoService:
                 gsc_query_current,
                 gsc_query_previous,
                 warnings,
+                gsc_evidence,
             ),
         )
         self._isolated_collect(
@@ -3859,6 +3878,8 @@ class SeoService:
             lambda: self._collect_psi_weekly(sources, warnings),
         )
 
+        if any(entry["status"] == "unavailable" for entry in gsc_evidence):
+            limitations.append("gsc: one or more observed collections could not be persisted")
         for source in sources.values():
             source_meta = source.get("meta", {})
             if isinstance(source_meta, Mapping):
@@ -4029,6 +4050,7 @@ class SeoService:
                 ),
                 **digest_kwargs,
             )
+        report_obj.gsc_evidence = gsc_evidence
         payload = _report_payload(report_obj)
 
         report_obj.warnings = _unique([*report_obj.warnings, *all_warnings])
@@ -4064,6 +4086,7 @@ class SeoService:
             bool(sources)
             and not (failed or missing or incomplete)
             and issues_coverage["status"] == "observed"
+            and all(entry["status"] == "stored" for entry in gsc_evidence)
         )
         meta: dict[str, Any] = {
             "sent": sent,
@@ -4079,6 +4102,7 @@ class SeoService:
             "sources_incomplete": incomplete,
             "complete": complete,
             "issues_coverage": issues_coverage,
+            "gsc_evidence": gsc_evidence,
             "data_age_days": data_age,
             "locale": self._config.report.locale,
             "truncated": issues_coverage["status"] == "capped"
@@ -4375,6 +4399,7 @@ class SeoService:
         gsc_query_current: list[dict[str, Any]],
         gsc_query_previous: list[dict[str, Any]],
         warnings: list[str],
+        evidence: list[dict[str, Any]],
     ) -> None:
         client = self._maybe_client(SOURCE_GSC)
         if client is None:
@@ -4384,30 +4409,75 @@ class SeoService:
             warnings.append("gsc: property missing")
             return
 
-        # Dataset 1 (date dimension): comparable window totals for the headline.
-        current_result = _call(
-            client,
-            "search_analytics",
-            start_date=start,
-            end_date=end,
-            dimensions=("date",),
-            row_limit=_WEEKLY_GSC_LIMIT,
-            max_rows=_WEEKLY_GSC_LIMIT,
+        requests = (
+            ("headline_current", start, end, ("date",)),
+            ("headline_previous", previous_start, previous_end, ("date",)),
+            ("query_page_current", start, end, ("query", "page")),
+            ("query_page_previous", previous_start, previous_end, ("query", "page")),
         )
-        previous_result = _call(
-            client,
-            "search_analytics",
-            start_date=previous_start,
-            end_date=previous_end,
-            dimensions=("date",),
-            row_limit=_WEEKLY_GSC_LIMIT,
-            max_rows=_WEEKLY_GSC_LIMIT,
+        evidence.extend(
+            {
+                "role": role,
+                "start": first.isoformat(),
+                "end": last.isoformat(),
+                "dimensions": list(dims),
+                "status": "not_attempted",
+                "row_cap": _WEEKLY_GSC_LIMIT,
+            }
+            for role, first, last, dims in requests
         )
+
+        def observe(index: int) -> object:
+            _, first, last, dims = requests[index]
+            entry = evidence[index]
+            try:
+                result = _call(
+                    client,
+                    "search_analytics",
+                    start_date=first,
+                    end_date=last,
+                    dimensions=dims,
+                    row_limit=_WEEKLY_GSC_LIMIT,
+                    max_rows=_WEEKLY_GSC_LIMIT,
+                )
+                rows = _result_rows(result)
+            except SeoError:
+                entry["status"] = "failed"
+                raise
+            meta = _result_meta(result, source=SOURCE_GSC, rows=rows)
+            entry.update(
+                {
+                    "status": "unavailable",
+                    "observed_count": len(rows),
+                    "coverage": "truncated" if meta.get("truncated") else "provider_limited",
+                    "fetched_at": meta.get("fetched_at"),
+                }
+            )
+            property_id = _gsc_property(result, self._config)
+            if self._store is not None and property_id:
+                identity = DatasetIdentity.gsc(property_id, dims)
+                entry["dataset_id"] = identity.fingerprint
+                try:
+                    collection_id = self._record_gsc_observation(
+                        identity, dims, first, last, _WEEKLY_GSC_LIMIT, result, rows, meta
+                    )
+                except Exception:
+                    logger.warning("weekly: could not persist GSC collection")
+                else:
+                    entry.update({"status": "stored", "collection_id": collection_id})
+            if entry["status"] != "stored":
+                warnings.append(f"gsc: {entry['role']} collection evidence not stored")
+            return result
+
+        # Preserve each completed observation even if a subsequent request fails.
+        current_result = observe(0)
         current_rows = _result_rows(current_result)
-        previous_rows = _result_rows(previous_result)
         current[SOURCE_GSC] = _gsc_totals(current_rows) if current_rows else {}
-        previous[SOURCE_GSC] = _gsc_totals(previous_rows) if previous_rows else {}
         sources[SOURCE_GSC] = _source_entry(current_result, current_rows)
+        sources[SOURCE_GSC]["comparable"] = False
+        previous_result = observe(1)
+        previous_rows = _result_rows(previous_result)
+        previous[SOURCE_GSC] = _gsc_totals(previous_rows) if previous_rows else {}
         sources[SOURCE_GSC]["comparable"] = bool(
             current_rows
             and previous_rows
@@ -4421,27 +4491,16 @@ class SeoService:
         # Dataset 2 (query+page dimensions): per-URL/query rows for opportunities
         # and fusion. A date-dimensioned row carries no query/page and would make
         # find_opportunities blind, so it must never feed that path (F25).
-        query_current_result = _call(
-            client,
-            "search_analytics",
-            start_date=start,
-            end_date=end,
-            dimensions=("query", "page"),
-            row_limit=_WEEKLY_GSC_LIMIT,
-            max_rows=_WEEKLY_GSC_LIMIT,
-        )
-        query_previous_result = _call(
-            client,
-            "search_analytics",
-            start_date=previous_start,
-            end_date=previous_end,
-            dimensions=("query", "page"),
-            row_limit=_WEEKLY_GSC_LIMIT,
-            max_rows=_WEEKLY_GSC_LIMIT,
-        )
+        query_current_result = observe(2)
         gsc_query_current.extend(_result_rows(query_current_result))
-        gsc_query_previous.extend(_result_rows(query_previous_result))
         warnings.extend(_result_warnings(query_current_result))
+        sources[SOURCE_GSC]["query_rows"] = len(gsc_query_current)
+        sources[SOURCE_GSC]["query_truncated"] = _result_truncated(query_current_result)
+        sources[SOURCE_GSC]["meta"] = _combined_result_meta(
+            (current_result, previous_result, query_current_result), source=SOURCE_GSC
+        )
+        query_previous_result = observe(3)
+        gsc_query_previous.extend(_result_rows(query_previous_result))
         warnings.extend(_result_warnings(query_previous_result))
         query_truncated = bool(
             getattr(query_current_result, "truncated", False)

@@ -1088,3 +1088,37 @@ def test_cli_restore_to_requires_an_absolute_directory(tmp_path: Path) -> None:
     assert payload["error"]["code"] == INVALID_INPUT
     assert "must be absolute" in payload["error"]["message"]
     assert not (tmp_path / "restored").exists()
+
+
+def test_schema11_backup_roundtrip_preserves_collection_and_snapshot_links(tmp_path: Path) -> None:
+    from lv24_seo.store import Store
+    from lv24_seo.store.datasets import DatasetIdentity
+
+    config, _, database = _workspace(tmp_path)
+    identity = DatasetIdentity.gsc("sc-domain:example.com", ("query", "page"))
+    first = NOW.date()
+    rows = [{"query": "seo", "page": "https://example.com/a", "clicks": 3}]
+    with Store(database) as store:
+        collection_id = store.record_gsc_collection(
+            dataset_id=identity.fingerprint,
+            identity=identity.to_dict(),
+            start=first,
+            end=first,
+            rows=rows,
+            metadata={"fetched_at": NOW.isoformat(), "truncated": True, "row_cap": 1},
+        )
+        snapshot = {
+            "gsc_evidence": [{"collection_id": collection_id, "dataset_id": identity.fingerprint}]
+        }
+        store.save_snapshot("weekly", identity.property_id, "test", snapshot)
+        before = store.get_gsc_collection(collection_id)
+    archive = _archive(tmp_path, config)
+    target = _target(tmp_path)
+    plan = plan_restore(archive_path=archive, config_path=target, now=NOW)
+    result = _apply(plan)
+    assert result.status == "applied"
+    restored = target.parent / "data" / "seo.sqlite3"
+    assert hashlib.sha256(restored.read_bytes()).hexdigest() == plan.database_sha256
+    with Store(restored) as store:
+        assert store.get_gsc_collection(collection_id) == before
+        assert store.load_snapshot("weekly", identity.property_id, "test") == snapshot

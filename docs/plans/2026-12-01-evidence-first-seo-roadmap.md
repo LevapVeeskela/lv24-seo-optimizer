@@ -245,9 +245,10 @@ Decision record: `docs/decisions/ADR-0006-gsc-request-context-persistence.md`.
 ADR-0007 introduces schema 6 isolated GSC collection snapshots and a frozen pre-v6 legacy
 archive. This supersedes ADR-0006's non-default persistence containment for the authoritative
 collection store. R1/R10/R11 are addressed for explicit GSC query collections; legacy readers
-remain lossy and are not promoted to authoritative evidence. Weekly report ingestion,
-failed-attempt provenance, indexed row-level analytics, retention and comparable series
-remain follow-ups. No unrelated roadmap components are delivered by this increment.
+remain lossy and are not promoted to authoritative evidence. ADR-0016 extends collection
+provenance to weekly report ingestion, including per-request failure/omission markers and
+backup/restore verification. Independent failed-query audit, indexed row-level analytics,
+retention and comparable series remain follow-ups. No unrelated roadmap components are delivered by this increment.
 
 ## Milestone 0.16 R2 increment: durable writes and operator reconciliation
 
