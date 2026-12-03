@@ -208,6 +208,7 @@ class WriteGate:
         execute: Callable[[WritePlan], Any] | None = None,
         quota: LocalQuotaReservation | None = None,
         journal_urls: bool = False,
+        recovery: bool = False,
     ) -> GateResult:
         """Verify confirmation and durably claim the key before invoking the provider.
 
@@ -215,6 +216,10 @@ class WriteGate:
         """
         self._require_enabled()
         _validate_plan(plan)
+        if ("recovery" in plan.payload) != recovery:
+            raise SeoError(
+                code=INVALID_INPUT, message="recovery context requires explicit recovery admission"
+            )
         if not verify_token(plan, confirm_token, self._secret):
             raise SeoError(
                 code=CONFIRM_REQUIRED,
@@ -240,7 +245,11 @@ class WriteGate:
             )
         digest = plan_hash(plan)
         key = _idempotency_key(idempotency_key, digest)
-        claim = self._claim(plan, digest, key, quota, journal_urls)
+        claim = (
+            self._claim_recovery(plan, digest, key, quota)
+            if recovery
+            else self._claim(plan, digest, key, quota, journal_urls)
+        )
         if claim == "quota_exceeded":
             raise SeoError(
                 code=QUOTA_EXCEEDED,
@@ -329,6 +338,39 @@ class WriteGate:
         if outcome not in {"claimed", "sent", "conflict", "unknown_outcome", "quota_exceeded"}:
             raise _unknown_outcome()
         return str(outcome)
+
+    def _claim_recovery(
+        self, plan: WritePlan, digest: str, key: str, quota: LocalQuotaReservation | None
+    ) -> str:
+        """Recovery context is part of the HMAC-confirmed plan, not a mutable argument."""
+        context = plan.payload.get("recovery")
+        urls = plan.payload.get("urls")
+        if (
+            not isinstance(context, dict)
+            or set(context) != {"attempt_id", "snapshot_hash"}
+            or type(context.get("attempt_id")) is not int
+            or not isinstance(context.get("snapshot_hash"), str)
+            or not isinstance(urls, list)
+        ):
+            raise SeoError(code=INVALID_INPUT, message="invalid recovery plan context")
+        claim = getattr(self._store, "claim_indexing_recovery", None)
+        if not callable(claim):
+            raise SeoError(code=INVALID_INPUT, message="ledger does not support recovery handoff")
+        try:
+            return str(
+                claim(
+                    context["attempt_id"],
+                    context["snapshot_hash"],
+                    plan.action,
+                    plan.target,
+                    key,
+                    digest,
+                    urls,
+                    quota=quota,
+                )
+            )
+        except ValueError as exc:
+            raise SeoError(code=INVALID_INPUT, message=str(exc)) from exc
 
     def _mark_unknown(self, plan: WritePlan, digest: str, key: str) -> None:
         try:

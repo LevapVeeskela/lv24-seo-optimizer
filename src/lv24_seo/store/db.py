@@ -49,7 +49,7 @@ _WAL_ATTEMPTS = 5
 _WAL_RETRY_SECONDS = 0.05
 
 #: Current schema version. Bump when appending to ``_MIGRATIONS``.
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 
 _MIGRATIONS: tuple[tuple[int, str, str], ...] = (
     # v1 backfills databases created before ``schema_migrations`` /
@@ -315,6 +315,22 @@ _MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             outcome TEXT NOT NULL CHECK (outcome IN ('all_applied','all_no_effect','mixed_held')),
             evidence_ref TEXT NOT NULL,
             settled_at TEXT NOT NULL
+        );
+        """,
+    ),
+    (
+        11,
+        "Atomic indexing recovery handoffs",
+        """
+        CREATE TABLE IF NOT EXISTS indexing_recovery_handoffs (
+            source_attempt_id INTEGER PRIMARY KEY
+                REFERENCES indexing_recovery_settlements(attempt_id),
+            successor_attempt_id INTEGER NOT NULL UNIQUE REFERENCES indexing_attempts(id),
+            snapshot_hash TEXT NOT NULL,
+            successor_period TEXT NOT NULL,
+            successor_hash TEXT NOT NULL,
+            transferred_at TEXT NOT NULL,
+            CHECK (source_attempt_id != successor_attempt_id)
         );
         """,
     ),

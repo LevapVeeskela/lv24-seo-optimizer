@@ -3,7 +3,7 @@
 ## Start here
 
 1. `README.md` — product, quick start, status (engine `0.15.4`).
-2. `docs/ARCHITECTURE.md` — layers, provider envelope, schema v10, report/delivery, release gates.
+2. `docs/ARCHITECTURE.md` — layers, provider envelope, schema v11, report/delivery, release gates.
 3. `docs/README.md` — doc map; `docs/architecture/` — four diagrams and their `.mmd` sources.
 4. Code entry points: `src/lv24_seo/cli/main.py`, `src/lv24_seo/mcp/registry.py` (tool metadata
    SoT), `src/lv24_seo/core/write_gate.py`, `src/lv24_seo/store/db.py`.

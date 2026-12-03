@@ -2353,6 +2353,7 @@ def indexing_write_attempts_command(
                         "items": rows,
                         "recovery": store.indexing_recovery_summary(attempt_id),
                         "settlement": store.get_indexing_settlement(attempt_id),
+                        "handoff": store.get_indexing_recovery_handoff(attempt_id),
                     }
                 total = store.count_indexing_attempts(attempt_id)
             finally:

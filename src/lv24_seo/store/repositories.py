@@ -1294,6 +1294,8 @@ class Store:
         Historical collisions are retained and block reuse. Pending rows are never
         automatically expired: a crashed worker may already have sent the request.
         """
+        if period.startswith("indexing-recovery:"):
+            return "conflict"
         if self.path == ":memory:":
             raise ValueError("provider write requires a file-backed ledger")
         if self._batch_depth:
@@ -1319,6 +1321,8 @@ class Store:
                     return "conflict"
                 if rows[0]["status"] == "sent":
                     return "sent"
+                if rows[0]["status"] == "recovery_transferred":
+                    return "conflict"
                 if rows[0]["status"] != "failed_safe":
                     return "unknown_outcome"
             # A different key (including force or a new scheduler day) must not
@@ -1327,7 +1331,7 @@ class Store:
                 """
                 SELECT 1 FROM sends
                 WHERE kind = ? AND property_id = ? AND channel = 'write'
-                  AND status NOT IN ('sent', 'failed_safe')
+                  AND status NOT IN ('sent', 'failed_safe', 'recovery_transferred')
                 LIMIT 1
                 """,
                 (kind, property_id),
@@ -1856,6 +1860,157 @@ class Store:
         ).fetchone()
         return None if row is None else _row_to_dict(row)
 
+    def claim_indexing_recovery(
+        self,
+        source_attempt_id: int,
+        snapshot_hash: str,
+        kind: str,
+        property_id: str,
+        period: str,
+        content_hash: str,
+        urls: Sequence[str],
+        *,
+        quota: LocalQuotaReservation | None = None,
+    ) -> str:
+        """Atomically transfer a sealed mixed hold into a fresh exact-candidate claim.
+
+        This is an admission primitive, not a provider dispatch or evidence verifier.
+        A linked claim cannot be independently rearmed through the ordinary write gate.
+        """
+        if self.path == ":memory:" or self._batch_depth:
+            raise ValueError("recovery requires an independently committed file ledger")
+        if type(source_attempt_id) is not int or source_attempt_id <= 0:
+            raise ValueError("invalid recovery attempt id")
+        if period != f"indexing-recovery:{source_attempt_id}":
+            raise ValueError("invalid recovery key")
+        if (
+            not urls
+            or isinstance(urls, str)
+            or any(not isinstance(url, str) or not url for url in urls)
+            or len(set(urls)) != len(urls)
+        ):
+            raise ValueError("recovery requires nonempty unique ordered URLs")
+        if kind == "indexnow":
+            if (
+                quota is None
+                or quota.provider != "indexnow"
+                or quota.kind != "submit"
+                or quota.units != len(urls)
+            ):
+                raise ValueError("IndexNow recovery requires exact candidate quota reservation")
+        elif kind not in {"recrawl", "bing_submit"} or quota is not None:
+            raise ValueError("invalid recovery action or quota")
+        with self.atomic():
+            source = self.get_indexing_attempt(source_attempt_id)
+            sealed = self.get_indexing_settlement(source_attempt_id)
+            if source is None or sealed is None or sealed["outcome"] != "mixed_held":
+                raise ValueError("recovery requires a sealed mixed attempt")
+            if source["kind"] != kind or source["property_id"] != property_id:
+                raise ValueError("recovery action or target differs from source")
+            manifest = json.loads(sealed["manifest_json"])
+            if (
+                sealed["snapshot_hash"] != snapshot_hash
+                or manifest["snapshot_hash"] != snapshot_hash
+            ):
+                raise ValueError("recovery snapshot differs from sealed manifest")
+            if manifest["candidate_urls"] != list(urls) or manifest["unresolved_urls"]:
+                raise ValueError("recovery membership must exactly match sealed candidates")
+            if set(urls).intersection(manifest["confirmed_urls"]):
+                raise ValueError("recovery includes confirmed URLs")
+            link = self.conn.execute(
+                "SELECT * FROM indexing_recovery_handoffs WHERE source_attempt_id = ?",
+                (source_attempt_id,),
+            ).fetchone()
+            if link is not None:
+                if link["successor_hash"] != content_hash or link["successor_period"] != period:
+                    return "conflict"
+                successor = self.conn.execute(
+                    """
+                    SELECT status FROM sends WHERE kind = ? AND property_id = ?
+                    AND period = ? AND content_hash = ? AND channel = 'write'
+                    """,
+                    (kind, property_id, period, content_hash),
+                ).fetchone()
+                return (
+                    "sent"
+                    if successor is not None and successor["status"] == "sent"
+                    else "unknown_outcome"
+                )
+            holds = self.conn.execute(
+                """
+                SELECT period, content_hash, sent_at, status FROM sends
+                WHERE kind = ? AND property_id = ? AND channel = 'write'
+                  AND status NOT IN ('sent','failed_safe','recovery_transferred')
+                """,
+                (kind, property_id),
+            ).fetchall()
+            if len(holds) != 1 or tuple(holds[0]) != (
+                source["period"],
+                source["content_hash"],
+                source["claimed_at"],
+                "unknown_outcome",
+            ):
+                return "unknown_outcome"
+            if (
+                self.conn.execute(
+                    "SELECT 1 FROM sends WHERE kind = ? AND property_id = ? "
+                    "AND period = ? AND channel = 'write'",
+                    (kind, property_id, period),
+                ).fetchone()
+                is not None
+            ):
+                return "conflict"
+            if quota is not None and not self._reserve_local_quota(property_id, quota):
+                return "quota_exceeded"
+            now = utc_now().isoformat(timespec="microseconds")
+            if not self.record_send(
+                kind, property_id, period, content_hash, "write", status="pending", sent_at=now
+            ):
+                raise RuntimeError("successor claim was not inserted")
+            cursor = self.conn.execute(
+                """
+                INSERT INTO indexing_attempts (kind, property_id, period, content_hash, claimed_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (kind, property_id, period, content_hash, now),
+            )
+            if cursor.lastrowid is None:
+                raise RuntimeError("successor attempt was not inserted")
+            child_id = int(cursor.lastrowid)
+            self.conn.executemany(
+                """
+                INSERT INTO indexing_attempt_items (attempt_id, ordinal, url, status)
+                VALUES (?, ?, ?, 'planned')
+                """,
+                [(child_id, i, url) for i, url in enumerate(urls)],
+            )
+            self.conn.execute(
+                """
+                INSERT INTO indexing_recovery_handoffs
+                    (source_attempt_id, successor_attempt_id, snapshot_hash,
+                     successor_period, successor_hash, transferred_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (source_attempt_id, child_id, snapshot_hash, period, content_hash, now),
+            )
+            updated = self.conn.execute(
+                """
+                UPDATE sends SET status = 'recovery_transferred'
+                WHERE kind = ? AND property_id = ? AND period = ? AND content_hash = ?
+                  AND sent_at = ? AND channel = 'write' AND status = 'unknown_outcome'
+                """,
+                (kind, property_id, source["period"], source["content_hash"], source["claimed_at"]),
+            )
+            if updated.rowcount != 1:
+                raise ValueError("source claim changed during transfer")
+            return "claimed"
+
+    def get_indexing_recovery_handoff(self, attempt_id: int) -> JsonObject | None:
+        row = self.conn.execute(
+            "SELECT * FROM indexing_recovery_handoffs WHERE source_attempt_id = ?", (attempt_id,)
+        ).fetchone()
+        return None if row is None else _row_to_dict(row)
+
     def mark_provider_write_unknown(
         self, kind: str, property_id: str, period: str, content_hash: str
     ) -> bool:
@@ -1881,7 +2036,7 @@ class Store:
             """
             SELECT kind, property_id, period, content_hash, sent_at, status
             FROM sends WHERE channel = 'write'
-              AND (? = 0 OR status NOT IN ('sent', 'failed_safe'))
+              AND (? = 0 OR status NOT IN ('sent', 'failed_safe', 'recovery_transferred'))
             ORDER BY sent_at DESC, kind, property_id, period, content_hash
             LIMIT ? OFFSET ?
             """,

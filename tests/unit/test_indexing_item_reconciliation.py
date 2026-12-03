@@ -125,6 +125,8 @@ def test_migration_v8_preserves_attempt_and_claim(tmp_path: Path) -> None:
     path = tmp_path / "legacy.db"
     with Store(path) as store:
         attempt = _prepare(store)
+        store.conn.execute("DROP TABLE indexing_recovery_handoffs")
+        store.conn.execute("DELETE FROM schema_migrations WHERE version = 11")
         store.conn.execute("DROP TABLE indexing_recovery_settlements")
         store.conn.execute("DELETE FROM schema_migrations WHERE version = 10")
         store.conn.execute("DROP TABLE indexing_item_reconciliations")
