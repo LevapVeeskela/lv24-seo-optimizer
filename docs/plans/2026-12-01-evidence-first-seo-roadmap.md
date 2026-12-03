@@ -290,6 +290,14 @@ query. Report metadata distinguishes observed, capped and unavailable issue cove
 capped counts are lower bounds, not complete severity distributions. Read failures
 never masquerade as clean sites. Zero stored issues does not establish crawl coverage.
 
+## R2 report-delivery increment
+
+ADR-0017 / schema 12 adds committed pre-transport report attempts and operator-attested
+reconciliation. A held report kind/property/channel cannot be bypassed by changing the period,
+hash, locale or only-on-change flag. No SQLite transaction spans SMTP/Telegram transport.
+Legacy successful delivery evidence is preserved; older and standalone writers are outside
+the guarantee. No live delivery or automated provider verification.
+
 ## Component decisions
 
 Verdicts are about the proposed component, not the milestone. "Now" means the next release wave.

@@ -1896,7 +1896,9 @@ def test_weekly_report_meta_keeps_zh_locale(builder_capture: dict[str, Any]) -> 
     assert response["data"]["kind"] == "weekly"
 
 
-def test_deliver_report_passes_locale_to_channels(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_deliver_report_passes_locale_to_channels(
+    store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from lv24_seo.report import delivery
 
     config = _config(locale="zh")
@@ -1914,7 +1916,7 @@ def test_deliver_report_passes_locale_to_channels(monkeypatch: pytest.MonkeyPatc
         return []
 
     monkeypatch.setattr(delivery, "deliver", fake_deliver)
-    service = SeoService(config, secrets=_secrets())
+    service = SeoService(config, store=store, secrets=_secrets())
     warnings: list[str] = []
 
     sent = service._deliver_report(_report_for_delivery(), warnings)
@@ -2303,3 +2305,20 @@ def test_weekly_gsc_storage_failure_is_not_a_fake_collection(
         "gsc: one or more observed collections could not be persisted"
         in response["data"]["limitations"]
     )
+
+
+def test_weekly_service_refuses_delivery_without_durable_ledger(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from lv24_seo.report import delivery
+
+    config = _config()
+    config.report.telegram = TelegramConfig(enabled=True, chat_id="123")
+    monkeypatch.setattr(
+        delivery, "deliver", lambda *_args, **_kwargs: pytest.fail("unsafe delivery")
+    )
+    warnings: list[str] = []
+    assert not SeoService(config, secrets=_secrets())._deliver_report(
+        _report_for_delivery(), warnings
+    )
+    assert warnings == ["delivery: durable workspace ledger unavailable; report not sent"]

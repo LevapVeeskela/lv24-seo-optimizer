@@ -1015,3 +1015,15 @@ lv24-seo export tools [--out schemas/tools.json]                    # registry f
   `wscript.exe //B //Nologo "<name>.vbs"`, so scheduled runs do not open a console window. Reinstall
   a task created by engine `0.14.0` or older once to replace the console action.
 - Paths are handled with `pathlib`; no POSIX-only assumptions in user-facing commands.
+
+
+### Durable report delivery (schema 12)
+
+`report delivery-attempts --json` lists unresolved sends; add `--include-resolved` for history,
+with `--limit` and `--offset`. A pending or uncertain attempt blocks further delivery for its
+kind/property/channel regardless of content or period. After stopping all delivery workers
+and independently verifying the entire channel outcome, use `report reconcile-delivery`
+with `--attempt-id`, `--claimed-at`, `--status`, `--resolution confirmed_sent|confirmed_not_sent`,
+a nonsecret `--evidence-ref`, `--allow-write` and `--confirm-workers-stopped`.
+Reconciliation only changes local evidence. It never sends a report or proves provider
+acceptance. Partial recipient outcomes must remain unresolved.

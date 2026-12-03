@@ -156,13 +156,13 @@ The plain-text report (the same 78-column, localized email text) goes through th
   the configured `report.thresholds` (`no_material_change`). The material gate runs before the
   locale hash is consulted, so a pure locale switch can still be suppressed when the period has
   no material change; it is delivered once the gate passes or the gate is disabled.
-* Delivery is **at-least-once per channel**: an ambiguous transport result
-  (accepted remotely, failed locally) is reported `failed` and never recorded,
-  so the next run may deliver a duplicate. Concurrent runs de-duplicate
-  through the SQLite transaction around check/send/journal; SMTP and the Bot API offer no
-  exactly-once primitive after a process crash. Keep one schedule per period; no host lock
-  file is installed. The database serializes delivery attempts and may block other writers
-  up to the transport timeout.
+* Delivery through a workspace requires the durable schema-12 ledger. Pending or ambiguous
+  attempts block that report kind/property/channel even across periods, locale changes and
+  forced delivery. The claim commits before network I/O; no SQLite transaction spans transport.
+  Inspect `report delivery-attempts --json` and reconcile only with positive evidence of the
+  entire outcome after stopping all delivery workers. A mixed SMTP recipient outcome stays held.
+  Neither SMTP nor Telegram offers exactly-once guarantees. Standalone legacy transports are
+  outside this guarantee.
 
 ## Other channels
 

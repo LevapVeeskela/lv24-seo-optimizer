@@ -4349,6 +4349,9 @@ class SeoService:
             warnings.append("delivery: no channel configured")
             return False
 
+        if self._store is None:
+            warnings.append("delivery: durable workspace ledger unavailable; report not sent")
+            return False
         results = deliver(
             report,
             email=email,
@@ -4364,7 +4367,12 @@ class SeoService:
         )
         for result in results:
             if result.status == "failed":
-                warnings.append(f"delivery {result.channel}: {result.reason}")
+                suffix = (
+                    f" (attempt {result.attempt_id}; inspect report delivery-attempts)"
+                    if result.attempt_id is not None
+                    else ""
+                )
+                warnings.append(f"delivery {result.channel}: {result.reason}{suffix}")
         return any(result.status == "sent" for result in results)
 
     @staticmethod

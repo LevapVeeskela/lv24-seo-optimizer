@@ -234,7 +234,8 @@ query level (clicks/impressions) separately, and the report labels which engine 
 * `report/delivery.py` implements `deliver(report, …)` for SMTP email and Telegram with a
   verifying TLS context, a normalized transport result (an HTTP 400/429 is `failed`, never
   `sent`), a semantic content hash that includes the normalized render locale (volatile envelope
-  fields and diagnostics excluded) and an at-least-once retry policy documented on the function.
+  fields and diagnostics excluded). Schema 12 adds durable delivery admission and operator
+  reconciliation (ADR-0017); standalone legacy transports retain at-least-once semantics.
   A locale change therefore re-sends the same period once; rebuilding it in the same language
   does not.
 * Every report carries `data_age`, per-source `limitations`, and per-engine coverage: the weekly
@@ -280,10 +281,12 @@ query level (clicks/impressions) separately, and the report labels which engine 
   thread with a fresh service/store opened there, under a 600 s budget, so a long crawl neither
   blocks other tools nor touches the loop-bound connection. On timeout the client gets a
   retryable `UPSTREAM_UNAVAILABLE` and the crawl finishes in the background.
-* Delivery is at-least-once: the sends-ledger claim and the send run inside `Store.atomic`; a
-  journal failure after the message left is reported as `sent` with
-  `reason=delivery_journal_failed`, never as `failed`. Telegram gets plain text (no `parse_mode`),
-  with an explicit truncation marker when the report exceeds the message limit.
+* Delivery through the workspace service commits a schema-12 attempt before transport, outside
+  any network-spanning transaction. A pending/unknown attempt blocks the report kind/property/channel
+  across periods and changed content. Successful transport and the legacy sent projection settle
+  together; an ambiguous transport or commit failure stays held. Operator reconciliation requires
+  positive evidence for the entire channel, stopped workers and exact attempt identity.
+  Telegram gets plain text (no `parse_mode`), with an explicit truncation marker.
 * Crawl persistence is one transaction per sync (`Store.atomic`); a crash mid-window cannot leave a
   half-synced period. Crawl and provider operations record `runs` rows with stats. Retained page
   text is capped at 20,000 characters; `word_count` uses the full visible text.

@@ -1279,6 +1279,170 @@ class Store:
             )
         return cursor.rowcount == 1
 
+    def claim_report_delivery(
+        self,
+        kind: str,
+        property_id: str,
+        period: str,
+        digest: str,
+        channel: str,
+        *,
+        only_on_change: bool = True,
+    ) -> tuple[str, int | None]:
+        """Commit an attempt before any transport call; never expire uncertain sends."""
+        if self.path == ":memory:" or self._batch_depth:
+            raise ValueError("report delivery requires an independently committed file ledger")
+        if channel not in {"email", "telegram"} or not all((kind, property_id, period, digest)):
+            raise ValueError("invalid report delivery identity")
+        with self.atomic():
+            held = self.conn.execute(
+                """
+                SELECT id FROM report_delivery_attempts
+                WHERE kind = ? AND property_id = ? AND channel = ?
+                  AND status IN ('pending', 'unknown_outcome')
+                """,
+                (kind, property_id, channel),
+            ).fetchone()
+            if held is not None:
+                return "unknown_outcome", int(held["id"])
+            # Honor historical successful delivery rows without inventing old attempts.
+            if only_on_change and self.was_sent(kind, property_id, period, digest, channel):
+                return "sent", None
+            cursor = self.conn.execute(
+                """
+                INSERT INTO report_delivery_attempts
+                    (kind, property_id, period, content_hash, channel, status, claimed_at)
+                VALUES (?, ?, ?, ?, ?, 'pending', ?)
+                """,
+                (
+                    kind,
+                    property_id,
+                    period,
+                    digest,
+                    channel,
+                    utc_now().isoformat(timespec="microseconds"),
+                ),
+            )
+            if cursor.lastrowid is None:
+                raise RuntimeError("delivery attempt was not inserted")
+            return "claimed", int(cursor.lastrowid)
+
+    def finish_report_delivery(self, attempt_id: int, *, accepted: bool) -> bool:
+        """Fence late workers; publish legacy successful-send evidence in the same transaction."""
+        if self._batch_depth:
+            raise ValueError("delivery completion requires its own transaction")
+        with self.atomic():
+            attempt = self.conn.execute(
+                "SELECT * FROM report_delivery_attempts WHERE id = ? AND status = 'pending'",
+                (attempt_id,),
+            ).fetchone()
+            if attempt is None:
+                return False
+            stamp = utc_now().isoformat(timespec="microseconds")
+            updated = self.conn.execute(
+                """
+                UPDATE report_delivery_attempts SET status = ?, finished_at = ?
+                WHERE id = ? AND status = 'pending'
+                """,
+                ("sent" if accepted else "unknown_outcome", stamp, attempt_id),
+            )
+            if updated.rowcount != 1:
+                return False
+            if accepted:
+                self.record_send(
+                    attempt["kind"],
+                    attempt["property_id"],
+                    attempt["period"],
+                    attempt["content_hash"],
+                    attempt["channel"],
+                    sent_at=stamp,
+                )
+            return True
+
+    def list_report_deliveries(
+        self, *, unresolved_only: bool = True, limit: int = 100, offset: int = 0
+    ) -> list[JsonObject]:
+        if not 1 <= limit <= 500 or offset < 0:
+            raise ValueError("limit must be 1..500 and offset nonnegative")
+        rows = self.conn.execute(
+            """
+            SELECT * FROM report_delivery_attempts
+            WHERE (? = 0 OR status IN ('pending','unknown_outcome'))
+            ORDER BY id DESC LIMIT ? OFFSET ?
+            """,
+            (int(unresolved_only), limit, offset),
+        ).fetchall()
+        return [_row_to_dict(row) for row in rows]
+
+    def count_report_deliveries(self, *, unresolved_only: bool = True) -> int:
+        return int(
+            self.conn.execute(
+                "SELECT COUNT(*) FROM report_delivery_attempts "
+                "WHERE (? = 0 OR status IN ('pending','unknown_outcome'))",
+                (int(unresolved_only),),
+            ).fetchone()[0]
+        )
+
+    def reconcile_report_delivery(
+        self,
+        attempt_id: int,
+        *,
+        expected_claimed_at: str,
+        expected_status: str,
+        resolution: str,
+        evidence_ref: str,
+        workers_stopped: bool = False,
+    ) -> None:
+        """Operator attestation of the entire channel outcome; never contact a transport."""
+        if not workers_stopped or self._batch_depth:
+            raise ValueError("stop delivery workers and reconcile in a committed transaction")
+        if expected_status not in {"pending", "unknown_outcome"}:
+            raise ValueError("only an unresolved delivery can be reconciled")
+        if resolution not in {"confirmed_sent", "confirmed_not_sent"}:
+            raise ValueError("invalid delivery resolution")
+        if not evidence_ref.strip() or len(evidence_ref) > 512:
+            raise ValueError("provide a nonsecret evidence reference of 1..512 characters")
+        with self.atomic():
+            attempt = self.conn.execute(
+                "SELECT * FROM report_delivery_attempts WHERE id = ?",
+                (attempt_id,),
+            ).fetchone()
+            if (
+                attempt is None
+                or attempt["claimed_at"] != expected_claimed_at
+                or attempt["status"] != expected_status
+            ):
+                raise ValueError("delivery attempt changed; inspect ledger again")
+            stamp = utc_now().isoformat(timespec="microseconds")
+            accepted = resolution == "confirmed_sent"
+            cursor = self.conn.execute(
+                """
+                UPDATE report_delivery_attempts
+                SET status = ?, reconciled_from = ?, reconciled_at = ?, evidence_ref = ?
+                WHERE id = ? AND claimed_at = ? AND status = ?
+                """,
+                (
+                    "sent" if accepted else "failed_safe",
+                    expected_status,
+                    stamp,
+                    evidence_ref.strip(),
+                    attempt_id,
+                    expected_claimed_at,
+                    expected_status,
+                ),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("delivery attempt changed")
+            if accepted:
+                self.record_send(
+                    attempt["kind"],
+                    attempt["property_id"],
+                    attempt["period"],
+                    attempt["content_hash"],
+                    attempt["channel"],
+                    sent_at=stamp,
+                )
+
     def claim_provider_write(
         self,
         kind: str,
