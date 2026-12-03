@@ -1146,3 +1146,12 @@ def test_joins_attach_the_requested_dimension_and_the_varying_one() -> None:
     assert detail_result.rows[0]["position"] == 4.5
     assert detail_result.rows[0]["click_position"] is None
     assert detail_result.rows[0]["impression_position"] is None
+
+
+@pytest.mark.parametrize("body", [{}, {"d": {"ErrorCode": 7}}, {"d": []}])
+def test_submit_batch_does_not_accept_unrecognized_receipt(body: dict[str, object]) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=body)
+
+    with pytest.raises(SeoError, match="unrecognized receipt"):
+        _bing(handler).submit_urls(["https://example.com/a"])

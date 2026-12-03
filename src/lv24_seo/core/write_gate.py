@@ -320,8 +320,10 @@ class WriteGate:
             options["quota"] = quota
         if journal_urls:
             urls = plan.payload.get("urls")
-            if plan.action != "recrawl" or not isinstance(urls, list):
-                raise SeoError(code=INVALID_INPUT, message="recrawl journal requires URL list")
+            if plan.action not in {"recrawl", "bing_submit", "indexnow"} or not isinstance(
+                urls, list
+            ):
+                raise SeoError(code=INVALID_INPUT, message="indexing journal requires URL list")
             options["attempt_urls"] = urls
         outcome = claim(plan.action, plan.target, key, digest, **options)
         if outcome not in {"claimed", "sent", "conflict", "unknown_outcome", "quota_exceeded"}:

@@ -181,3 +181,31 @@ def test_cli_attempt_pages_are_bounded_and_local(tmp_path: Path) -> None:
     assert payload["data"]["items"][0]["url"] == URLS[1]
     missing = runner.invoke(app, [*args, "--attempt-id", "999"])
     assert missing.exit_code == 2
+
+
+def test_batch_intent_and_receipt_require_exact_atomic_membership(tmp_path: Path) -> None:
+    path = tmp_path / "batch.db"
+    with Store(path) as store:
+        assert (
+            store.claim_provider_write("bing_submit", TARGET, KEY, DIGEST, attempt_urls=URLS)
+            == "claimed"
+        )
+        attempt = store.active_indexing_attempt("bing_submit", TARGET, KEY, DIGEST)
+        with pytest.raises(ValueError, match="not eligible"):
+            store.begin_indexing_batch_dispatch(attempt, 0, [URLS[0], URLS[2]])
+        assert _states(store, attempt) == ["planned"] * 3
+        store.begin_indexing_batch_dispatch(attempt, 0, URLS[:2])
+    with Store(path) as store:
+        assert _states(store, attempt) == ["dispatching", "dispatching", "planned"]
+        with pytest.raises(ValueError, match="previous batch"):
+            store.begin_indexing_batch_dispatch(attempt, 2, URLS[2:])
+        with pytest.raises(ValueError, match="entire active chunk"):
+            store.finish_indexing_batch_dispatch(attempt, 0, URLS[:1], accepted=True)
+        assert _states(store, attempt) == ["dispatching", "dispatching", "planned"]
+        store.finish_indexing_batch_dispatch(attempt, 0, URLS[:2], accepted=True)
+        store.begin_indexing_batch_dispatch(attempt, 2, URLS[2:])
+        store.finish_indexing_batch_dispatch(
+            attempt, 2, URLS[2:], accepted=False, error_code="UPSTREAM_UNAVAILABLE"
+        )
+        assert _states(store, attempt) == ["accepted", "accepted", "unknown_outcome"]
+        assert not store.mark_send_sent("bing_submit", TARGET, KEY, DIGEST, "write")

@@ -692,12 +692,18 @@ class BingClient:
                 )
 
     def _post_url_batch(self, batch: Sequence[str]) -> None:
-        self._request_json(
+        response = self._request_json(
             "POST",
             "SubmitUrlbatch",
             params={"apikey": self._api_key},
             body={"siteUrl": self._require_site(), "urlList": list(batch)},
         )
+        if not isinstance(response, Mapping) or "d" not in response or response["d"] is not None:
+            raise SeoError(
+                code=UPSTREAM_UNAVAILABLE,
+                message="Bing SubmitUrlbatch returned an unrecognized receipt",
+                retryable=False,
+            )
 
     def submit_feed(self, sitemap_url: str) -> ProviderResult[Row]:
         """Submit one sitemap through the current JSON ``SubmitFeed`` endpoint.

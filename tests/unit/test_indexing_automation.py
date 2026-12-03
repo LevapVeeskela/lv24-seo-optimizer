@@ -414,19 +414,22 @@ def test_empty_bing_quota_is_quota_exhausted_not_success(store: Store) -> None:
     assert "quota_exhausted" in outcome["limitations"]
 
 
-def test_yandex_keeps_going_after_one_url_failure(store: Store) -> None:
+def test_yandex_stops_after_first_ambiguous_failure(store: Store) -> None:
     yandex = FakeYandex(remainder=10, fail_urls={URL_A})
     engine = _engine(store, {"yandex": yandex})
-
-    result = engine.run(_queue(URL_A, URL_B), provider="yandex")
-
-    outcome = result["providers"]["yandex"]
-    assert yandex.enqueue_calls == [URL_A, URL_B]
-    assert outcome["submitted"] == 1
+    outcome = engine.run(_queue(URL_A, URL_B), provider="yandex")["providers"]["yandex"]
+    assert yandex.enqueue_calls == [URL_A]
+    assert outcome["submitted"] == 0
     assert outcome["errors"] == 1
-    assert outcome["status"] == "partial"
+    assert outcome["not_attempted"] == 1
+    assert outcome["status"] == "error"
     assert store.get_indexing_state("yandex", HOST_ID, URL_A)["submit_status"] == "error"
-    assert store.get_indexing_state("yandex", HOST_ID, URL_B)["submit_status"] == "accepted"
+    assert store.get_indexing_state("yandex", HOST_ID, URL_B)["submit_status"] != "accepted"
+    attempt = store.list_indexing_attempts()[0]["id"]
+    assert [row["status"] for row in store.list_indexing_attempt_items(attempt)] == [
+        "unknown_outcome",
+        "planned",
+    ]
     assert YANDEX_NO_PER_URL_INDEX_STATUS in outcome["limitations"]
     assert NO_PER_URL_INDEX_COUNT in outcome["limitations"]
 
@@ -626,13 +629,20 @@ def test_force_does_not_bypass_uncertain_batch(store: Store) -> None:
 
 
 def test_yandex_partial_batch_retains_ambiguity(store: Store) -> None:
-    yandex = FakeYandex(fail_urls={URL_A})
-    outcome = _engine(store, {"yandex": yandex}).run(_queue(URL_A, URL_B), provider="yandex")[
-        "providers"
-    ]["yandex"]
+    yandex = FakeYandex(fail_urls={URL_B})
+    outcome = _engine(store, {"yandex": yandex}).run(
+        _queue(URL_A, URL_B, URL_C), provider="yandex"
+    )["providers"]["yandex"]
     assert outcome["submitted"] == 1
+    assert outcome["not_attempted"] == 1
+    attempt = store.list_indexing_attempts()[0]["id"]
+    assert [row["status"] for row in store.list_indexing_attempt_items(attempt)] == [
+        "accepted",
+        "unknown_outcome",
+        "planned",
+    ]
     assert "WRITE_OUTCOME_UNKNOWN" in outcome["limitations"]
-    assert store.get_indexing_state("yandex", HOST_ID, URL_B)["submit_status"] == "accepted"
+    assert store.get_indexing_state("yandex", HOST_ID, URL_A)["submit_status"] == "accepted"
     assert (
         store.conn.execute("SELECT status FROM sends WHERE channel='write'").fetchone()[0]
         == "unknown_outcome"
@@ -756,3 +766,66 @@ def test_yandex_malformed_receipt_never_becomes_accepted(store: Store) -> None:
     attempt = store.list_indexing_attempts()[0]["id"]
     assert store.list_indexing_attempt_items(attempt)[0]["status"] == "unknown_outcome"
     assert store.list_provider_writes()[0]["status"] == "unknown_outcome"
+
+
+def test_bing_second_chunk_failure_preserves_durable_prefix_and_tail(
+    store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(indexing_module, "BING_BATCH_LIMIT", 1)
+
+    class SecondFails(FakeBing):
+        def submit_url_batches(self, urls: list[str], *, batch_size: int = 500) -> ProviderResult:
+            if urls == [URL_B]:
+                self.submit_calls.append(list(urls))
+                raise SeoError(code="UPSTREAM_UNAVAILABLE", message="response lost")
+            return super().submit_url_batches(urls, batch_size=batch_size)
+
+    bing = SecondFails()
+    outcome = _engine(store, {"bing": bing}).run(_queue(URL_A, URL_B, URL_C), provider="bing")[
+        "providers"
+    ]["bing"]
+    assert bing.submit_calls == [[URL_A], [URL_B]]
+    assert outcome["submitted"] == 1
+    assert outcome["errors"] == 1
+    assert outcome["not_attempted"] == 1
+    assert store.get_indexing_state("bing", SITE, URL_A)["submit_status"] == "accepted"
+    attempt = store.list_indexing_attempts()[0]["id"]
+    assert [row["status"] for row in store.list_indexing_attempt_items(attempt)] == [
+        "accepted",
+        "unknown_outcome",
+        "planned",
+    ]
+    assert store.list_provider_writes()[0]["status"] == "unknown_outcome"
+    _engine(store, {"bing": bing}, force=True).run(_queue(URL_C), provider="bing")
+    assert bing.submit_calls == [[URL_A], [URL_B]]
+
+
+def test_indexnow_projection_failure_rolls_back_receipt(
+    store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[list[str]] = []
+
+    def fake_submit(**kwargs: Any) -> ProviderResult:
+        calls.append(list(kwargs["urls"]))
+        return _result("indexnow", [{"submitted": len(kwargs["urls"]), "status": "accepted"}])
+
+    monkeypatch.setattr(indexing_module, "indexnow_submit", fake_submit)
+    store.conn.execute(
+        """CREATE TRIGGER injected BEFORE UPDATE ON indexing_state
+           WHEN NEW.url = 'https://example.com/b' AND NEW.submit_status = 'accepted'
+           BEGIN SELECT RAISE(ABORT, 'injected'); END"""
+    )
+    store.conn.commit()
+    outcome = _engine(store, {}).run(_queue(URL_A, URL_B), provider="indexnow")["providers"][
+        "indexnow"
+    ]
+    assert calls == [[URL_A, URL_B]]
+    assert outcome["submitted"] == 0
+    attempt = store.list_indexing_attempts()[0]["id"]
+    assert [row["status"] for row in store.list_indexing_attempt_items(attempt)] == [
+        "dispatching",
+        "dispatching",
+    ]
+    assert store.list_provider_writes()[0]["status"] == "unknown_outcome"
+    assert store.get_indexing_state("indexnow", "example.com", URL_A)["submit_status"] != "accepted"
+    assert store.get_quota_usage("indexnow", "example.com", utc_now().date(), "submit") == 2

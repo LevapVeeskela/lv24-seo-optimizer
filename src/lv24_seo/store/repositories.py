@@ -1299,13 +1299,13 @@ class Store:
         if self._batch_depth:
             raise ValueError("provider write claim requires its own committed transaction")
         if attempt_urls is not None and (
-            kind != "recrawl"
+            kind not in {"recrawl", "bing_submit", "indexnow"}
             or not attempt_urls
             or isinstance(attempt_urls, str)
             or any(not isinstance(url, str) or not url for url in attempt_urls)
             or len(set(attempt_urls)) != len(attempt_urls)
         ):
-            raise ValueError("recrawl journal requires nonempty unique ordered URLs")
+            raise ValueError("indexing journal requires nonempty unique ordered URLs")
         with self.atomic():
             rows = self.conn.execute(
                 """
@@ -1466,6 +1466,87 @@ class Store:
             )
             if cursor.rowcount != 1:
                 raise ValueError("indexing dispatch result does not match an active intent")
+
+    def begin_indexing_batch_dispatch(
+        self, attempt_id: int, start: int, urls: Sequence[str]
+    ) -> None:
+        """Commit the complete contiguous chunk before calling a batch adapter."""
+        if self._batch_depth:
+            raise ValueError("dispatch requires an independently committed transaction")
+        if not urls:
+            raise ValueError("empty dispatch chunk")
+        with self.atomic():
+            self._require_active_indexing_attempt(attempt_id)
+            attempt = self.get_indexing_attempt(attempt_id)
+            if attempt is None or attempt["kind"] not in {"bing_submit", "indexnow"}:
+                raise ValueError("batch dispatch requires a batch provider attempt")
+            previous = self.conn.execute(
+                """
+                SELECT 1 FROM indexing_attempt_items
+                WHERE attempt_id = ? AND status IN ('dispatching','unknown_outcome')
+                LIMIT 1
+                """,
+                (attempt_id,),
+            ).fetchone()
+            if previous is not None:
+                raise ValueError("previous batch dispatch is unresolved")
+            stamp = utc_now().isoformat(timespec="microseconds")
+            for ordinal, url in enumerate(urls, start):
+                cursor = self.conn.execute(
+                    """
+                    UPDATE indexing_attempt_items SET status = 'dispatching', started_at = ?
+                    WHERE attempt_id = ? AND ordinal = ? AND url = ? AND status = 'planned'
+                    """,
+                    (stamp, attempt_id, ordinal, url),
+                )
+                if cursor.rowcount != 1:
+                    raise ValueError("indexing item is not eligible for dispatch")
+
+    def finish_indexing_batch_dispatch(
+        self,
+        attempt_id: int,
+        start: int,
+        urls: Sequence[str],
+        *,
+        accepted: bool,
+        error_code: str | None = None,
+    ) -> None:
+        """Record aggregate acceptance or uncertainty, never individual indexing success."""
+        if not urls or accepted == bool(error_code):
+            raise ValueError("invalid batch outcome")
+        with self.atomic():
+            self._require_active_indexing_attempt(attempt_id)
+            attempt = self.get_indexing_attempt(attempt_id)
+            if attempt is None or attempt["kind"] not in {"bing_submit", "indexnow"}:
+                raise ValueError("batch receipt requires a batch provider attempt")
+            active = self.conn.execute(
+                """
+                SELECT ordinal, url FROM indexing_attempt_items
+                WHERE attempt_id = ? AND status = 'dispatching' ORDER BY ordinal
+                """,
+                (attempt_id,),
+            ).fetchall()
+            if [(row["ordinal"], row["url"]) for row in active] != list(enumerate(urls, start)):
+                raise ValueError("batch receipt must match the entire active chunk")
+            stamp = utc_now().isoformat(timespec="microseconds")
+            for ordinal, url in enumerate(urls, start):
+                cursor = self.conn.execute(
+                    """
+                    UPDATE indexing_attempt_items
+                    SET status = ?, finished_at = ?, error_code = ?
+                    WHERE attempt_id = ? AND ordinal = ? AND url = ? AND status = 'dispatching'
+                    """,
+                    (
+                        "accepted" if accepted else "unknown_outcome",
+                        stamp,
+                        error_code,
+                        attempt_id,
+                        ordinal,
+                        url,
+                    ),
+                )
+                if cursor.rowcount != 1:
+                    raise ValueError("batch receipt does not match an active intent")
 
     def get_indexing_attempt(self, attempt_id: int) -> JsonObject | None:
         row = self.conn.execute(
