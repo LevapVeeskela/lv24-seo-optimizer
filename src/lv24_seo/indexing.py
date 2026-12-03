@@ -1197,74 +1197,15 @@ class IndexingEngine:
             }
         client = cast(Any, self._client(target))
         try:
-            gate = self._gate()
-            write_plan = self._write_plan(target, urls)
-            token = gate.plan(write_plan).confirm_token
-            result = gate.apply(
-                write_plan,
-                token,
-                idempotency_key=self._idempotency_key(target.provider),
-                execute=lambda _plan: client.submit_url_batches(urls, batch_size=BING_BATCH_LIMIT),
+            return self._submit_batch_with_journal(
+                target,
+                urls,
+                [*replan_limits, "submit_idempotency_undocumented"],
+                submit=lambda chunk: client.submit_url_batches(chunk, batch_size=BING_BATCH_LIMIT),
+                chunk_size=BING_BATCH_LIMIT,
             )
-            if result.status == "skipped":
-                return {
-                    "submitted": 0,
-                    "errors": 0,
-                    "error_items": [],
-                    "limitations": ["write_gate_duplicate"],
-                    "detail": {"skipped": "duplicate"},
-                }
-        except SeoError as exc:
-            accepted = _int_or_none(exc.detail.get("submitted")) or 0
-            accepted = min(max(0, accepted), len(urls))
-            now = utc_now()
-            next_check = now + timedelta(days=max(0, self._indexing.check_interval_days))
-            for url in urls[:accepted]:
-                self._store.upsert_indexing_state(  # type: ignore[union-attr]
-                    target.provider,
-                    target.property_id,
-                    url,
-                    last_submitted_at=now,
-                    submit_status="accepted",
-                    next_check_at=next_check,
-                    detail={"accepted": True, "partial_batch": True},
-                )
-            failed = urls[accepted:]
-            self._mark_error(target, failed, exc)
-            return {
-                "submitted": accepted,
-                "errors": len(failed),
-                "error_items": [
-                    {"url": url, "code": exc.code, "message": exc.message} for url in failed
-                ],
-                "limitations": [*replan_limits, exc.code],
-                "detail": {"partial_batches": accepted > 0},
-            }
         finally:
             self._close(target)
-        now = utc_now()
-        next_check = now + timedelta(days=max(0, self._indexing.check_interval_days))
-        for url in urls:
-            self._store.upsert_indexing_state(  # type: ignore[union-attr]
-                target.provider,
-                target.property_id,
-                url,
-                last_submitted_at=now,
-                submit_status="accepted",
-                next_check_at=next_check,
-                detail={"accepted": True, "batches": _batch_count(len(urls), BING_BATCH_LIMIT)},
-            )
-        if self._store is not None:
-            self._store.increment_quota_usage(
-                "bing", target.property_id, now.date(), "submit", len(urls)
-            )
-        return {
-            "submitted": len(urls),
-            "errors": 0,
-            "error_items": [],
-            "limitations": [*replan_limits, "submit_idempotency_undocumented"],
-            "detail": {"batches": _batch_count(len(urls), BING_BATCH_LIMIT)},
-        }
 
     def _submit_yandex(self, target: IndexingTarget, plan: ProviderPlan) -> dict[str, Any]:
         try:
@@ -1331,9 +1272,8 @@ class IndexingEngine:
                         error_items.append({"url": url, "code": exc.code, "message": exc.message})
                         if exc.code == QUOTA_EXCEEDED:
                             limitations.append(RECRAWL_QUOTA_EXCEEDED)
-                            not_attempted = len(urls) - index - 1
-                            break
-                        continue
+                        not_attempted = len(urls) - index - 1
+                        break
                     status = (
                         "already_queued" if row.get("status") == "already_queued" else "accepted"
                     )
@@ -1485,23 +1425,113 @@ class IndexingEngine:
                 "limitations": [exc.code],
                 "detail": {},
             }
+        return self._submit_batch_with_journal(
+            target,
+            urls,
+            [*replan_limits, INDEXNOW_NO_STATUS_API],
+            submit=lambda chunk: indexnow_submit(
+                host=target.property_id, key=key, urls=chunk, key_location=location
+            ),
+            chunk_size=len(urls),
+            quota=LocalQuotaReservation(
+                "indexnow", "submit", len(urls), self._indexing.indexnow_daily_limit
+            ),
+        )
+
+    def _submit_batch_with_journal(
+        self,
+        target: IndexingTarget,
+        urls: list[str],
+        replan_limits: list[str],
+        *,
+        submit: Callable[[list[str]], object],
+        chunk_size: int,
+        quota: LocalQuotaReservation | None = None,
+    ) -> dict[str, Any]:
+        """Persist aggregate provider receipt and projection before the next dispatch."""
+        store = self._store
+        if store is None:
+            raise SeoError(code=WRITE_DISABLED, message="indexing requires a durable ledger")
+        gate = self._gate()
+        write_plan = self._write_plan(target, urls)
+        key = self._idempotency_key(target.provider)
+        attempt_id: int | None = None
+        limits = list(replan_limits)
+        error_items: list[dict[str, Any]] = []
+        accepted = 0
+        completed = 0
+
+        def execute(_plan: WritePlan) -> None:
+            nonlocal attempt_id, accepted, completed
+            attempt_id = store.active_indexing_attempt(
+                write_plan.action, write_plan.target, key, plan_hash(write_plan)
+            )
+            for start in range(0, len(urls), chunk_size):
+                chunk = urls[start : start + chunk_size]
+                store.begin_indexing_batch_dispatch(attempt_id, start, chunk)
+                try:
+                    result = submit(chunk)
+                    rows = _result_rows(result)
+                    row = rows[0] if len(rows) == 1 else {}
+                    submitted = row.get("submitted")
+                    if type(submitted) is not int or submitted != len(chunk):
+                        raise SeoError(
+                            code=WRITE_OUTCOME_UNKNOWN,
+                            message="batch response did not confirm the requested URL count",
+                        )
+                    if target.provider == "bing":
+                        if row.get("accepted") != len(chunk) or row.get("batches") != 1:
+                            raise SeoError(
+                                code=WRITE_OUTCOME_UNKNOWN, message="invalid Bing batch receipt"
+                            )
+                    elif row.get("status") not in {"accepted", "accepted_pending"}:
+                        raise SeoError(
+                            code=WRITE_OUTCOME_UNKNOWN, message="invalid IndexNow batch receipt"
+                        )
+                except SeoError as exc:
+                    with store.atomic():
+                        store.finish_indexing_batch_dispatch(
+                            attempt_id, start, chunk, accepted=False, error_code=exc.code
+                        )
+                    error_items.extend(
+                        {"url": url, "code": exc.code, "message": exc.message} for url in chunk
+                    )
+                    raise
+                now = utc_now()
+                next_check = now + timedelta(days=max(0, self._indexing.check_interval_days))
+                with store.atomic():
+                    store.finish_indexing_batch_dispatch(attempt_id, start, chunk, accepted=True)
+                    for url in chunk:
+                        store.upsert_indexing_state(
+                            target.provider,
+                            target.property_id,
+                            url,
+                            last_submitted_at=now,
+                            submit_status="accepted",
+                            next_check_at=next_check,
+                            detail={
+                                "accepted": True,
+                                "provider_status": row.get("status"),
+                                "attempt_id": attempt_id,
+                                "aggregate_receipt": True,
+                            },
+                        )
+                    if target.provider == "bing":
+                        store.increment_quota_usage(
+                            "bing", target.property_id, now.date(), "submit", len(chunk)
+                        )
+                accepted += len(chunk)
+                completed += 1
+                limits.extend(_result_limitations(result))
+
         try:
-            gate = self._gate()
-            write_plan = self._write_plan(target, urls)
-            token = gate.plan(write_plan).confirm_token
             result = gate.apply(
                 write_plan,
-                token,
-                idempotency_key=self._idempotency_key(target.provider),
-                quota=LocalQuotaReservation(
-                    "indexnow", "submit", len(urls), self._indexing.indexnow_daily_limit
-                ),
-                execute=lambda _plan: indexnow_submit(
-                    host=target.property_id,
-                    key=key,
-                    urls=urls,
-                    key_location=location,
-                ),
+                gate.plan(write_plan).confirm_token,
+                idempotency_key=key,
+                execute=execute,
+                quota=quota,
+                journal_urls=True,
             )
             if result.status == "skipped":
                 return {
@@ -1510,36 +1540,34 @@ class IndexingEngine:
                     "error_items": [],
                     "limitations": ["write_gate_duplicate"],
                     "detail": {"skipped": "duplicate"},
+                    "not_attempted": 0,
                 }
         except SeoError as exc:
-            self._mark_error(target, urls, exc)
+            counts = store.indexing_attempt_counts(attempt_id) if attempt_id is not None else {}
+            confirmed = counts.get("accepted", 0)
+            pending = counts.get("planned", 0)
+            uncertain = counts.get("dispatching", 0) + counts.get("unknown_outcome", 0)
             return {
-                "submitted": 0,
-                "errors": len(urls),
-                "error_items": [
-                    {"url": url, "code": exc.code, "message": exc.message} for url in urls
-                ],
-                "limitations": [*replan_limits, exc.code],
-                "detail": {},
+                "submitted": confirmed,
+                "errors": max(1, uncertain) if counts else len(urls),
+                "error_items": error_items
+                or [{"url": None, "code": exc.code, "message": exc.message}],
+                "limitations": [*limits, exc.code],
+                "detail": {
+                    "attempt_id": attempt_id,
+                    "attempt_counts": counts,
+                    "partial_batches": confirmed > 0,
+                    "write_outcome": exc.detail.get("write_outcome"),
+                },
+                "not_attempted": pending if counts else len(urls),
             }
-        now = utc_now()
-        next_check = now + timedelta(days=max(0, self._indexing.check_interval_days))
-        for url in urls:
-            self._store.upsert_indexing_state(  # type: ignore[union-attr]
-                target.provider,
-                target.property_id,
-                url,
-                last_submitted_at=now,
-                submit_status="accepted",
-                next_check_at=next_check,
-                detail={"accepted": True},
-            )
         return {
-            "submitted": len(urls),
+            "submitted": accepted,
             "errors": 0,
             "error_items": [],
-            "limitations": [*replan_limits, INDEXNOW_NO_STATUS_API],
-            "detail": {},
+            "limitations": limits,
+            "detail": {"attempt_id": attempt_id, "batches": completed},
+            "not_attempted": 0,
         }
 
     # -- quota ------------------------------------------------------------------------------

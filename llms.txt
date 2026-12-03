@@ -70,7 +70,7 @@
   `cwv history (--url URL | --origin ORIGIN) [--device ...] [--weeks 1..40]` returns weekly CrUX p75
   periods with `collectionPeriod` bounds, honest truncation and `null`-gap reporting; nothing is
   persisted.
-- Schema 8 journals individual automated Yandex recrawl dispatch intent and receipts, with
+- Schema 8 journals automated Yandex, Bing and IndexNow dispatch intent and receipts, with
   ordered membership committed alongside the parent claim. `indexing write-attempts` inspects
   the evidence. Ambiguous or partially completed batches remain held; do not automatically replay.
 - Provider writes require a durable workspace ledger. Pending or unknown outcomes block replay

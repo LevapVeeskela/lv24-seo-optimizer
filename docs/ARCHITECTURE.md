@@ -291,7 +291,7 @@ query level (clicks/impressions) separately, and the report labels which engine 
   external guarantee; see ADR-0008. Schema 7 records operator-attested reconciliation in
   `write_reconciliations`; it binds the exact attempt and requires stopped workers.
   Unknown or pending claims block new keys for the same action/target. Partial outcomes stay held.
-* Schema 8 (ADR-0009) journals automated Yandex recrawl membership and individual dispatch
+* Schema 8 (ADR-0009/0010) journals automated Yandex, Bing and IndexNow membership and dispatch
   intent/results. Parent claim and membership commit atomically; intent commits before each call;
   receipt and state projection commit together. An interrupted intent remains ambiguous, and
   the undispatched tail remains planned. A parent cannot be marked sent with incomplete items.

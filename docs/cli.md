@@ -947,7 +947,7 @@ lv24-seo export tools [--out schemas/tools.json]                    # registry f
   repeating a pending or unknown claim returns `WRITE_OUTCOME_UNKNOWN`. Reusing an explicit key
   with a different plan is rejected. Review provider state before any further mutation.
 - **Recrawl attempt evidence (local only):** `lv24-seo indexing write-attempts --json` lists
-  schema 8 automated Yandex attempts. Use `--attempt-id ID --limit 100 --offset 0` for exact
+  schema 8 automated Yandex, Bing and IndexNow attempts. Use `--attempt-id ID --limit 100 --offset 0` for exact
   ordered URL membership, state, timestamps, task receipt (if confirmed), and error code.
   `planned` means no recorded dispatch intent in this attempt; `dispatching` after interruption
   is ambiguous; `accepted` and `already_queued` reflect distinct provider responses. No
