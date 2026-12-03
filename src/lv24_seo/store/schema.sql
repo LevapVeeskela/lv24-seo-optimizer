@@ -397,3 +397,24 @@ CREATE TABLE IF NOT EXISTS indexing_recovery_handoffs (
     transferred_at TEXT NOT NULL,
     CHECK (source_attempt_id != successor_attempt_id)
 );
+
+-- Schema 12: durable report delivery attempts.
+CREATE TABLE IF NOT EXISTS report_delivery_attempts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    property_id TEXT NOT NULL,
+    period TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    channel TEXT NOT NULL CHECK (channel IN ('email','telegram')),
+    status TEXT NOT NULL CHECK (status IN ('pending','sent','unknown_outcome','failed_safe')),
+    claimed_at TEXT NOT NULL,
+    finished_at TEXT,
+    reconciled_from TEXT,
+    reconciled_at TEXT,
+    evidence_ref TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_report_delivery_scope
+ON report_delivery_attempts (kind, property_id, channel, status);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_report_delivery_unresolved
+ON report_delivery_attempts (kind, property_id, channel)
+WHERE status IN ('pending','unknown_outcome');

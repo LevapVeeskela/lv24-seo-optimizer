@@ -3275,6 +3275,101 @@ def report_weekly(
     emit(payload, as_json=as_json, lines=_report_lines(payload))
 
 
+@report_app.command("delivery-attempts")
+def report_delivery_attempts(
+    include_resolved: Annotated[bool, typer.Option("--include-resolved")] = False,
+    limit: Annotated[int, typer.Option("--limit", min=1, max=500)] = 100,
+    offset: Annotated[int, typer.Option("--offset", min=0)] = 0,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Inspect report delivery attempts without contacting any provider."""
+
+    def action() -> dict[str, Any]:
+        store = _store_for(load_config(config_path))
+        if store is None:
+            raise SeoError(code=WRITE_DISABLED, message="workspace ledger unavailable")
+        with store:
+            store.conn.execute("BEGIN")
+            try:
+                rows = store.list_report_deliveries(
+                    unresolved_only=not include_resolved,
+                    limit=limit,
+                    offset=offset,
+                )
+                total = store.count_report_deliveries(unresolved_only=not include_resolved)
+            finally:
+                store.conn.rollback()
+        return ok(
+            {"attempts": rows},
+            meta={
+                "total": total,
+                "offset": offset,
+                "limit": limit,
+                "truncated": offset > 0 or offset + len(rows) < total,
+            },
+        )
+
+    payload = run_envelope(action)
+    emit(
+        payload,
+        as_json=as_json,
+        lines=[
+            f"{row['id']} {row['channel']} {row['status']} {row['claimed_at']}"
+            for row in payload.get("data", {}).get("attempts", [])
+        ],
+    )
+
+
+@report_app.command("reconcile-delivery")
+def report_reconcile_delivery(
+    attempt_id: Annotated[int, typer.Option("--attempt-id", min=1)],
+    claimed_at: Annotated[str, typer.Option("--claimed-at")],
+    status: Annotated[str, typer.Option("--status")],
+    resolution: Annotated[str, typer.Option("--resolution")],
+    evidence_ref: Annotated[str, typer.Option("--evidence-ref")],
+    allow_write: Annotated[bool, typer.Option("--allow-write")] = False,
+    workers_stopped: Annotated[bool, typer.Option("--confirm-workers-stopped")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Attest an entire delivery outcome locally; never send or retry a report."""
+
+    def action() -> dict[str, Any]:
+        if not allow_write or not workers_stopped:
+            raise SeoError(
+                code=WRITE_DISABLED, message="stop delivery workers and confirm reconciliation"
+            )
+        store = _store_for(load_config(config_path))
+        if store is None:
+            raise SeoError(code=WRITE_DISABLED, message="workspace ledger unavailable")
+        with store:
+            try:
+                store.reconcile_report_delivery(
+                    attempt_id,
+                    expected_claimed_at=claimed_at,
+                    expected_status=status,
+                    resolution=resolution,
+                    evidence_ref=evidence_ref,
+                    workers_stopped=workers_stopped,
+                )
+            except ValueError as exc:
+                raise SeoError(code=INVALID_INPUT, message=str(exc)) from exc
+        return ok(
+            {"attempt_id": attempt_id, "resolution": resolution, "provider_verified": False},
+            warnings=[
+                "operator-attested evidence; transport outcome was not independently verified"
+            ],
+        )
+
+    payload = run_envelope(action)
+    emit(
+        payload,
+        as_json=as_json,
+        lines=["Delivery reconciliation recorded locally."] if payload.get("ok") else [],
+    )
+
+
 @report_app.command("diff")
 def report_diff(
     base: Annotated[

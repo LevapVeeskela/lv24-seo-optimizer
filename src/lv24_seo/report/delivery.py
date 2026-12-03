@@ -10,8 +10,9 @@ Idempotency rules
 :meth:`lv24_seo.store.repositories.Store.was_sent` / ``record_send``) with the tuple
 ``(kind, property_id, period, content_hash, channel)`` where ``period`` is
 ``"<period_start>..<period_end>"``. A report whose content hash was already delivered on a
-channel is skipped instead of sent again. Only successful sends are recorded: a failed attempt
-must stay retryable, so it never blocks the next run.
+channel is skipped instead of sent again. The file-backed Store additionally commits a durable
+attempt before transport, retaining uncertain outcomes until operator reconciliation.
+Standalone/custom legacy journals retain their historical best-effort semantics.
 
 Rendering lives in :mod:`lv24_seo.report.render` and is imported lazily so that a partial
 install fails with a typed :class:`SeoError` instead of an ``ImportError`` at import time.
@@ -118,6 +119,7 @@ class DeliveryResult:
     status: str
     reason: str = ""
     content_hash: str = ""
+    attempt_id: int | None = None
 
 
 def content_hash(report: Report, locale: str = "en") -> str:
@@ -295,14 +297,13 @@ def deliver(
     before the locale hash is consulted, ``only_on_change`` can still suppress a
     locale switch when the period has no material change.
 
-    Retry policy: delivery is **at-least-once** per channel. A transport error
-    after the remote side accepted the message is indistinguishable from "not
-    sent", so an ambiguous failure is reported as ``failed`` (never recorded)
-    and the next scheduled run may deliver a duplicate. Concurrent processes
-    are de-duplicated best-effort via the store claim; when two processes race,
-    the loser keeps ``sent`` with reason ``duplicate_race`` because its message
-    already left. SMTP and the Telegram Bot API offer no exactly-once primitive
-    to build on, so none is promised.
+    The schema-12 Store commits a distinct attempt before the transport call,
+    outside any network-spanning transaction. Pending/unknown outcomes block the
+    entire report kind/property/channel until explicitly reconciled, even with
+    a changed period or only_on_change=False. Standalone callers and older
+    custom journals without this API retain legacy at-least-once behavior; the
+    service refuses scheduled delivery without a workspace ledger. SMTP and
+    Telegram offer no exactly-once primitive, so none is promised.
     """
     if material_threshold < 0:
         raise SeoError(
@@ -340,6 +341,14 @@ def deliver(
 
     results: list[DeliveryResult] = []
     for channel, channel_digest, send in channels:
+        if callable(getattr(store, "claim_report_delivery", None)):
+            results.append(
+                _deliver_durable(
+                    report, store, only_on_change, period, channel_digest, channel, send
+                )
+            )
+            continue
+        # Compatibility path for standalone callers and pre-v12 custom journals.
         atomic = getattr(store, "atomic", None)
         guard = atomic() if callable(atomic) else contextlib.nullcontext()
         result: DeliveryResult | None = None
@@ -360,6 +369,56 @@ def deliver(
             )
         results.append(result)
     return results
+
+
+def _deliver_durable(
+    report: Report,
+    store: Any,
+    only_on_change: bool,
+    period: str,
+    digest: str,
+    channel: str,
+    send: Callable[[], DeliveryResult],
+) -> DeliveryResult:
+    """Network execution occurs only after a durable claim; no transaction spans transport."""
+
+    def failed(reason: str, attempt_id: int | None = None) -> DeliveryResult:
+        return DeliveryResult(channel, STATUS_FAILED, reason, digest, attempt_id)
+
+    claim = getattr(store, "claim_report_delivery", None)
+    finish = getattr(store, "finish_report_delivery", None)
+    if not callable(claim) or not callable(finish):
+        return failed("delivery_ledger_unavailable")
+    try:
+        status, attempt_id = claim(
+            report.kind,
+            report.property_id,
+            period,
+            digest,
+            channel,
+            only_on_change=only_on_change,
+        )
+    except Exception:
+        return failed("delivery_ledger_unavailable")
+    if status == "sent":
+        return DeliveryResult(channel, STATUS_SKIPPED, _REASON_ALREADY_SENT, digest)
+    if status != "claimed" or type(attempt_id) is not int:
+        return failed("delivery_outcome_unknown", attempt_id)
+    try:
+        result = send()
+        accepted = result.status == STATUS_SENT
+        if not finish(attempt_id, accepted=accepted):
+            return failed("delivery_outcome_unknown", attempt_id)
+        if accepted:
+            return replace(result, channel=channel, content_hash=digest, attempt_id=attempt_id)
+        return failed("delivery_outcome_unknown", attempt_id)
+    except BaseException as exc:
+        # The independently committed pending claim remains held even if update fails.
+        with contextlib.suppress(Exception):
+            finish(attempt_id, accepted=False)
+        if not isinstance(exc, Exception):
+            raise
+        return failed("delivery_outcome_unknown", attempt_id)
 
 
 def _channel_locale(config: object, fallback: str) -> str:
