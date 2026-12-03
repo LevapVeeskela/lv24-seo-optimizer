@@ -977,10 +977,18 @@ lv24-seo export tools [--out schemas/tools.json]                    # registry f
   Review confirmed, candidate and unresolved URL lists. Any unresolved dispatch blocks settlement.
   Stop all write workers and independently verify the outcome, then supply the exact
   `--snapshot-hash HASH --evidence-ref REF --allow-write --confirm-workers-stopped`.
-  All-applied settles as sent, all-no-effect as failed_safe; mixed attempts remain held.
-  The manifest is available from `write-attempts`. No provider dispatch is authorized by
-  this command, and no quota debit is refunded. Schema 11 exposes any persisted successor link in
-  `write-attempts`; the internal recovery admission path is not yet a CLI dispatch command.
+  All-applied settles as sent; unlinked all-no-effect as failed_safe. Mixed and linked
+  all-no-effect attempts remain held until explicit recovery. The manifest and lineage are
+  available from `write-attempts`. Settlement never dispatches or refunds quota.
+- **Explicit recovery resumption (ADR-0014):** preview the exact sealed candidate plan with
+  `indexing resume-attempt --attempt-id ID --json`. Review the plan and submit the returned
+  `--confirm-token TOKEN --allow-write` within its validity period. Indexing must be enabled and
+  the original target configured. Apply rechecks quota and caps without truncating or reordering
+  candidates. Successful duplicate calls skip; ambiguous successors must be individually
+  reconciled and settled. For a linked no-effect successor, use that successor's attempt ID
+  for the next preview and confirmation. Never replay an unresolved item or reopen a predecessor.
+  Whole-operation reconciliation is disabled for linked successors. Historical released links
+  need separate review. No automatic verification or global deduplication.
 - Storage failures are typed, not generic `INTERNAL`: `STORE_LOCKED` (another process holds the
   write lock; `retryable: true`), `STORE_CORRUPT` (the file is not SQLite; a byte copy is preserved
   as `<db>.corrupt-<utc>` and `detail.backup_path` names it) and `STORE_UNAVAILABLE` (permissions,

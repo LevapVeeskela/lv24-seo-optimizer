@@ -1,6 +1,6 @@
 # ADR-0013: Atomic handoff of a sealed mixed recovery attempt
 
-Status: proposed, milestone 0.16 / R2.
+Status: proposed, milestone 0.16 / R2. Extended by ADR-0014.
 
 Schema 11 records a unique source-to-successor link. The source must own the only unresolved
 claim for its action and target and have a sealed mixed_held manifest. A recovery plan must

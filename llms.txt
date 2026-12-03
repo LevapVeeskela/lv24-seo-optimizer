@@ -74,8 +74,9 @@
   ordered membership committed alongside the parent claim. `indexing write-attempts` inspects
   the evidence. Schema 9 adds `indexing reconcile-item` for operator attestations, preserving
   original dispatch records. Schema 10 adds `indexing settle-attempt` for snapshot-bound
-  local settlement; mixed attempts stay held until schema 11 atomic recovery handoff.
-  No operator-facing provider resumption yet. Do not automatically replay.
+  local settlement; mixed and linked no-effect attempts stay held until atomic recovery handoff.
+  `indexing resume-attempt` previews the sealed candidates and requires a fresh confirmation token
+  plus allow-write to dispatch. Reconcile a failed successor by its own ID. Do not automatically replay.
 - Provider writes require a durable workspace ledger. Pending or unknown outcomes block replay
   and new keys for the same action/target. `indexing write-ledger` inspects claims;
   `indexing reconcile-write` records an operator-attested entire-operation outcome only after

@@ -24,6 +24,7 @@ again unless ``force`` is set.
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -44,7 +45,7 @@ from lv24_seo.core.errors import (
 )
 from lv24_seo.core.quota import LocalQuotaReservation
 from lv24_seo.core.timeutil import utc_now
-from lv24_seo.core.write_gate import WriteGate, WritePlan, plan_hash
+from lv24_seo.core.write_gate import WriteGate, WritePlan, plan_hash, verify_token
 from lv24_seo.crawl.fetcher import Fetcher
 from lv24_seo.crawl.models import FetchResult
 from lv24_seo.crawl.sitemap import MAX_BYTES as SITEMAP_MAX_BYTES
@@ -665,6 +666,129 @@ class IndexingEngine:
         self._write_secret = write_secret if isinstance(write_secret, str) else ""
         self._clients: dict[str, object] = {}
 
+    def resume_attempt(
+        self, attempt_id: int, *, confirm_token: str | None = None
+    ) -> dict[str, Any]:
+        """Review or explicitly execute the sealed remainder; never run normal scheduling."""
+        store = self._store
+        if store is None:
+            raise SeoError(code=WRITE_DISABLED, message="recovery requires a durable ledger")
+        source = store.get_indexing_attempt(attempt_id)
+        sealed = store.get_indexing_settlement(attempt_id)
+        if (
+            source is None
+            or sealed is None
+            or not (
+                sealed["outcome"] == "mixed_held"
+                or (
+                    sealed["outcome"] == "all_no_effect"
+                    and store.get_indexing_recovery_predecessor(attempt_id) is not None
+                )
+            )
+        ):
+            raise SeoError(
+                code=INVALID_INPUT,
+                message="recovery requires a sealed mixed or linked no-effect attempt",
+            )
+        provider = {"recrawl": "yandex", "bing_submit": "bing", "indexnow": "indexnow"}.get(
+            source["kind"]
+        )
+        targets = [
+            t
+            for t in self._targets
+            if t.provider == provider and t.property_id == source["property_id"]
+        ]
+        if len(targets) != 1 or not targets[0].ready or provider not in self._indexing.providers:
+            raise SeoError(code=CONFIG_INVALID, message="exact recovery target is not configured")
+        target = targets[0]
+        manifest = json.loads(sealed["manifest_json"])
+        urls = manifest["candidate_urls"]
+        if not isinstance(urls, list) or not urls or manifest["unresolved_urls"]:
+            raise SeoError(code=INVALID_INPUT, message="invalid sealed recovery membership")
+        base = self._write_plan(target, urls)
+        plan = WritePlan(
+            base.action,
+            base.target,
+            base.summary,
+            {
+                **base.payload,
+                "recovery": {
+                    "attempt_id": attempt_id,
+                    "snapshot_hash": sealed["snapshot_hash"],
+                },
+            },
+        )
+        gate = self._gate()
+        key = f"indexing-recovery:{attempt_id}"
+        link = store.get_indexing_recovery_handoff(attempt_id)
+        if link is None:
+            hold = store.conn.execute(
+                "SELECT 1 FROM sends WHERE kind = ? AND property_id = ? AND period = ? "
+                "AND content_hash = ? AND sent_at = ? AND channel = 'write' "
+                "AND status = 'unknown_outcome'",
+                (
+                    source["kind"],
+                    source["property_id"],
+                    source["period"],
+                    source["content_hash"],
+                    source["claimed_at"],
+                ),
+            ).fetchone()
+            if hold is None:
+                raise SeoError(
+                    code=WRITE_OUTCOME_UNKNOWN, message="recovery source no longer owns its hold"
+                )
+        if confirm_token is None:
+            return {**gate.plan(plan).to_dict(), "handoff": link}
+        if not self._allow_write or not self._indexing.enabled:
+            raise SeoError(
+                code=WRITE_DISABLED, message="recovery requires enabled indexing and allow_write"
+            )
+        # Verify before any provider preflight, not just at the final admission boundary.
+        if not verify_token(plan, confirm_token, self._write_secret):
+            raise SeoError(
+                code=CONFIRM_REQUIRED, message="invalid or expired recovery confirmation"
+            )
+        link = store.get_indexing_recovery_handoff(attempt_id)
+        if link is not None:
+            if link["successor_hash"] != plan_hash(plan):
+                raise SeoError(code=INVALID_INPUT, message="existing recovery plan differs")
+            # Never preflight or dispatch again for an already transferred source.
+            child = store.get_indexing_attempt(link["successor_attempt_id"])
+            if child is None:
+                raise SeoError(code=WRITE_OUTCOME_UNKNOWN, message="recovery successor missing")
+            status = store.conn.execute(
+                "SELECT status FROM sends WHERE kind = ? AND property_id = ? "
+                "AND period = ? AND content_hash = ? AND channel = 'write'",
+                (child["kind"], child["property_id"], child["period"], child["content_hash"]),
+            ).fetchone()
+            if status is not None and status["status"] == "sent":
+                return {"status": "skipped", "reason": "duplicate", "handoff": link}
+            raise SeoError(
+                code=WRITE_OUTCOME_UNKNOWN, message="successor already exists; inspect its journal"
+            )
+        # The existing planner validates the full candidate set against fresh limits.
+        # No truncation, reordering or replacement is permitted.
+        reviewed = ProviderPlan(target.provider, target.property_id, submit=list(urls))
+        recovery = (plan, confirm_token, key)
+        if provider == "bing":
+            result = self._submit_bing(target, reviewed, recovery=recovery)
+        elif provider == "yandex":
+            result = self._submit_yandex(target, reviewed, recovery=recovery)
+        else:
+            result = self._submit_indexnow(target, reviewed, recovery=recovery)
+        return {
+            "status": (
+                "error"
+                if result["errors"]
+                else "skipped"
+                if result["detail"].get("skipped") == "duplicate"
+                else "applied"
+            ),
+            "result": result,
+            "handoff": store.get_indexing_recovery_handoff(attempt_id),
+        }
+
     # -- status -----------------------------------------------------------------------------
 
     def status(
@@ -1181,10 +1305,20 @@ class IndexingEngine:
             "detail": {},
         }
 
-    def _submit_bing(self, target: IndexingTarget, plan: ProviderPlan) -> dict[str, Any]:
+    def _submit_bing(
+        self,
+        target: IndexingTarget,
+        plan: ProviderPlan,
+        *,
+        recovery: tuple[WritePlan, str, str] | None = None,
+    ) -> dict[str, Any]:
         try:
-            urls, replan_limits = self._replan_for_submit(target, plan.submit)
+            urls, replan_limits = self._replan_for_submit(
+                target, plan.submit, preserve_order=recovery is not None
+            )
         except SeoError as exc:
+            if recovery is not None:
+                raise
             self._mark_error(target, plan.submit, exc)
             return {
                 "submitted": 0,
@@ -1203,14 +1337,25 @@ class IndexingEngine:
                 [*replan_limits, "submit_idempotency_undocumented"],
                 submit=lambda chunk: client.submit_url_batches(chunk, batch_size=BING_BATCH_LIMIT),
                 chunk_size=BING_BATCH_LIMIT,
+                recovery=recovery,
             )
         finally:
             self._close(target)
 
-    def _submit_yandex(self, target: IndexingTarget, plan: ProviderPlan) -> dict[str, Any]:
+    def _submit_yandex(
+        self,
+        target: IndexingTarget,
+        plan: ProviderPlan,
+        *,
+        recovery: tuple[WritePlan, str, str] | None = None,
+    ) -> dict[str, Any]:
         try:
-            urls, replan_limits = self._replan_for_submit(target, plan.submit)
+            urls, replan_limits = self._replan_for_submit(
+                target, plan.submit, preserve_order=recovery is not None
+            )
         except SeoError as exc:
+            if recovery is not None:
+                raise
             # No dispatch: retain any prior confirmed URL projection.
             return {
                 "submitted": 0,
@@ -1234,9 +1379,8 @@ class IndexingEngine:
         next_check = now + timedelta(days=max(0, self._indexing.check_interval_days))
         try:
             gate = self._gate()
-            write_plan = self._write_plan(target, urls)
-
-            key = self._idempotency_key(target.provider)
+            write_plan = self._write_plan(target, urls) if recovery is None else recovery[0]
+            key = self._idempotency_key(target.provider) if recovery is None else recovery[2]
             if self._store is None:
                 raise SeoError(code=WRITE_DISABLED, message="indexing requires a durable ledger")
             store = self._store
@@ -1310,12 +1454,13 @@ class IndexingEngine:
                     )
                 return {"queued": queued, "already_queued": already, "errors": errors}
 
-            token = gate.plan(write_plan).confirm_token
+            token = gate.plan(write_plan).confirm_token if recovery is None else recovery[1]
             result = gate.apply(
                 write_plan,
                 token,
                 idempotency_key=key,
                 journal_urls=True,
+                recovery=recovery is not None,
                 execute=execute,
             )
             if result.status == "skipped":
@@ -1328,6 +1473,8 @@ class IndexingEngine:
                     "not_attempted": 0,
                 }
         except SeoError as exc:
+            if recovery is not None and attempt_id is None:
+                raise
             if attempt_id is not None:
                 try:
                     counts = store.indexing_attempt_counts(attempt_id)
@@ -1381,11 +1528,19 @@ class IndexingEngine:
             "not_attempted": not_attempted,
         }
 
-    def _submit_indexnow(self, target: IndexingTarget, plan: ProviderPlan) -> dict[str, Any]:
+    def _submit_indexnow(
+        self,
+        target: IndexingTarget,
+        plan: ProviderPlan,
+        *,
+        recovery: tuple[WritePlan, str, str] | None = None,
+    ) -> dict[str, Any]:
         bing = self._config.providers.bing
         key = bing.indexnow_key.strip() if bing is not None else ""
         key_location = bing.indexnow_key_location.strip() if bing is not None else ""
         if not key:
+            if recovery is not None:
+                raise SeoError(code=CONFIG_INVALID, message="IndexNow key is missing")
             return {
                 "submitted": 0,
                 "errors": len(plan.submit),
@@ -1402,6 +1557,8 @@ class IndexingEngine:
                 key_location=location, host=target.property_id, urls=plan.submit
             )
         except SeoError as exc:
+            if recovery is not None:
+                raise
             self._mark_error(target, plan.submit, exc)
             return {
                 "submitted": 0,
@@ -1413,8 +1570,12 @@ class IndexingEngine:
                 "detail": {},
             }
         try:
-            urls, replan_limits = self._replan_for_submit(target, plan.submit)
+            urls, replan_limits = self._replan_for_submit(
+                target, plan.submit, preserve_order=recovery is not None
+            )
         except SeoError as exc:
+            if recovery is not None:
+                raise
             self._mark_error(target, plan.submit, exc)
             return {
                 "submitted": 0,
@@ -1433,6 +1594,7 @@ class IndexingEngine:
                 host=target.property_id, key=key, urls=chunk, key_location=location
             ),
             chunk_size=len(urls),
+            recovery=recovery,
             quota=LocalQuotaReservation(
                 "indexnow", "submit", len(urls), self._indexing.indexnow_daily_limit
             ),
@@ -1447,14 +1609,15 @@ class IndexingEngine:
         submit: Callable[[list[str]], object],
         chunk_size: int,
         quota: LocalQuotaReservation | None = None,
+        recovery: tuple[WritePlan, str, str] | None = None,
     ) -> dict[str, Any]:
         """Persist aggregate provider receipt and projection before the next dispatch."""
         store = self._store
         if store is None:
             raise SeoError(code=WRITE_DISABLED, message="indexing requires a durable ledger")
         gate = self._gate()
-        write_plan = self._write_plan(target, urls)
-        key = self._idempotency_key(target.provider)
+        write_plan = self._write_plan(target, urls) if recovery is None else recovery[0]
+        key = self._idempotency_key(target.provider) if recovery is None else recovery[2]
         attempt_id: int | None = None
         limits = list(replan_limits)
         error_items: list[dict[str, Any]] = []
@@ -1527,11 +1690,12 @@ class IndexingEngine:
         try:
             result = gate.apply(
                 write_plan,
-                gate.plan(write_plan).confirm_token,
+                gate.plan(write_plan).confirm_token if recovery is None else recovery[1],
                 idempotency_key=key,
                 execute=execute,
                 quota=quota,
                 journal_urls=True,
+                recovery=recovery is not None,
             )
             if result.status == "skipped":
                 return {
@@ -1543,6 +1707,8 @@ class IndexingEngine:
                     "not_attempted": 0,
                 }
         except SeoError as exc:
+            if recovery is not None and attempt_id is None:
+                raise
             counts = store.indexing_attempt_counts(attempt_id) if attempt_id is not None else {}
             confirmed = counts.get("accepted", 0)
             pending = counts.get("planned", 0)
@@ -1644,7 +1810,7 @@ class IndexingEngine:
         )
 
     def _replan_for_submit(
-        self, target: IndexingTarget, planned: Sequence[str]
+        self, target: IndexingTarget, planned: Sequence[str], *, preserve_order: bool = False
     ) -> tuple[list[str], list[str]]:
         """Re-read the quota and verify the reviewed URL set still fits it.
 
@@ -1669,8 +1835,13 @@ class IndexingEngine:
             max_inspect=self._max_inspect,
             limitations=quota_limits,
         )
-        self._verify_plan_hash(target, planned, fresh_plan.submit)
-        return fresh_plan.submit, fresh_plan.limitations
+        fresh = fresh_plan.submit
+        # A recovery manifest has immutable dispatch order. Re-evaluate admissibility,
+        # but never let the ordinary priority sorter reorder its candidate list.
+        if preserve_order and len(fresh) == len(planned) and set(fresh) == set(planned):
+            fresh = list(planned)
+        self._verify_plan_hash(target, planned, fresh)
+        return fresh, fresh_plan.limitations
 
     def _verify_plan_hash(
         self, target: IndexingTarget, planned: Sequence[str], fresh: Sequence[str]
