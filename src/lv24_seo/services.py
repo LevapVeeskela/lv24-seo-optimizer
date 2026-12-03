@@ -3928,7 +3928,7 @@ class SeoService:
         property_id = _report_property_id(self._config)
         period = f"{start.isoformat()}..{current_end.isoformat()}"
 
-        stored_issues = self._stored_issue_rows(property_id)
+        stored_issues, issues_coverage = self._stored_issue_rows(property_id, limitations)
         # The digest is opt-in: without a comparable GSC window there is nothing to
         # attribute, and with no stored evidence the section stays absent instead of
         # claiming a cause. Indexing events are bounded to the compared windows: an
@@ -3997,6 +3997,11 @@ class SeoService:
             )
         else:
             digest_kwargs: dict[str, Any] = {}
+            if _weekly_builder_accepts(builder, "issues_coverage"):
+                digest_kwargs["issues_coverage"] = issues_coverage
+            metrika_config = self._config.providers.yandex_metrika
+            if metrika_config is not None and _weekly_builder_accepts(builder, "metrika_origin"):
+                digest_kwargs["metrika_origin"] = metrika_config.page_origin or None
             if digest_evidence is not None and _weekly_builder_accepts(builder, "digest_evidence"):
                 digest_kwargs["digest_evidence"] = digest_evidence
             if cwv_rows and _weekly_builder_accepts(builder, "cwv_rows"):
@@ -4055,7 +4060,11 @@ class SeoService:
             or source.get("meta", {}).get("truncated")
             or (name == SOURCE_GSC and not gsc_complete)
         )
-        complete = bool(sources) and not (failed or missing or incomplete)
+        complete = (
+            bool(sources)
+            and not (failed or missing or incomplete)
+            and issues_coverage["status"] == "observed"
+        )
         meta: dict[str, Any] = {
             "sent": sent,
             "property_id": property_id,
@@ -4069,9 +4078,11 @@ class SeoService:
             "sources_missing": missing,
             "sources_incomplete": incomplete,
             "complete": complete,
+            "issues_coverage": issues_coverage,
             "data_age_days": data_age,
             "locale": self._config.report.locale,
-            "truncated": any(
+            "truncated": issues_coverage["status"] == "capped"
+            or any(
                 bool(source["meta"].get("truncated"))
                 for source in sources.values()
                 if isinstance(source.get("meta"), Mapping)
@@ -4082,17 +4093,33 @@ class SeoService:
             meta["snapshot_hash"] = snapshot_hash
         return ok(payload, meta=meta, warnings=_unique(warnings))
 
-    def _stored_issue_rows(self, property_id: str) -> list[dict[str, Any]]:
-        """Latest open crawl issues for the report, or [] without a store."""
+    def _stored_issue_rows(
+        self, property_id: str, limitations: list[str]
+    ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        """A bounded observation, not proof that the site is free of issues."""
+        unavailable = {"status": "unavailable", "observed": None, "minimum_total": None}
         if self._store is None:
-            return []
+            limitations.append("stored issues unavailable: no workspace ledger")
+            return [], unavailable
         try:
-            issues = self._store.list_issues(property_id, limit=200)
+            issues = self._store.list_issues(property_id, limit=201)
         except Exception:  # storage must never cancel a report
             logger.warning("weekly: could not read stored issues")
-            return []
+            limitations.append("stored issues unavailable: could not read workspace ledger")
+            return [], unavailable
+        capped = len(issues) > 200
+        coverage = {
+            "status": "capped" if capped else "observed",
+            "observed": min(len(issues), 200),
+            "minimum_total": len(issues),
+        }
+        if capped:
+            limitations.append(
+                "stored issues capped at 200 rows; at least 201 open stored issues exist; "
+                "severity counts are incomplete"
+            )
         rows: list[dict[str, Any]] = []
-        for issue in issues:
+        for issue in issues[:200]:
             rows.append(
                 {
                     "rule_id": issue.get("rule_id"),
@@ -4101,7 +4128,7 @@ class SeoService:
                     "detail": issue.get("detail", {}),
                 }
             )
-        return rows
+        return rows, coverage
 
     def _stored_cwv_rows(
         self,

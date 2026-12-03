@@ -188,6 +188,8 @@ _EN_CATALOG: dict[str, str] = {
     "issue.low": "Low",
     "issue.unknown": "Unknown",
     "issue.no_data": "No issue data was provided.",
+    "issue.capped": "Partial stored issue counts; not all open issues are shown.",
+    "cwv.matched_delta": "matched current {value}, {delta}",
     "issue.zero": "No issues found.",
     # Notes and warnings
     "notes.original": "Provider text is shown in its original language.",
@@ -452,6 +454,8 @@ _RU_CATALOG: dict[str, str] = {
     "issue.low": "Низкие",
     "issue.unknown": "Неизвестно",
     "issue.no_data": "Данные о проблемах не предоставлены.",
+    "issue.capped": "Неполные данные: показана только часть открытых проблем.",
+    "cwv.matched_delta": "сопоставимая выборка {value}, {delta}",
     "issue.zero": "Проблем не найдено.",
     # Notes and warnings
     "notes.original": "Тексты провайдеров приведены на языке оригинала.",
@@ -720,6 +724,8 @@ _ZH_CATALOG: dict[str, str] = {
     "issue.low": "低",
     "issue.unknown": "未知",
     "issue.no_data": "未提供问题数据。",
+    "issue.capped": "仅显示部分未解决问题的统计数据。",
+    "cwv.matched_delta": "匹配样本当前值 {value}, {delta}",
     "issue.zero": "未发现问题。",
     # Notes and warnings
     "notes.original": "提供商原文按原语言显示。",

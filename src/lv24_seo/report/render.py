@@ -345,6 +345,8 @@ _ENGLISH: dict[str, str] = {
     "issue.low": "Low",
     "issue.unknown": "Unknown",
     "issue.no_data": "No issue data was provided.",
+    "issue.capped": "Partial stored issue counts; not all open issues are shown.",
+    "cwv.matched_delta": "matched current {value}, {delta}",
     "issue.zero": "No issues found.",
     "source.rows": "Rows",
     "source.missing": "No data",
@@ -807,6 +809,7 @@ class _Issues:
     unique_rules: int = 0
     groups: list[_IssueGroup] = field(default_factory=list)
     message: str = ""
+    notice: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -1245,7 +1248,12 @@ def _build_issues(report: Report, msgs: _Messages) -> _Issues:
         for severity in ordered
         if groups[severity] > 0
     ]
-    return _Issues(total=total, unique_rules=len(rules), groups=issue_groups)
+    return _Issues(
+        total=total,
+        unique_rules=len(rules),
+        groups=issue_groups,
+        notice=msgs.t("issue.capped") if section and section.truncated else "",
+    )
 
 
 def _digest_change(metric: str, change: Mapping[str, Any], msgs: _Messages) -> str:
@@ -1429,6 +1437,19 @@ def _cwv_metric_text(row: Mapping[str, Any], msgs: _Messages) -> str:
         msgs,
     )
     status_label = _cwv_status_label(status, msgs)
+    matched = _number(row.get("comparison_p75"))
+    compared = _count_value(row.get("compared"))
+    sample = _count_value(row.get("sample"))
+    if (
+        delta
+        and matched is not None
+        and compared is not None
+        and sample is not None
+        and compared < sample
+    ):
+        delta = msgs.t(
+            "cwv.matched_delta", value=_cwv_value(metric, matched, unit, msgs), delta=delta
+        )
     tail = f"{status_label}, {delta}" if delta else status_label
     return (
         f"{_cwv_metric_label(metric, msgs)} {msgs.t('cwv.p75')} "
@@ -2217,6 +2238,8 @@ def _text_issues(lines: list[str], view: _View, msgs: _Messages, width: int) -> 
     if issues.message:
         lines.extend(_wrap_lines(issues.message, width))
         return
+    if issues.notice:
+        lines.extend(_wrap_lines(issues.notice, width))
     total = msgs.count("issue.count", issues.total)
     rules = msgs.count("issue.checks", issues.unique_rules)
     lines.extend(_wrap_lines(f"{total} · {rules}", width))
@@ -2604,6 +2627,17 @@ def _cwv_md_metrics(raw: object) -> str:
         unit = _prose(entry.get("unit")).casefold() or ("score" if metric == "cls" else "ms")
         status = _prose(entry.get("status")).casefold() or "unknown"
         delta = _cwv_md_delta(entry, metric, unit)
+        matched = _number(entry.get("comparison_p75"))
+        compared = _count_value(entry.get("compared"))
+        sample = _count_value(entry.get("sample"))
+        if (
+            delta
+            and matched is not None
+            and compared is not None
+            and sample is not None
+            and compared < sample
+        ):
+            delta = f"matched current {_cwv_md_value(metric, matched, unit)}, {delta}"
         tail = f"{status}, {delta}" if delta else status
         parts.append(f"{metric.upper()} {_cwv_md_value(metric, p75, unit)} ({tail})")
     return "; ".join(parts)
@@ -2885,6 +2919,8 @@ def _html_issues(view: _View, msgs: _Messages) -> str:
     if issues.message:
         parts.append(_html_paragraph(issues.message, _P_STYLE))
         return "".join(parts)
+    if issues.notice:
+        parts.append(_html_paragraph(issues.notice, _P_STYLE))
     parts.append(
         f'<p style="{_P_STYLE}font-weight:600;">'
         f"{_e(msgs.count('issue.count', issues.total))} · "

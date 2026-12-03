@@ -58,7 +58,9 @@ def build_weekly(
     gsc_previous_complete: bool = False,
     yandex_rows: Sequence[Mapping[str, Any]] = (),
     metrika_rows: Sequence[Mapping[str, Any]] = (),
+    metrika_origin: str | None = None,
     issues: Sequence[Mapping[str, Any]] = (),
+    issues_coverage: Mapping[str, Any] | None = None,
     extra_engines: Sequence[Mapping[str, Any]] = (),
     limitations: Sequence[str] = (),
     thresholds: DeltaThresholds | None = None,
@@ -102,7 +104,9 @@ def build_weekly(
         compute_delta(current, previous, thresholds=thresholds) if current and previous else []
     )
     current_only_rows = _current_only_rows(current) if current and not previous else []
-    fusion = fuse_engines(gsc=gsc_rows, yandex=yandex_rows, metrika=metrika_rows)
+    fusion = fuse_engines(
+        gsc=gsc_rows, yandex=yandex_rows, metrika=metrika_rows, metrika_origin=metrika_origin
+    )
     opportunities = find_opportunities(
         gsc_rows,
         previous=gsc_previous_rows or None,
@@ -134,7 +138,7 @@ def build_weekly(
     sections.extend(
         [
             _opportunities_section(opportunities, has_rows=bool(gsc_rows)),
-            _issues_section(issues),
+            _issues_section(issues, coverage=issues_coverage),
             _sources_section(
                 fusion,
                 row_counts={
@@ -413,15 +417,31 @@ def _opportunities_section(
     )
 
 
-def _issues_section(issues: Sequence[Mapping[str, Any]]) -> ReportSection:
+def _issues_section(
+    issues: Sequence[Mapping[str, Any]], *, coverage: Mapping[str, Any] | None = None
+) -> ReportSection:
     groups = _group_issues(issues)
     total = sum(group["count"] for group in groups)
+    status = coverage.get("status") if coverage else None
+    summary = _issues_summary(total, groups)
+    notes = [] if issues else ["no issue rows were provided; this is not a clean-site verdict"]
+    if status == "unavailable":
+        summary = "Stored issue evidence unavailable"
+        notes = ["Stored issues could not be read; no site-health conclusion is possible."]
+    elif status == "capped":
+        summary = (
+            f"At least {coverage.get('minimum_total') if coverage else total} open stored issues"
+        )
+        notes = ["Severity counts cover only the observed rows, not all open stored issues."]
+    elif not issues:
+        summary = "No open stored issue rows observed; crawl coverage is not established"
     return ReportSection(
         key="issues",
         title="Issues by severity",
-        summary=_issues_summary(total, groups),
+        summary=summary,
         rows=groups,
-        notes=[] if issues else ["no issue rows were provided"],
+        notes=notes,
+        truncated=True if status == "capped" else None,
     )
 
 

@@ -2149,3 +2149,65 @@ def test_combined_meta_total_is_unknown_unless_every_dataset_reports_one() -> No
     assert _combined_result_meta([result(5), result(None)], source="gsc")["total"] is None
     assert _combined_result_meta([result(5), result(0)], source="gsc")["total"] == 5
     assert _combined_result_meta([], source="gsc")["total"] is None
+
+
+@pytest.mark.parametrize("count", [0, 200, 201, 215])
+def test_weekly_issue_coverage_distinguishes_cap_from_observed(store: Store, count: int) -> None:
+    with store.atomic():
+        for i in range(count):
+            store.upsert_issue("test-rule", "high", PROPERTY, f"https://example.com/{i}")
+    service = SeoService(
+        _config(),
+        store=store,
+        secrets=_secrets(gsc="gsc"),
+        clients={"gsc": FakeGscClient([GSC_CURRENT, GSC_PREVIOUS])},
+    )
+    response = service.weekly_report()
+    assert response["ok"]
+    capped = count > 200
+    assert response["meta"]["issues_coverage"] == {
+        "status": "capped" if capped else "observed",
+        "observed": min(count, 200),
+        "minimum_total": min(count, 201),
+    }
+    issues = next(s for s in response["data"]["sections"] if s["key"] == "issues")
+    assert sum(row["count"] for row in issues["rows"]) == min(count, 200)
+    if capped:
+        assert response["meta"]["truncated"]
+        assert not response["meta"]["complete"]
+        assert issues["truncated"]
+        assert issues["summary"].startswith("At least 201")
+        assert any(
+            "severity counts are incomplete" in limit for limit in response["data"]["limitations"]
+        )
+    elif count == 0:
+        assert "crawl coverage is not established" in issues["summary"]
+    else:
+        assert not issues.get("truncated")
+
+
+def test_weekly_issue_read_failure_is_unavailable_not_clean(
+    store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("injected issue read failure")
+
+    monkeypatch.setattr(store, "list_issues", fail)
+    service = SeoService(
+        _config(),
+        store=store,
+        secrets=_secrets(gsc="gsc"),
+        clients={"gsc": FakeGscClient([GSC_CURRENT, GSC_PREVIOUS])},
+    )
+    response = service.weekly_report()
+    assert response["ok"]
+    assert not response["meta"]["complete"]
+    assert response["meta"]["issues_coverage"] == {
+        "status": "unavailable",
+        "observed": None,
+        "minimum_total": None,
+    }
+    issues = next(s for s in response["data"]["sections"] if s["key"] == "issues")
+    assert issues["rows"] == []
+    assert issues["summary"] == "Stored issue evidence unavailable"
+    assert any("stored issues unavailable" in limit for limit in response["data"]["limitations"])

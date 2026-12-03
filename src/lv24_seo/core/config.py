@@ -110,6 +110,14 @@ class YandexMetrikaConfig(_StrictModel):
 
     counter: str = ""
     goals: list[int] = Field(default_factory=list)
+    page_origin: str = ""
+
+    @field_validator("page_origin")
+    @classmethod
+    def _validate_page_origin(cls, value: str) -> str:
+        from lv24_seo.analysis.fusion import normalize_page_origin
+
+        return normalize_page_origin(value.strip()) if value.strip() else ""
 
     @field_validator("counter", mode="before")
     @classmethod

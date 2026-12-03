@@ -269,6 +269,26 @@ write claim commit together. Failed/ambiguous attempts remain counted, not refun
 quota snapshots (Bing/Yandex), direct calls, transport retries and cross-workspace quotas remain
 outside this local admission policy.
 
+## Milestone 0.16 R4 increment: origin-aware page identity
+
+Absolute HTTP(S) page identities retain scheme, hostname, nondefault port, path
+and query. Originless observations are source-scoped and never inferred from GSC
+or the project base URL. A verified single-origin Metrika counter can explicitly
+set `providers.yandex_metrika.page_origin`. Canonical/redirect relationships are
+not used as identity aliases. Multi-origin path-only counter data remains ambiguous.
+
+## R7/R8 report-integrity increment
+
+CWV current severity still uses the worst observed current page p75; delta and regression
+compare maxima over only rows carrying both current and previous values. The separate
+comparison_p75 field and partial-comparison label make the cohort explicit. Stored weekly
+snapshots still require a genuine paired baseline; none is synthesized.
+
+The open-issue query reads at most 201 rows to detect the 200-row display cap in the same
+query. Report metadata distinguishes observed, capped and unavailable issue coverage;
+capped counts are lower bounds, not complete severity distributions. Read failures
+never masquerade as clean sites. Zero stored issues does not establish crawl coverage.
+
 ## Component decisions
 
 Verdicts are about the proposed component, not the milestone. "Now" means the next release wave.
