@@ -141,6 +141,9 @@ for new analysis. Read the exact collection window, coverage and effective aggre
 comparing; no cross-run series or complete totals are inferred. Exact replay is idempotent;
 separate fetches remain separate observations. The schema migration is additive and transactional.
 See [ADR-0007](decisions/ADR-0007-gsc-collection-evidence.md).
+ADR-0016 extends the same observation writer to all four weekly GSC requests. The weekly
+snapshot and response link exact collection IDs; failed/unattempted or unpersisted
+observations are explicitly marked and never receive fabricated IDs.
 
 Migration 2 marks pre-migration **GSC** daily rows (other sources are untouched) with `accuracy=legacy_unknown_granularity`; their
 original window cannot be recovered. Normal daily reads exclude them. Repository callers may

@@ -57,12 +57,13 @@ class Report:
     generated_at: str = ""
     limitations: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    gsc_evidence: list[dict[str, Any]] = field(default_factory=list)
 
     def section(self, key: str) -> ReportSection | None:
         return next((s for s in self.sections if s.key == key), None)
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "kind": self.kind,
             "property_id": self.property_id,
             "period": {"start": self.period_start, "end": self.period_end},
@@ -72,3 +73,6 @@ class Report:
             "limitations": self.limitations,
             "warnings": self.warnings,
         }
+        if self.gsc_evidence:
+            payload["gsc_evidence"] = self.gsc_evidence
+        return payload
