@@ -15,6 +15,7 @@ from lv24_seo import services as services_module
 from lv24_seo.cli import main as cli_main
 from lv24_seo.core.timeutil import utc_now
 from lv24_seo.providers.base import ProviderResult
+from lv24_seo.store import Store
 
 RUNNER = CliRunner()
 SECRET = "unit-test-write-secret"
@@ -492,3 +493,56 @@ def test_schedule_systemd_lifecycle_for_indexing(
     assert _payload(removed)["data"]["removed"] is True
     assert not service.exists()
     assert any("enable" in call for call in calls)
+
+
+def test_resume_attempt_cli_preview_confirmation_and_duplicate(
+    workspace: Path, tokens: None
+) -> None:
+    with Store(workspace.parent / "data" / "seo.sqlite3") as store:
+        assert (
+            store.claim_provider_write(
+                "bing_submit", SITE, "old", "digest", attempt_urls=[URL_A, URL_B]
+            )
+            == "claimed"
+        )
+        source = store.active_indexing_attempt("bing_submit", SITE, "old", "digest")
+        store.begin_indexing_batch_dispatch(source, 0, [URL_A])
+        store.finish_indexing_batch_dispatch(source, 0, [URL_A], accepted=True)
+        preview = store.preview_indexing_settlement(source)
+        store.settle_indexing_attempt(
+            source,
+            expected_snapshot_hash=preview["snapshot_hash"],
+            evidence_ref="synthetic-audit",
+            workers_stopped=True,
+        )
+    args = [
+        "indexing",
+        "resume-attempt",
+        "--attempt-id",
+        str(source),
+        "--config",
+        str(workspace),
+        "--json",
+    ]
+    reviewed = _invoke(*args)
+    assert reviewed.exit_code == 0, reviewed.output
+    data = _payload(reviewed)["data"]
+    assert data["status"] == "dry_run"
+    assert data["plan"]["payload"]["urls"] == [URL_B]
+    assert FakeBingClient.instances == []
+    denied = _invoke(*args, "--confirm-token", data["confirm_token"])
+    assert denied.exit_code != 0
+    assert _payload(denied)["error"]["code"] == "WRITE_DISABLED"
+    invalid = _invoke(*args, "--allow-write", "--confirm-token", "invalid")
+    assert invalid.exit_code != 0
+    assert _payload(invalid)["error"]["code"] == "CONFIRM_REQUIRED"
+    assert FakeBingClient.instances == []
+    applied = _invoke(*args, "--allow-write", "--confirm-token", data["confirm_token"])
+    assert applied.exit_code == 0, applied.output
+    assert _payload(applied)["data"]["status"] == "applied"
+    duplicate = _invoke(*args, "--allow-write", "--confirm-token", data["confirm_token"])
+    assert duplicate.exit_code == 0, duplicate.output
+    assert _payload(duplicate)["data"]["status"] == "skipped"
+    assert [batch for client in FakeBingClient.instances for batch in client.submit_calls] == [
+        [URL_B]
+    ]

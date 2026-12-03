@@ -1813,7 +1813,15 @@ class Store:
             if not manifest["candidate_urls"]:
                 outcome, new_status = "all_applied", "sent"
             elif not manifest["confirmed_urls"]:
-                outcome, new_status = "all_no_effect", "failed_safe"
+                outcome = "all_no_effect"
+                # A recovery successor still owns the remainder of its lineage.
+                # Releasing it here would allow ordinary scheduling to replay the
+                # predecessor's already accepted URLs before an explicit retry.
+                new_status = (
+                    "unknown_outcome"
+                    if self.get_indexing_recovery_predecessor(attempt_id) is not None
+                    else "failed_safe"
+                )
             else:
                 outcome, new_status = "mixed_held", "unknown_outcome"
             stamp = utc_now().isoformat(timespec="microseconds")
@@ -1825,7 +1833,7 @@ class Store:
                 """,
                 (
                     new_status,
-                    parent["claimed_at"] if outcome == "mixed_held" else stamp,
+                    parent["claimed_at"] if new_status == "unknown_outcome" else stamp,
                     parent["kind"],
                     parent["property_id"],
                     parent["period"],
@@ -1837,6 +1845,7 @@ class Store:
             if cursor.rowcount != 1:
                 raise ValueError("claim changed during settlement")
             manifest["outcome"] = outcome
+            manifest["hold_retained"] = new_status == "unknown_outcome"
             self.conn.execute(
                 """
                 INSERT INTO indexing_recovery_settlements
@@ -1903,8 +1912,18 @@ class Store:
         with self.atomic():
             source = self.get_indexing_attempt(source_attempt_id)
             sealed = self.get_indexing_settlement(source_attempt_id)
-            if source is None or sealed is None or sealed["outcome"] != "mixed_held":
-                raise ValueError("recovery requires a sealed mixed attempt")
+            if (
+                source is None
+                or sealed is None
+                or not (
+                    sealed["outcome"] == "mixed_held"
+                    or (
+                        sealed["outcome"] == "all_no_effect"
+                        and self.get_indexing_recovery_predecessor(source_attempt_id) is not None
+                    )
+                )
+            ):
+                raise ValueError("recovery requires a sealed mixed or linked no-effect attempt")
             if source["kind"] != kind or source["property_id"] != property_id:
                 raise ValueError("recovery action or target differs from source")
             manifest = json.loads(sealed["manifest_json"])
@@ -2011,6 +2030,12 @@ class Store:
         ).fetchone()
         return None if row is None else _row_to_dict(row)
 
+    def get_indexing_recovery_predecessor(self, attempt_id: int) -> JsonObject | None:
+        row = self.conn.execute(
+            "SELECT * FROM indexing_recovery_handoffs WHERE successor_attempt_id = ?", (attempt_id,)
+        ).fetchone()
+        return None if row is None else _row_to_dict(row)
+
     def mark_provider_write_unknown(
         self, kind: str, property_id: str, period: str, content_hash: str
     ) -> bool:
@@ -2077,6 +2102,17 @@ class Store:
         status = "sent" if resolution == "confirmed_applied" else "failed_safe"
         now = utc_now().isoformat(timespec="microseconds")
         with self.atomic():
+            predecessor = self.conn.execute(
+                """
+                SELECT 1 FROM indexing_attempts a JOIN indexing_recovery_handoffs h
+                    ON h.successor_attempt_id = a.id
+                WHERE a.kind = ? AND a.property_id = ? AND a.period = ?
+                  AND a.content_hash = ? AND a.claimed_at = ? LIMIT 1
+                """,
+                (kind, property_id, period, content_hash, expected_claimed_at),
+            ).fetchone()
+            if predecessor is not None:
+                raise ValueError("linked recovery requires item evidence and attempt settlement")
             settlement = self.conn.execute(
                 """
                 SELECT 1 FROM indexing_attempts a JOIN indexing_recovery_settlements r

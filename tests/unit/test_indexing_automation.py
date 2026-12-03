@@ -829,3 +829,231 @@ def test_indexnow_projection_failure_rolls_back_receipt(
     assert store.list_provider_writes()[0]["status"] == "unknown_outcome"
     assert store.get_indexing_state("indexnow", "example.com", URL_A)["submit_status"] != "accepted"
     assert store.get_quota_usage("indexnow", "example.com", utc_now().date(), "submit") == 2
+
+
+@pytest.mark.parametrize(
+    "provider,target,kind",
+    [
+        ("bing", SITE, "bing_submit"),
+        ("yandex", HOST_ID, "recrawl"),
+        ("indexnow", "example.com", "indexnow"),
+    ],
+)
+def test_resume_sealed_remainder_through_real_engine_path(
+    store: Store, monkeypatch: pytest.MonkeyPatch, provider: str, target: str, kind: str
+) -> None:
+    # Synthetic mixed journal; the executor must only see the remaining URLs.
+    urls = [URL_A, URL_C, URL_B]
+    assert store.claim_provider_write(kind, target, "old", "digest", attempt_urls=urls) == "claimed"
+    source = store.active_indexing_attempt(kind, target, "old", "digest")
+    if provider == "yandex":
+        store.begin_indexing_dispatch(source, 0, URL_A)
+        store.finish_indexing_dispatch(source, 0, URL_A, "accepted", task_id="old-receipt")
+    else:
+        store.begin_indexing_batch_dispatch(source, 0, urls[:1])
+        store.finish_indexing_batch_dispatch(source, 0, urls[:1], accepted=True)
+    preview = store.preview_indexing_settlement(source)
+    store.settle_indexing_attempt(
+        source,
+        expected_snapshot_hash=preview["snapshot_hash"],
+        evidence_ref="synthetic-audit",
+        workers_stopped=True,
+    )
+    bing, yandex = FakeBing(), FakeYandex()
+    calls: list[list[str]] = []
+
+    def submit(**kwargs: Any) -> ProviderResult:
+        calls.append(list(kwargs["urls"]))
+        return _result(
+            "indexnow", [{"submitted": len(kwargs["urls"]), "status": "accepted_pending"}]
+        )
+
+    monkeypatch.setattr(indexing_module, "indexnow_submit", submit)
+    engine = _engine(store, {"bing": bing, "yandex": yandex})
+    reviewed = engine.resume_attempt(source)
+    assert reviewed["status"] == "dry_run"
+    assert reviewed["plan"]["payload"]["urls"] == urls[1:]
+    assert not bing.submit_calls and not yandex.enqueue_calls and not calls
+    with pytest.raises(SeoError):
+        engine.resume_attempt(source, confirm_token="invalid")
+    assert store.get_indexing_recovery_handoff(source) is None
+    result = engine.resume_attempt(source, confirm_token=reviewed["confirm_token"])
+    assert result["status"] == "applied", result
+    assert result["result"]["submitted"] == 2
+    assert result["handoff"] is not None
+    child = result["handoff"]["successor_attempt_id"]
+    assert [row["url"] for row in store.list_indexing_attempt_items(child)] == urls[1:]
+    assert [row["status"] for row in store.list_indexing_attempt_items(child)] == [
+        "accepted",
+        "accepted",
+    ]
+    if provider == "bing":
+        assert bing.submit_calls == [urls[1:]]
+    elif provider == "yandex":
+        assert yandex.enqueue_calls == urls[1:]
+    else:
+        assert calls == [urls[1:]]
+        assert store.get_quota_usage("indexnow", target, utc_now().date(), "submit") == 2
+    assert (
+        engine.resume_attempt(source, confirm_token=reviewed["confirm_token"])["status"]
+        == "skipped"
+    )
+    assert store.list_provider_writes() == []
+
+
+def test_resume_refuses_shrinking_provider_quota_before_handoff(store: Store) -> None:
+    assert (
+        store.claim_provider_write(
+            "recrawl", HOST_ID, "old", "digest", attempt_urls=[URL_A, URL_B, URL_C]
+        )
+        == "claimed"
+    )
+    source = store.active_indexing_attempt("recrawl", HOST_ID, "old", "digest")
+    store.begin_indexing_dispatch(source, 0, URL_A)
+    store.finish_indexing_dispatch(source, 0, URL_A, "accepted", task_id="receipt")
+    preview = store.preview_indexing_settlement(source)
+    store.settle_indexing_attempt(
+        source,
+        expected_snapshot_hash=preview["snapshot_hash"],
+        evidence_ref="audit",
+        workers_stopped=True,
+    )
+    yandex = FakeYandex(remainder=1)
+    engine = _engine(store, {"yandex": yandex})
+    token = engine.resume_attempt(source)["confirm_token"]
+    with pytest.raises(SeoError) as caught:
+        engine.resume_attempt(source, confirm_token=token)
+    assert caught.value.code == "CONFIRM_REQUIRED"
+    assert yandex.enqueue_calls == []
+    assert store.get_indexing_recovery_handoff(source) is None
+    assert store.list_provider_writes()[0]["status"] == "unknown_outcome"
+    with pytest.raises(SeoError) as caught:
+        _engine(store, {"yandex": yandex}, allow_write=False).resume_attempt(
+            source, confirm_token=token
+        )
+    assert caught.value.code == WRITE_DISABLED
+    assert yandex.enqueue_calls == []
+
+
+def test_resume_yandex_failure_keeps_successor_held(store: Store) -> None:
+    assert (
+        store.claim_provider_write(
+            "recrawl", HOST_ID, "old", "digest", attempt_urls=[URL_A, URL_B, URL_C]
+        )
+        == "claimed"
+    )
+    source = store.active_indexing_attempt("recrawl", HOST_ID, "old", "digest")
+    store.begin_indexing_dispatch(source, 0, URL_A)
+    store.finish_indexing_dispatch(source, 0, URL_A, "accepted", task_id="receipt")
+    preview = store.preview_indexing_settlement(source)
+    store.settle_indexing_attempt(
+        source,
+        expected_snapshot_hash=preview["snapshot_hash"],
+        evidence_ref="audit",
+        workers_stopped=True,
+    )
+    yandex = FakeYandex(fail_urls={URL_B})
+    engine = _engine(store, {"yandex": yandex})
+    token = engine.resume_attempt(source)["confirm_token"]
+    result = engine.resume_attempt(source, confirm_token=token)
+    assert result["status"] == "error"
+    assert yandex.enqueue_calls == [URL_B]
+    child = result["handoff"]["successor_attempt_id"]
+    assert [row["status"] for row in store.list_indexing_attempt_items(child)] == [
+        "unknown_outcome",
+        "planned",
+    ]
+    with pytest.raises(SeoError) as caught:
+        engine.resume_attempt(source, confirm_token=token)
+    assert caught.value.code == "WRITE_OUTCOME_UNKNOWN"
+    assert yandex.enqueue_calls == [URL_B]
+
+
+def test_linked_no_effect_successor_keeps_hold_and_can_resume_again(store: Store) -> None:
+    assert (
+        store.claim_provider_write(
+            "recrawl", HOST_ID, "old", "digest", attempt_urls=[URL_A, URL_B, URL_C]
+        )
+        == "claimed"
+    )
+    root = store.active_indexing_attempt("recrawl", HOST_ID, "old", "digest")
+    store.begin_indexing_dispatch(root, 0, URL_A)
+    store.finish_indexing_dispatch(root, 0, URL_A, "accepted", task_id="receipt")
+    preview = store.preview_indexing_settlement(root)
+    store.settle_indexing_attempt(
+        root,
+        expected_snapshot_hash=preview["snapshot_hash"],
+        evidence_ref="audit",
+        workers_stopped=True,
+    )
+    yandex = FakeYandex(fail_urls={URL_B})
+    engine = _engine(store, {"yandex": yandex})
+    result = engine.resume_attempt(root, confirm_token=engine.resume_attempt(root)["confirm_token"])
+    child = result["handoff"]["successor_attempt_id"]
+    claim = store.list_provider_writes()[0]
+    with pytest.raises(ValueError, match="linked recovery"):
+        store.reconcile_provider_write(
+            claim["kind"],
+            claim["property_id"],
+            claim["period"],
+            claim["content_hash"],
+            expected_claimed_at=claim["sent_at"],
+            expected_status=claim["status"],
+            resolution="confirmed_not_applied",
+            evidence_ref="audit",
+            workers_stopped=True,
+        )
+    parent = store.get_indexing_attempt(child)
+    assert parent is not None
+    item = store.list_indexing_attempt_items(child)[0]
+    store.reconcile_indexing_item(
+        child,
+        0,
+        URL_B,
+        expected_claimed_at=parent["claimed_at"],
+        expected_status=item["status"],
+        expected_started_at=item["started_at"],
+        expected_finished_at=item["finished_at"],
+        resolution="confirmed_not_applied",
+        evidence_ref="provider-audit",
+        workers_stopped=True,
+    )
+    preview = store.preview_indexing_settlement(child)
+    sealed = store.settle_indexing_attempt(
+        child,
+        expected_snapshot_hash=preview["snapshot_hash"],
+        evidence_ref="audit",
+        workers_stopped=True,
+    )
+    assert sealed["outcome"] == "all_no_effect"
+    assert sealed["hold_retained"] is True
+    assert store.claim_provider_write("recrawl", HOST_ID, "force", "new") == "unknown_outcome"
+    yandex.fail_urls.clear()
+    retry = engine.resume_attempt(child)
+    assert retry["plan"]["payload"]["urls"] == [URL_B, URL_C]
+    success = engine.resume_attempt(child, confirm_token=retry["confirm_token"])
+    assert success["status"] == "applied"
+    grandchild = success["handoff"]["successor_attempt_id"]
+    assert store.get_indexing_recovery_predecessor(grandchild)["source_attempt_id"] == child
+    assert yandex.enqueue_calls == [URL_B, URL_B, URL_C]
+    assert store.list_provider_writes() == []
+    assert store.list_indexing_attempt_items(root)[0]["status"] == "accepted"
+
+
+def test_unlinked_no_effect_cannot_use_recovery_gate(store: Store) -> None:
+    assert (
+        store.claim_provider_write("recrawl", HOST_ID, "old", "digest", attempt_urls=[URL_A])
+        == "claimed"
+    )
+    source = store.active_indexing_attempt("recrawl", HOST_ID, "old", "digest")
+    preview = store.preview_indexing_settlement(source)
+    sealed = store.settle_indexing_attempt(
+        source,
+        expected_snapshot_hash=preview["snapshot_hash"],
+        evidence_ref="audit",
+        workers_stopped=True,
+    )
+    assert sealed["outcome"] == "all_no_effect"
+    assert sealed["hold_retained"] is False
+    with pytest.raises(SeoError):
+        _engine(store, {"yandex": FakeYandex()}).resume_attempt(source)

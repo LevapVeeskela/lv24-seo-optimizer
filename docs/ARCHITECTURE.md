@@ -300,7 +300,9 @@ query level (clicks/impressions) separately, and the report labels which engine 
   resumption remain unimplemented. Schema 10 (ADR-0012) seals snapshot-bound settlement
   manifests; homogeneous attempts may settle, mixed attempts remain held. Schema 11 (ADR-0013)
   adds atomic transfer of a sealed mixed hold to a unique exact-candidate successor through
-  the internal WriteGate; provider resumption is not yet exposed.
+  WriteGate. ADR-0014 exposes confirmed CLI resumption through the existing provider executors
+  with fresh quota/cap checks. Linked no-effect successors retain the hold until explicit
+  transfer; unresolved items cannot be replayed. Original journal and lineage are retained.
 * The crawler is serial with `Crawl-delay` pacing; `concurrency` stays reserved. Read POST retry
   opt-in changes retry safety, not concurrency.
 

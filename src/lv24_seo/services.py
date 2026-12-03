@@ -49,6 +49,7 @@ from lv24_seo.core.errors import (
     QUOTA_EXCEEDED,
     UPSTREAM_UNAVAILABLE,
     WRITE_DISABLED,
+    WRITE_OUTCOME_UNKNOWN,
     SeoError,
 )
 from lv24_seo.core.secrets import SecretStore
@@ -2836,6 +2837,28 @@ class SeoService:
             "limitations": result["limitations"],
         }
         return ok(data, meta=meta, warnings=_unique(warnings))
+
+    def indexing_resume_attempt(
+        self,
+        *,
+        attempt_id: int,
+        confirm_token: str | None = None,
+        allow_write: bool = False,
+    ) -> dict[str, Any]:
+        warnings: list[str] = []
+
+        def action() -> dict[str, Any]:
+            engine = self._indexing_engine(allow_write=allow_write, warnings=warnings)
+            result = engine.resume_attempt(attempt_id, confirm_token=confirm_token)
+            if result["status"] == "error":
+                raise SeoError(
+                    code=WRITE_OUTCOME_UNKNOWN,
+                    message="recovery did not complete; inspect the successor journal",
+                    detail=result,
+                )
+            return ok(result, warnings=_unique(warnings))
+
+        return self._respond("indexing_resume_attempt", warnings, action)
 
     def indexing_history(self, *, limit: int = 20) -> dict[str, Any]:
         """Read recorded indexing runs, newest first (read-only)."""

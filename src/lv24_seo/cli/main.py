@@ -2269,6 +2269,29 @@ def indexing_run_command(
     emit(payload, as_json=as_json, lines=_indexing_run_lines(payload))
 
 
+@indexing_app.command("resume-attempt")
+def indexing_resume_attempt_command(
+    attempt_id: Annotated[int, typer.Option("--attempt-id", min=1)],
+    confirm_token: Annotated[str | None, typer.Option("--confirm-token")] = None,
+    allow_write: Annotated[bool, typer.Option("--allow-write")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Preview or explicitly resume the exact sealed mixed remainder."""
+    payload = _run(
+        config_path,
+        lambda service, config: service.indexing_resume_attempt(
+            attempt_id=attempt_id,
+            confirm_token=confirm_token,
+            allow_write=allow_write,
+        ),
+        persist=True,
+    )
+    emit(
+        payload, as_json=as_json, lines=[str(payload.get("data", {}))] if payload.get("ok") else []
+    )
+
+
 @indexing_app.command("history")
 def indexing_history_command(
     limit: Annotated[
@@ -2354,6 +2377,7 @@ def indexing_write_attempts_command(
                         "recovery": store.indexing_recovery_summary(attempt_id),
                         "settlement": store.get_indexing_settlement(attempt_id),
                         "handoff": store.get_indexing_recovery_handoff(attempt_id),
+                        "predecessor": store.get_indexing_recovery_predecessor(attempt_id),
                     }
                 total = store.count_indexing_attempts(attempt_id)
             finally:
