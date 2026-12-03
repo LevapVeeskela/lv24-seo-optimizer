@@ -6,7 +6,7 @@
 
 ## Surface
 
-- Engine `lv24-seo 0.15.4` (current; PyPI, npm and the MCP Registry, 2026-11-20): 6 provider
+- Engine source candidate `lv24-seo 0.16.0` (not yet published); last published 0.15.4 (2026-11-20): 6 provider
   adapters (GSC, Yandex Webmaster, Yandex Metrika, Bing/IndexNow, CrUX, PSI) plus a 34-rule crawl.
   Yandex Metrika is a separate `metrika` auth provider (`yandex_metrika_token`), not the Webmaster
   token.

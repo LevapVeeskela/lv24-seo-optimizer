@@ -20,7 +20,7 @@ into the unpinned (`latest`) lookup.
 
 ## Status
 
-Beta. `@lv24/seo 0.15.4` launches `lv24-seo 0.15.4` (published 2026-11-20; the current engine) and
+Beta. The source candidate `@lv24/seo 0.16.0` pins `lv24-seo 0.16.0` (not yet published). The last published engine is 0.15.4 (2026-11-20). The launcher
 ships 12 MCP tools (10 read-class: 7 pure read-only plus the 3 local-state
 writers annotated `readOnlyHint: false`), 3 resources, 3 prompts, 3 skills, the 25-command CLI,
 scheduler generators and a product-grade weekly email. Recent additions:
