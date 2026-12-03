@@ -149,9 +149,11 @@ dry run: with `allow_write=true` it returns `status: dry_run`, the full `plan`, 
 `confirm_token` and `ttl_seconds: 300`. Applying needs the same plan plus that token (and, when
 supplied, a matching `plan_hash`; a mismatch is `CONFIRM_REQUIRED`). The secret is
 `LV24_SEO_WRITE_SECRET` from the server environment, never a tool argument. With a workspace store
-the call claims the idempotency slot, so replaying the token returns `status: skipped` /
-`reason: duplicate` and the provider is called once; without a store the envelope warns that replay
-protection is off. A provider failure releases the claim so a genuine retry is allowed.
+the call claims the idempotency slot before execution. Confirmed success replays return
+`status: skipped` / `reason: duplicate`. A missing store refuses apply. A provider exception
+retains the claim as `unknown_outcome`; replay of an ambiguous or pending claim fails with
+`WRITE_OUTCOME_UNKNOWN`. Reconcile provider state before any new operation. No exactly-once
+external guarantee is made.
 
 **Current build:** `seo_recrawl_request` is wired to the Yandex recrawl queue (one POST per URL,
 capped to the remaining daily quota). `seo_sitemap_submit` is wired for Bing submit; GSC submit and

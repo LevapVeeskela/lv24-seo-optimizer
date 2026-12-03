@@ -125,6 +125,23 @@ Daily rows and window aggregates live in different tables by construction: a req
 `metric_windows` keyed by its real window, so overlapping windows never overwrite each other.
 A single-dimension `key` is stored raw; multi-dimension keys are JSON-encoded, so dimension values
 containing `|` cannot collide.
+
+Schema 6 adds authoritative GSC observations: `gsc_datasets` stores a versioned canonical request
+identity; `gsc_collections` stores immutable response rows, requested window, provider metadata,
+cap, observed count and coverage; `gsc_legacy_metrics` archives pre-v6 GSC values with
+`legacy_unknown_context` while retaining their original accuracy marker and granularity.
+Request fingerprints canonicalize dimension order, AND filter order, list membership and documented
+defaults; effective response aggregation remains per collection. A capped or empty collection never
+fills gaps from a previous response. `provider_limited` is not full coverage.
+
+The v5 metric tables remain a lossy compatibility projection for default requests only. They
+can still mix old or stale observations and are not suitable as context-aware GSC evidence.
+Use `Store.get_gsc_collection(collection_id)` and `Store.list_gsc_collections(dataset_id)`
+for new analysis. Read the exact collection window, coverage and effective aggregation before
+comparing; no cross-run series or complete totals are inferred. Exact replay is idempotent;
+separate fetches remain separate observations. The schema migration is additive and transactional.
+See [ADR-0007](decisions/ADR-0007-gsc-collection-evidence.md).
+
 Migration 2 marks pre-migration **GSC** daily rows (other sources are untouched) with `accuracy=legacy_unknown_granularity`; their
 original window cannot be recovered. Normal daily reads exclude them. Repository callers may
 explicitly use `include_legacy=True` to inspect retained data; no historical rows are deleted.
@@ -267,10 +284,13 @@ query level (clicks/impressions) separately, and the report labels which engine 
 * Crawl persistence is one transaction per sync (`Store.atomic`); a crash mid-window cannot leave a
   half-synced period. Crawl and provider operations record `runs` rows with stats. Retained page
   text is capped at 20,000 characters; `word_count` uses the full visible text.
-* Write-gate claims are `pending` until the provider confirms the write, then promoted to `sent`;
-  a provider exception releases the claim so a retry is allowed. A completed or in-flight claim is
-  a duplicate. A crash between provider success and promotion leaves a `pending` row that is
-  treated as in-flight; the engine has no TTL or automatic cleanup.
+* Write-gate claims are committed as `pending` before provider execution, then promoted to `sent`
+  on confirmed success. An exception retains the claim as `unknown_outcome`; a crash can leave
+  `pending`. Neither is safe to replay. Only `sent` is a confirmed duplicate. Reusing a key with
+  another plan fails. A missing store refuses apply. No automatic expiry, release or exactly-once
+  external guarantee; see ADR-0008. Schema 7 records operator-attested reconciliation in
+  `write_reconciliations`; it binds the exact attempt and requires stopped workers.
+  Unknown or pending claims block new keys for the same action/target. Partial outcomes stay held.
 * The crawler is serial with `Crawl-delay` pacing; `concurrency` stays reserved. Read POST retry
   opt-in changes retry safety, not concurrency.
 
@@ -290,7 +310,11 @@ query level (clicks/impressions) separately, and the report labels which engine 
 * Logs are redacted at the formatter level, not per call site.
 * Provider quotas are read, not guessed. `indexing status` reads Bing daily/monthly remaining and
   Yandex recrawl remaining live, and keeps local UTC-day counters for GSC URL Inspection (2,000/day)
-  and IndexNow (1,000/day) in `quota_usage`; a plan is capped to the remaining quota and records one
+  and IndexNow (1,000/day) in `quota_usage`. Automated indexing debits a logical attempt
+  before dispatch in a committed transaction (IndexNow together with its write claim), so
+  ambiguous or failed attempts still consume local quota until UTC rollover. Historical counters
+  may undercount pre-upgrade failures. These are local admission counters, not provider billing
+  or transport-request counts; direct CLI/MCP provider calls are outside this cap. A plan records one
   run per provider. Provider-empty and no-per-URL-index answers stay explicit (`no_rows_for_window`,
   `no_per_url_index_count`, `site_scan_no_api`).
 

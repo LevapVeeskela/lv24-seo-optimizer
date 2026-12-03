@@ -393,7 +393,7 @@ Common warning strings and their fixes:
 | `off-origin sitemap loc excluded` | A sitemap listed a URL outside the site; it was dropped, not fetched |
 | `no provider rows; traffic and opportunities are empty` | Configure at least one engine and property |
 | `store: not configured; snapshot was not saved` | Run `init` so the data directory exists |
-| `write ledger: no data directory` … | Run `init`; a store-less apply has no replay protection |
+| `write ledger: no data directory` … | Run `init`; a store-less apply is refused |
 | `data is relative, so it follows the working directory` … | Set an absolute `[storage].data_dir` to pin the database to the config file |
 
 A weekly report with no usable source is still a successful command. Trimmed envelope:

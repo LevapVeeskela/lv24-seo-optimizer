@@ -20,7 +20,8 @@
       "QUOTA_EXCEEDED": 4,
       "TRUNCATED": 5,
       "UPSTREAM_UNAVAILABLE": 4,
-      "WRITE_DISABLED": 2
+      "WRITE_DISABLED": 2,
+      "WRITE_OUTCOME_UNKNOWN": 1
     }
   },
   "commands": [

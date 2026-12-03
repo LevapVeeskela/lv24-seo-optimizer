@@ -7,9 +7,8 @@ Every provider call that changes state goes through this module:
    with ``allow_write=True`` (CLI ``--allow-write``).
 2. **Apply** - :meth:`WriteGate.apply` verifies the token against the *same* plan, claims an
    idempotency slot in the store ledger as ``pending`` and only then runs the caller's ``execute``
-   callable. A successful call promotes the claim to ``sent``; a failed call releases it, so a
-   retry after a provider error is allowed. Only a completed (or still in-flight) claim is a
-   duplicate.
+   callable. A successful call promotes the claim to ``sent``; an ambiguous failure
+   retains the claim and records ``unknown_outcome``. This is not exactly-once delivery.
 
 The token is ``HMAC-SHA256(secret, "<action>|<target>|<plan_hash>|<expiry>")`` where ``expiry``
 is a Unix timestamp embedded in the token as ``<expiry>:<digest>``. A changed plan, a wrong
@@ -35,7 +34,15 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from lv24_seo.core.errors import CONFIRM_REQUIRED, INVALID_INPUT, WRITE_DISABLED, SeoError
+from lv24_seo.core.errors import (
+    CONFIRM_REQUIRED,
+    INVALID_INPUT,
+    QUOTA_EXCEEDED,
+    WRITE_DISABLED,
+    WRITE_OUTCOME_UNKNOWN,
+    SeoError,
+)
+from lv24_seo.core.quota import LocalQuotaReservation
 
 __all__ = [
     "DEFAULT_TOKEN_TTL_SECONDS",
@@ -158,12 +165,9 @@ def verify_token(
 class WriteGate:
     """Policy object shared by the CLI and MCP write tools.
 
-    ``allow_write`` is the explicit opt-in; ``store`` is any object exposing
-    ``record_send(kind, property_id, period, content_hash, channel, status=...) -> bool`` plus
-    ``mark_send_sent(...) -> bool`` and ``release_send(...) -> bool`` (the SQLite
-    :class:`~lv24_seo.store.repositories.Store` qualifies). A duplicate ledger claim returns
-    ``skipped`` instead of calling the provider again; a failed call releases the claim so the
-    caller can retry.
+    ``allow_write`` is the explicit opt-in. Provider execution requires a committed
+    workspace ledger implementing claim_provider_write, mark_provider_write_unknown
+    and mark_send_sent. Ambiguous claims block replay; only confirmed success is a duplicate.
     """
 
     def __init__(self, *, allow_write: bool, secret: str, store: object | None = None) -> None:
@@ -202,12 +206,11 @@ class WriteGate:
         *,
         idempotency_key: str | None = None,
         execute: Callable[[WritePlan], Any] | None = None,
+        quota: LocalQuotaReservation | None = None,
     ) -> GateResult:
-        """Verify the token, claim the ledger slot and run *execute* exactly once.
+        """Verify confirmation and durably claim the key before invoking the provider.
 
-        A bad token raises ``CONFIRM_REQUIRED``. A repeated ``(action, target, idempotency key)``
-        is ``skipped``. The provider call is made only after the ledger claim succeeded, so a
-        duplicate can never reach the network.
+        No guarantee is made about the external effect after an ambiguous failure.
         """
         self._require_enabled()
         _validate_plan(plan)
@@ -222,27 +225,63 @@ class WriteGate:
                 retryable=False,
             )
 
+        if execute is None:
+            raise SeoError(
+                code=WRITE_DISABLED,
+                message="provider write is not wired yet",
+                next_action="use a supported provider operation",
+            )
+        if self._store is None:
+            raise SeoError(
+                code=WRITE_DISABLED,
+                message="provider write requires a workspace ledger",
+                next_action="run lv24-seo init and select the workspace before applying",
+            )
         digest = plan_hash(plan)
         key = _idempotency_key(idempotency_key, digest)
-        if self._store is not None and not self._claim(plan, digest, key):
+        claim = self._claim(plan, digest, key, quota)
+        if claim == "quota_exceeded":
+            raise SeoError(
+                code=QUOTA_EXCEEDED,
+                message="local quota exhausted before dispatch",
+                next_action="review the local daily quota before planning another attempt",
+            )
+        if claim == "conflict":
+            raise SeoError(
+                code=INVALID_INPUT,
+                message="idempotency key already binds a different plan",
+                next_action="review the previous operation before planning another",
+            )
+        if claim == "sent":
             return GateResult(
                 status="skipped",
                 plan=plan,
                 reason="duplicate",
                 detail={"plan_hash": digest, "idempotency_key": key},
             )
-
-        detail: dict[str, Any] = {}
+        if claim != "claimed":
+            raise _unknown_outcome()
         try:
-            if execute is not None:
-                detail["result"] = execute(plan)
-        except BaseException:
-            # The provider did not confirm the write: release the pending claim so a retry
-            # is not mistaken for a duplicate. Never mask the original exception.
-            self._release(plan, digest, key)
-            raise
-        self._mark_sent(plan, digest, key)
-        return GateResult(status="applied", plan=plan, detail=detail)
+            result = execute(plan)
+        except BaseException as exc:
+            self._mark_unknown(plan, digest, key)
+            # Keep typed provider details (e.g. accepted prefix of a batch), but never
+            # advertise an automatic retry of an operation that may have been executed.
+            if isinstance(exc, SeoError):
+                exc.retryable = False
+                exc.detail = {**exc.detail, "write_outcome": "unknown_outcome"}
+                guidance = "reconcile the provider state before any further write"
+                if exc.next_action:
+                    guidance += f"; provider diagnostic: {exc.next_action}"
+                exc.next_action = guidance
+                raise
+            if not isinstance(exc, Exception):
+                raise
+            raise _unknown_outcome() from exc
+        if not self._mark_sent(plan, digest, key):
+            self._mark_unknown(plan, digest, key)
+            raise _unknown_outcome()
+        return GateResult(status="applied", plan=plan, detail={"result": result})
 
     def _require_enabled(self) -> None:
         if self._allow_write:
@@ -257,67 +296,55 @@ class WriteGate:
             retryable=False,
         )
 
-    def _claim(self, plan: WritePlan, digest: str, key: str) -> bool:
-        record_send = getattr(self._store, "record_send", None)
-        if not callable(record_send):
-            raise SeoError(
-                code=INVALID_INPUT,
-                message="write ledger does not implement record_send",
-                next_action="pass a Store or omit the store when idempotency is not needed",
+    def _claim(
+        self, plan: WritePlan, digest: str, key: str, quota: LocalQuotaReservation | None
+    ) -> str:
+        claim = getattr(self._store, "claim_provider_write", None)
+        if not callable(claim) or not all(
+            callable(fn)
+            for fn in (
+                claim,
+                getattr(self._store, "mark_provider_write_unknown", None),
+                getattr(self._store, "mark_send_sent", None),
             )
-        if not callable(getattr(self._store, "release_send", None)) or not callable(
-            getattr(self._store, "mark_send_sent", None)
         ):
-            raise SeoError(
-                code=INVALID_INPUT,
-                message="write ledger cannot complete or release a pending claim",
-                next_action="pass a Store (record_send + mark_send_sent + release_send)",
-            )
-        claimed: Any = record_send(
-            kind=plan.action,
-            property_id=plan.target,
-            period=key,
-            content_hash=digest,
-            channel="write",
-            status="pending",
+            raise SeoError(code=INVALID_INPUT, message="write ledger lacks durable claim support")
+        outcome = (
+            claim(plan.action, plan.target, key, digest)
+            if quota is None
+            else claim(plan.action, plan.target, key, digest, quota=quota)
         )
-        return bool(claimed)
+        if outcome not in {"claimed", "sent", "conflict", "unknown_outcome", "quota_exceeded"}:
+            raise _unknown_outcome()
+        return str(outcome)
 
-    def _release(self, plan: WritePlan, digest: str, key: str) -> None:
-        """Release a pending claim; a release failure must never hide the original error."""
-        if self._store is None:
-            return
-        release = getattr(self._store, "release_send", None)
-        if not callable(release):
-            return
+    def _mark_unknown(self, plan: WritePlan, digest: str, key: str) -> None:
         try:
-            release(
-                kind=plan.action,
-                property_id=plan.target,
-                period=key,
-                content_hash=digest,
-                channel="write",
+            mark = getattr(self._store, "mark_provider_write_unknown", None)
+            if callable(mark):
+                mark(plan.action, plan.target, key, digest)
+        except Exception:
+            logging.getLogger(__name__).warning(
+                "write outcome could not be journaled; claim retained"
             )
-        except Exception:  # pragma: no cover - defensive: storage must not mask the provider error
-            logging.getLogger(__name__).warning("write gate could not release a pending claim")
 
-    def _mark_sent(self, plan: WritePlan, digest: str, key: str) -> None:
-        """Promote the pending claim after the provider confirmed the write."""
-        if self._store is None:
-            return
-        mark = getattr(self._store, "mark_send_sent", None)
-        if not callable(mark):
-            return
+    def _mark_sent(self, plan: WritePlan, digest: str, key: str) -> bool:
         try:
-            mark(
-                kind=plan.action,
-                property_id=plan.target,
-                period=key,
-                content_hash=digest,
-                channel="write",
-            )
-        except Exception:  # pragma: no cover - a pending claim is safer than a false "sent"
+            mark = getattr(self._store, "mark_send_sent", None)
+            return callable(mark) and bool(mark(plan.action, plan.target, key, digest, "write"))
+        except Exception:
             logging.getLogger(__name__).warning("write gate could not mark a claim as sent")
+            return False
+
+
+def _unknown_outcome() -> SeoError:
+    return SeoError(
+        code=WRITE_OUTCOME_UNKNOWN,
+        message="provider write outcome is unknown or still in flight; replay blocked",
+        next_action="reconcile the provider state before any further write",
+        retryable=False,
+        detail={"write_outcome": "unknown_outcome"},
+    )
 
 
 def _canonical_json(payload: object) -> str:

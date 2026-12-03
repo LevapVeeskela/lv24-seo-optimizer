@@ -45,6 +45,14 @@ inventing children. Submit/delete require the full `webmasters` scope and remain
 `first_incomplete_date`/`first_incomplete_hour`) without changing the row shape. Row limits are
 unchanged: at most **25,000 rows per page** and **50,000 rows/day/site/type**.
 
+All successful GSC queries with a configured store and property are persisted in schema 6 as
+isolated collections identified by a canonical request fingerprint. The row cap, observed count,
+truncation, limitations, requested dimensions and effective aggregation are recorded per collection.
+Only default web requests update the legacy metric tables; new consumers must use collection
+evidence rather than those tables. Search Analytics returns top rows and can omit data: even an
+uncapped response is labelled `provider_limited`, not complete. An exact replay deduplicates;
+partial refreshes never merge missing rows from previous responses.
+
 **Hard rules for this tool**
 
 1. Never request `page` and `query` together *and* compare the sums with an ungrouped total — grouping

@@ -283,3 +283,53 @@ CREATE TABLE IF NOT EXISTS quota_usage (
     used        INTEGER NOT NULL DEFAULT 0,
     UNIQUE (provider, property_id, day, kind)
 );
+
+-- Schema 6: isolated GSC collection evidence and pre-v6 archive.
+CREATE TABLE IF NOT EXISTS gsc_datasets (
+    dataset_id    TEXT PRIMARY KEY NOT NULL,
+    property_id   TEXT NOT NULL,
+    identity_json TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gsc_datasets_property ON gsc_datasets(property_id);
+CREATE TABLE IF NOT EXISTS gsc_collections (
+    collection_id TEXT PRIMARY KEY NOT NULL,
+    dataset_id    TEXT NOT NULL REFERENCES gsc_datasets(dataset_id),
+    start         TEXT NOT NULL,
+    "end"         TEXT NOT NULL,
+    fetched_at    TEXT NOT NULL,
+    coverage      TEXT NOT NULL CHECK (coverage IN ('truncated', 'provider_limited')),
+    metadata_json TEXT NOT NULL,
+    rows_json     TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gsc_collections_window
+    ON gsc_collections(dataset_id, start, "end", fetched_at DESC);
+CREATE TABLE IF NOT EXISTS gsc_legacy_metrics (
+    property_id TEXT NOT NULL,
+    granularity TEXT NOT NULL CHECK (granularity IN ('daily', 'window')),
+    start       TEXT NOT NULL,
+    "end"       TEXT NOT NULL,
+    "scope"     TEXT NOT NULL,
+    "key"       TEXT NOT NULL,
+    metric      TEXT NOT NULL,
+    value       REAL NOT NULL,
+    accuracy    TEXT,
+    context     TEXT NOT NULL DEFAULT 'legacy_unknown_context'
+                CHECK (context = 'legacy_unknown_context'),
+    PRIMARY KEY (property_id, granularity, start, "end", "scope", "key", metric)
+);
+
+-- Schema 7: operator-attested reconciliation audit.
+CREATE TABLE IF NOT EXISTS write_reconciliations (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind             TEXT NOT NULL,
+    property_id      TEXT NOT NULL,
+    period           TEXT NOT NULL,
+    content_hash     TEXT NOT NULL,
+    claimed_at       TEXT NOT NULL,
+    previous_status  TEXT NOT NULL CHECK (previous_status IN ('pending','unknown_outcome')),
+    resolution       TEXT NOT NULL CHECK (resolution IN ('confirmed_applied','confirmed_not_applied')),
+    evidence_ref     TEXT NOT NULL,
+    reconciled_at    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_write_reconciliations_target
+    ON write_reconciliations(kind, property_id, reconciled_at);

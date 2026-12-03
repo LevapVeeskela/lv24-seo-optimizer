@@ -25,12 +25,13 @@ import hashlib
 import json
 import logging
 import sqlite3
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
 from types import MappingProxyType, TracebackType
 from typing import Any, Final, cast
 
+from lv24_seo.core.quota import LocalQuotaReservation
 from lv24_seo.core.timeutil import utc_now
 from lv24_seo.store.db import connect, initialize
 from lv24_seo.store.errors import translate_sqlite_error
@@ -536,6 +537,102 @@ class Store:
             params,
         ).fetchall()
         return [_row_to_dict(row) for row in rows]
+
+    # -- context-aware GSC evidence (v6) -------------------------------------------------------
+
+    def record_gsc_collection(
+        self,
+        *,
+        dataset_id: str,
+        identity: Mapping[str, Any],
+        start: date,
+        end: date,
+        rows: Sequence[Mapping[str, Any]],
+        metadata: Mapping[str, Any],
+    ) -> str:
+        """Atomically persist a successful observation; exact replay is idempotent.
+
+        Never merge rows between runs, even when the request window is identical.
+        GSC's top-row and privacy limits preclude claiming complete coverage.
+        """
+        if dataset_id != content_hash(identity):
+            raise ValueError("dataset fingerprint does not match identity")
+        if start > end:
+            raise ValueError("collection start must not exceed end")
+        coverage = "truncated" if metadata.get("truncated") else "provider_limited"
+        collection_id = content_hash(
+            {
+                "dataset_id": dataset_id,
+                "start": start.isoformat(),
+                "end": end.isoformat(),
+                "metadata": metadata,
+                "rows": rows,
+            }
+        )
+        with self.atomic():
+            self.conn.execute(
+                """
+                INSERT INTO gsc_datasets (dataset_id, property_id, identity_json)
+                VALUES (?, ?, ?) ON CONFLICT (dataset_id) DO NOTHING
+                """,
+                (dataset_id, identity["property_id"], canonical_json(identity)),
+            )
+            self.conn.execute(
+                """
+                INSERT INTO gsc_collections
+                    (collection_id, dataset_id, start, "end", fetched_at, coverage,
+                     metadata_json, rows_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (collection_id) DO NOTHING
+                """,
+                (
+                    collection_id,
+                    dataset_id,
+                    start.isoformat(),
+                    end.isoformat(),
+                    str(metadata.get("fetched_at") or ""),
+                    coverage,
+                    canonical_json(metadata),
+                    canonical_json(rows),
+                ),
+            )
+        return collection_id
+
+    def get_gsc_collection(self, collection_id: str) -> JsonObject | None:
+        """Read exactly one observed response, including its request and coverage."""
+        row = self.conn.execute(
+            """
+            SELECT c.*, d.identity_json
+            FROM gsc_collections c JOIN gsc_datasets d USING (dataset_id)
+            WHERE c.collection_id = ?
+            """,
+            (collection_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        result = _row_to_dict(row)
+        for name in ("identity", "metadata", "rows"):
+            result[name] = _decode_json(result.pop(name + "_json"))
+        return result
+
+    def list_gsc_collections(
+        self, dataset_id: str, *, limit: int = 100, offset: int = 0
+    ) -> list[JsonObject]:
+        """List bounded collection metadata, newest fetch first; never a merged series."""
+        if not 1 <= limit <= 500 or offset < 0:
+            raise ValueError("limit must be 1..500 and offset nonnegative")
+        rows = self.conn.execute(
+            """
+            SELECT collection_id, dataset_id, start, "end", fetched_at, coverage, metadata_json
+            FROM gsc_collections WHERE dataset_id = ?
+            ORDER BY fetched_at DESC, collection_id DESC LIMIT ? OFFSET ?
+            """,
+            (dataset_id, limit, offset),
+        ).fetchall()
+        results = [_row_to_dict(row) for row in rows]
+        for item in results:
+            item["metadata"] = _decode_json(item.pop("metadata_json"))
+        return results
 
     # -- crawled pages ------------------------------------------------------------------------
 
@@ -1182,6 +1279,192 @@ class Store:
             )
         return cursor.rowcount == 1
 
+    def claim_provider_write(
+        self,
+        kind: str,
+        property_id: str,
+        period: str,
+        content_hash: str,
+        *,
+        quota: LocalQuotaReservation | None = None,
+    ) -> str:
+        """Reserve one write key atomically, independent of payload hash.
+
+        Historical collisions are retained and block reuse. Pending rows are never
+        automatically expired: a crashed worker may already have sent the request.
+        """
+        if self.path == ":memory:":
+            raise ValueError("provider write requires a file-backed ledger")
+        if self._batch_depth:
+            raise ValueError("provider write claim requires its own committed transaction")
+        with self.atomic():
+            rows = self.conn.execute(
+                """
+                SELECT content_hash, status FROM sends
+                WHERE kind = ? AND property_id = ? AND period = ? AND channel = 'write'
+                """,
+                (kind, property_id, period),
+            ).fetchall()
+            if rows:
+                if any(row["content_hash"] != content_hash for row in rows):
+                    return "conflict"
+                if rows[0]["status"] == "sent":
+                    return "sent"
+                if rows[0]["status"] != "failed_safe":
+                    return "unknown_outcome"
+            # A different key (including force or a new scheduler day) must not
+            # bypass an unresolved operation on the same action and target.
+            unresolved = self.conn.execute(
+                """
+                SELECT 1 FROM sends
+                WHERE kind = ? AND property_id = ? AND channel = 'write'
+                  AND status NOT IN ('sent', 'failed_safe')
+                LIMIT 1
+                """,
+                (kind, property_id),
+            ).fetchone()
+            if unresolved is not None:
+                return "unknown_outcome"
+            if quota is not None:
+                if kind != "indexnow" or quota.provider != "indexnow":
+                    raise ValueError("only IndexNow write claims support local quota reservation")
+                if not self._reserve_local_quota(property_id, quota):
+                    return "quota_exceeded"
+            now = utc_now().isoformat(timespec="microseconds")
+            if rows:
+                # Only a human-confirmed no-effect attempt can be retried. Keep the
+                # original digest binding and a separate reconciliation audit record.
+                self.conn.execute(
+                    """
+                    UPDATE sends SET status = 'pending', sent_at = ?
+                    WHERE kind = ? AND property_id = ? AND period = ?
+                      AND channel = 'write' AND content_hash = ? AND status = 'failed_safe'
+                    """,
+                    (now, kind, property_id, period, content_hash),
+                )
+            else:
+                inserted = self.record_send(
+                    kind, property_id, period, content_hash, "write", status="pending", sent_at=now
+                )
+                if not inserted:
+                    raise RuntimeError("provider write claim was not inserted")
+            return "claimed"
+
+    def mark_provider_write_unknown(
+        self, kind: str, property_id: str, period: str, content_hash: str
+    ) -> bool:
+        """Persist ambiguity without deleting the claim or the original payload binding."""
+        with self._write_tx():
+            cursor = self.conn.execute(
+                """
+                UPDATE sends SET status = 'unknown_outcome'
+                WHERE kind = ? AND property_id = ? AND period = ?
+                  AND content_hash = ? AND channel = 'write' AND status = 'pending'
+                """,
+                (kind, property_id, period, content_hash),
+            )
+        return cursor.rowcount == 1
+
+    def list_provider_writes(
+        self, *, unresolved_only: bool = True, limit: int = 100, offset: int = 0
+    ) -> list[JsonObject]:
+        """List local write claims; never infer a provider receipt."""
+        if not 1 <= limit <= 500 or offset < 0:
+            raise ValueError("limit must be 1..500 and offset nonnegative")
+        rows = self.conn.execute(
+            """
+            SELECT kind, property_id, period, content_hash, sent_at, status
+            FROM sends WHERE channel = 'write'
+              AND (? = 0 OR status NOT IN ('sent', 'failed_safe'))
+            ORDER BY sent_at DESC, kind, property_id, period, content_hash
+            LIMIT ? OFFSET ?
+            """,
+            (int(unresolved_only), limit, offset),
+        ).fetchall()
+        return [_row_to_dict(row) for row in rows]
+
+    def reconcile_provider_write(
+        self,
+        kind: str,
+        property_id: str,
+        period: str,
+        content_hash: str,
+        *,
+        expected_claimed_at: str,
+        expected_status: str,
+        resolution: str,
+        evidence_ref: str,
+        workers_stopped: bool = False,
+    ) -> int:
+        """Record an operator-attested resolution, never a provider verification.
+
+        All write workers must have been stopped and the operator must have positive
+        evidence of the entire operation's outcome. Mere absence is not proof.
+        Compare-and-swap binds the resolution to the observed attempt, not just its key.
+        Partial or still ambiguous effects must remain unresolved.
+        """
+        if not workers_stopped:
+            raise ValueError("stop all write workers before reconciliation")
+        if self._batch_depth:
+            raise ValueError("reconciliation requires its own committed transaction")
+        if resolution not in {"confirmed_applied", "confirmed_not_applied"}:
+            raise ValueError("invalid reconciliation resolution")
+        if expected_status not in {"pending", "unknown_outcome"}:
+            raise ValueError("only an unresolved claim can be reconciled")
+        if not evidence_ref.strip() or len(evidence_ref) > 512:
+            raise ValueError("provide a nonsecret evidence reference of 1..512 characters")
+        status = "sent" if resolution == "confirmed_applied" else "failed_safe"
+        now = utc_now().isoformat(timespec="microseconds")
+        with self.atomic():
+            cursor = self.conn.execute(
+                """
+                UPDATE sends SET status = ?, sent_at = ?
+                WHERE kind = ? AND property_id = ? AND period = ? AND content_hash = ?
+                  AND channel = 'write' AND status = ? AND sent_at = ?
+                """,
+                (
+                    status,
+                    now,
+                    kind,
+                    property_id,
+                    period,
+                    content_hash,
+                    expected_status,
+                    expected_claimed_at,
+                ),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("claim changed or does not exist; inspect ledger again")
+            audit = self.conn.execute(
+                """
+                INSERT INTO write_reconciliations
+                    (kind, property_id, period, content_hash, claimed_at, previous_status,
+                     resolution, evidence_ref, reconciled_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    kind,
+                    property_id,
+                    period,
+                    content_hash,
+                    expected_claimed_at,
+                    expected_status,
+                    resolution,
+                    evidence_ref.strip(),
+                    now,
+                ),
+            )
+            return int(audit.lastrowid or 0)
+
+    def list_write_reconciliations(self, *, limit: int = 100) -> list[JsonObject]:
+        """Return bounded, immutable operator reconciliation audit records."""
+        if not 1 <= limit <= 500:
+            raise ValueError("limit must be 1..500")
+        rows = self.conn.execute(
+            "SELECT * FROM write_reconciliations ORDER BY id DESC LIMIT ?", (limit,)
+        ).fetchall()
+        return [_row_to_dict(row) for row in rows]
+
     def mark_send_sent(
         self,
         kind: str,
@@ -1220,8 +1503,11 @@ class Store:
     ) -> bool:
         """Drop a ``pending`` claim after a failed write; a ``sent`` row is never deleted.
 
-        Returns ``True`` when a pending claim was released.
+        Returns ``True`` when a pending delivery claim was released. Provider writes
+        require audited reconciliation instead.
         """
+        if channel == "write":
+            return False
         with self._write_tx():
             cursor = self.conn.execute(
                 """
@@ -1636,6 +1922,29 @@ class Store:
             (provider, property_id, _day(day, name="day"), kind),
         ).fetchone()
         return 0 if row is None else int(row["used"])
+
+    def reserve_local_quota(self, property_id: str, reservation: LocalQuotaReservation) -> bool:
+        """Commit a conservative logical-attempt debit before any provider call.
+
+        A failed, interrupted or ambiguous attempt retains its debit until UTC
+        day rollover. This is local admission control, not provider usage evidence.
+        """
+        if self.path == ":memory:" or self._batch_depth:
+            raise ValueError("quota admission requires an independently committed file ledger")
+        with self.atomic():
+            return self._reserve_local_quota(property_id, reservation)
+
+    def _reserve_local_quota(self, property_id: str, reservation: LocalQuotaReservation) -> bool:
+        if not self._batch_depth:
+            raise ValueError("quota admission requires an active write transaction")
+        today = utc_now().date()
+        used = self.get_quota_usage(reservation.provider, property_id, today, reservation.kind)
+        if used + reservation.units > reservation.limit:
+            return False
+        self.increment_quota_usage(
+            reservation.provider, property_id, today, reservation.kind, reservation.units
+        )
+        return True
 
     def increment_quota_usage(
         self,

@@ -48,8 +48,13 @@
   `errors`, `warnings` and `contents[{type,submitted,indexed}]` (GSC's `indexed` count is deprecated;
   child sitemap URLs of an index are not exposed); `gsc query` forwards `--type`, repeatable
   `--filter`, `--filter-list`, `--data-state`, `--aggregation`, `--search-appearance` and `--branded`,
-  and returns `responseAggregationType` plus incomplete-data `metadata`. Sitemap submit/delete stay
-  `WRITE_DISABLED` (full `webmasters` scope; the engine signs `webmasters.readonly`).
+  and returns `responseAggregationType` plus incomplete-data `metadata`. Schema 6 stores
+  every successful GSC query as an immutable context-aware collection, exposing
+  `meta.collection` (dataset ID, collection ID, coverage, observed count, legacy projection).
+  Only default web requests update the legacy metric projection. No collection guarantees full
+  provider coverage. Sitemap submit/delete stay `WRITE_DISABLED` (full `webmasters` scope;
+  the engine signs `webmasters.readonly`).
+
 - Yandex reads/writes: `yandex indexing --date-from/--date-to` merges the `appeared`/`removed`
   event series and indexing HTTP series per date; `yandex samples --kind indexing|events` pages
   the 100-row sample endpoints with `total`/`truncated`; `yandex sitemaps [--id]` reads sitemap
@@ -65,6 +70,10 @@
   `cwv history (--url URL | --origin ORIGIN) [--device ...] [--weeks 1..40]` returns weekly CrUX p75
   periods with `collectionPeriod` bounds, honest truncation and `null`-gap reporting; nothing is
   persisted.
+- Provider writes require a durable workspace ledger. Pending or unknown outcomes block replay
+  and new keys for the same action/target. `indexing write-ledger` inspects claims;
+  `indexing reconcile-write` records an operator-attested entire-operation outcome only after
+  all workers stop and evidence is verified. No automatic release or provider verification.
 - Backup restore has two modes: `--to DIR` extracts into a new directory (no write gate, never
   overwrites; an existing directory is refused) and `--config ABS` replaces the current workspace
   only with `--allow-write --confirm TOKEN`.

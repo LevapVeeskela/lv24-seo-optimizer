@@ -105,6 +105,7 @@ from lv24_seo.providers.yandex_metrika import ORGANIC_FILTER, YandexMetrikaClien
 from lv24_seo.providers.yandex_oauth import ensure_fresh_access_token
 from lv24_seo.providers.yandex_webmaster import YandexWebmasterClient
 from lv24_seo.report.models import Report, ReportSection
+from lv24_seo.store.datasets import DatasetIdentity
 from lv24_seo.store.repositories import Store
 
 __all__ = ["SeoService"]
@@ -169,6 +170,10 @@ _GSC_AGGREGATIONS: dict[str, str] = {
     "byproperty": "byProperty",
     "bynewsshowcasepanel": "byNewsShowcasePanel",
 }
+# Documented API defaults: `type=web`, `dataState=final` and `aggregationType=auto`. An explicit
+# request with these values addresses the same dataset as omitting them, so it stays persistable.
+_GSC_DEFAULT_DATA_STATE = "final"
+_GSC_DEFAULT_AGGREGATION = "auto"
 # Dimensions accepted in dimensionFilterGroups[].filters[] and filterLists[].
 _GSC_FILTER_DIMENSIONS: frozenset[str] = frozenset(
     {"country", "device", "page", "query", "searchAppearance", "brandedClassification"}
@@ -935,6 +940,8 @@ class SeoService:
         last = _as_date(end, name="end")
         days_between(first, last)
         dims = _dimensions(dimensions)
+        if len(set(dims)) != len(dims):
+            raise SeoError(code=INVALID_INPUT, message="GSC dimensions must be unique")
         size = _positive_int(limit, name="limit", maximum=_GSC_MAX_LIMIT)
         query_type = _gsc_search_type(search_type)
         query_filters = _gsc_filters(filters)
@@ -981,12 +988,69 @@ class SeoService:
             meta["filterLists"] = query_filter_lists
 
         property_id = _gsc_property(result, self._config)
+        reasons = _gsc_context_reasons(
+            query_type, query_filters, query_filter_lists, state, aggregation_type
+        )
         if self._store is None:
             warnings.append("store: not configured; rows were not stored")
         elif not property_id:
             warnings.append("gsc: property missing; rows were not stored")
         else:
-            meta["persisted"] = self._persist_gsc(rows, dims, first, last, property_id)
+            identity = DatasetIdentity.gsc(
+                property_id,
+                dims,
+                search_type=query_type,
+                filters=query_filters,
+                filter_lists=query_filter_lists,
+                data_state=state,
+                aggregation=aggregation_type,
+            )
+            dataset_id = identity.fingerprint
+            # Only normalized provider response metadata, not credentials or headers.
+            provenance: dict[str, Any] = {
+                key: meta[key]
+                for key in (
+                    "fetched_at",
+                    "data_age_days",
+                    "total",
+                    "truncated",
+                    "sampled",
+                    "limitations",
+                    "responseAggregationType",
+                    "metadata",
+                    "data_lag",
+                )
+                if key in meta
+            }
+            provenance.update(
+                {
+                    "requested_dimensions": list(dims),
+                    "row_cap": size,
+                    "observed_count": len(rows),
+                    "warnings": _result_warnings(result),
+                    "response_aggregation": meta.get("responseAggregationType"),
+                }
+            )
+            with self._store.atomic():
+                collection_id = self._store.record_gsc_collection(
+                    dataset_id=dataset_id,
+                    identity=identity.to_dict(),
+                    start=first,
+                    end=last,
+                    rows=rows,
+                    metadata=provenance,
+                )
+                # The v5 tables remain a lossy compatibility projection for default
+                # requests only; the v6 collection is the authoritative observation.
+                if not reasons:
+                    meta["persisted"] = self._persist_gsc(rows, dims, first, last, property_id)
+            meta["collection"] = {
+                "dataset_id": dataset_id,
+                "collection_id": collection_id,
+                "coverage": "truncated" if meta.get("truncated") else "provider_limited",
+                "observed_count": len(rows),
+                "legacy_projection": not reasons,
+            }
 
         return ok({"rows": rows}, meta=meta, warnings=warnings)
 
@@ -5567,6 +5631,34 @@ def _gsc_aggregation(value: str) -> str:
             next_action=f"pass one of: {', '.join(sorted(set(_GSC_AGGREGATIONS.values())))}",
         )
     return canonical
+
+
+def _gsc_context_reasons(
+    query_type: str,
+    filters: Sequence[Mapping[str, Any]],
+    filter_lists: Sequence[Mapping[str, Any]],
+    data_state: str,
+    aggregation_type: str,
+) -> list[str]:
+    """Name the selectors that make this request a different dataset than the default query.
+
+    ``type=web``, ``dataState=final`` and ``aggregationType=auto`` are the documented API
+    defaults (developers.google.com/webmaster-tools/v1/searchanalytics/query), so an explicit
+    request with them addresses the same rows as omitting them and can still be persisted.
+    Every other selector reshapes the rows; the legacy metric projection cannot record it.
+    """
+    reasons: list[str] = []
+    if query_type != "web":
+        reasons.append(f"type={query_type}")
+    if filters:
+        reasons.append("filters")
+    if filter_lists:
+        reasons.append("filter_lists")
+    if data_state and data_state != _GSC_DEFAULT_DATA_STATE:
+        reasons.append(f"dataState={data_state}")
+    if aggregation_type and aggregation_type != _GSC_DEFAULT_AGGREGATION:
+        reasons.append(f"aggregationType={aggregation_type}")
+    return reasons
 
 
 def _gsc_filters(values: Sequence[Mapping[str, Any]] | None) -> list[dict[str, str]]:

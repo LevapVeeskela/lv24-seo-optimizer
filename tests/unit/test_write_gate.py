@@ -8,11 +8,18 @@ No provider is contacted: ``execute`` is a local callable.
 from __future__ import annotations
 
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import pytest
 
-from lv24_seo.core.errors import CONFIRM_REQUIRED, INVALID_INPUT, WRITE_DISABLED, SeoError
+from lv24_seo.core.errors import (
+    CONFIRM_REQUIRED,
+    INVALID_INPUT,
+    WRITE_DISABLED,
+    WRITE_OUTCOME_UNKNOWN,
+    SeoError,
+)
 from lv24_seo.core.write_gate import (
     WriteGate,
     WritePlan,
@@ -20,6 +27,7 @@ from lv24_seo.core.write_gate import (
     plan_hash,
     verify_token,
 )
+from lv24_seo.store import Store
 
 SECRET = "unit-test-write-secret"
 URLS = ["https://example.com/a", "https://example.com/b"]
@@ -40,6 +48,25 @@ class FakeLedger:
         self.released: list[tuple[str, str, str, str, str]] = []
         self.completed: list[tuple[str, str, str, str, str]] = []
         self._slots: dict[tuple[str, str, str, str, str], str] = {}
+
+    def claim_provider_write(
+        self, kind: str, property_id: str, period: str, content_hash: str
+    ) -> str:
+        slot = (kind, property_id, period, content_hash, "write")
+        if any(k[:3] == slot[:3] and k[3] != content_hash for k in self._slots):
+            return "conflict"
+        if self.record_send(kind, property_id, period, content_hash, "write", status="pending"):
+            return "claimed"
+        return "sent" if self._slots[slot] == "sent" else "unknown_outcome"
+
+    def mark_provider_write_unknown(
+        self, kind: str, property_id: str, period: str, content_hash: str
+    ) -> bool:
+        slot = (kind, property_id, period, content_hash, "write")
+        if self._slots.get(slot) != "pending":
+            return False
+        self._slots[slot] = "unknown_outcome"
+        return True
 
     def record_send(
         self,
@@ -238,7 +265,7 @@ def test_dry_run_returns_the_plan_and_a_token() -> None:
 
 
 def test_apply_verifies_the_token_and_runs_execute_once() -> None:
-    gate = _gate()
+    gate = _gate(store=FakeLedger())
     token = gate.plan(PLAN).confirm_token
     seen: list[WritePlan] = []
 
@@ -254,14 +281,23 @@ def test_apply_verifies_the_token_and_runs_execute_once() -> None:
     assert seen == [PLAN]
 
 
-def test_apply_without_execute_still_records_an_applied_result() -> None:
-    gate = _gate()
+def test_apply_without_execute_refuses_without_claiming() -> None:
+    ledger = FakeLedger()
+    gate = _gate(store=ledger)
     token = gate.plan(PLAN).confirm_token
+    with pytest.raises(SeoError) as caught:
+        gate.apply(PLAN, token)
+    assert caught.value.code == WRITE_DISABLED
+    assert ledger.calls == []
 
-    result = gate.apply(PLAN, token)
 
-    assert result.status == "applied"
-    assert result.detail == {}
+def test_apply_without_store_refuses_before_execution() -> None:
+    gate = _gate()
+    seen: list[WritePlan] = []
+    with pytest.raises(SeoError) as caught:
+        gate.apply(PLAN, gate.plan(PLAN).confirm_token, execute=seen.append)
+    assert caught.value.code == WRITE_DISABLED
+    assert seen == []
 
 
 def test_apply_with_a_wrong_token_requires_confirmation() -> None:
@@ -350,32 +386,81 @@ def test_duplicate_apply_is_skipped_without_calling_execute_again() -> None:
     assert ledger.completed == [("indexnow", "example.com", "job-1", plan_hash(PLAN), "write")]
 
 
-def test_failed_execute_releases_the_claim_and_a_retry_executes_again() -> None:
-    ledger = FakeLedger()
-    gate = _gate(store=ledger)
-    token = gate.plan(PLAN).confirm_token
+def test_ambiguous_execute_blocks_retry_after_reopen(tmp_path: Path) -> None:
+    path = tmp_path / "write.db"
     calls: list[WritePlan] = []
 
     def failing(plan: WritePlan) -> dict[str, Any]:
         calls.append(plan)
-        raise RuntimeError("provider rejected the request")
+        raise RuntimeError("response lost after send")
 
-    with pytest.raises(RuntimeError, match="provider rejected"):
-        gate.apply(PLAN, token, idempotency_key="job-1", execute=failing)
+    with Store(path) as store:
+        gate = _gate(store=store)
+        token = gate.plan(PLAN).confirm_token
+        with pytest.raises(SeoError) as caught:
+            gate.apply(PLAN, token, idempotency_key="job-1", execute=failing)
+        assert caught.value.code == WRITE_OUTCOME_UNKNOWN
+        assert caught.value.retryable is False
+        row = store.conn.execute("SELECT status FROM sends").fetchone()
+        assert row["status"] == "unknown_outcome"
 
-    slot = ("indexnow", "example.com", "job-1", plan_hash(PLAN), "write")
-    assert ledger.status(slot) is None
-    assert ledger.released == [slot]
+    with Store(path) as store:
+        gate = _gate(store=store)
+        with pytest.raises(SeoError) as caught:
+            gate.apply(PLAN, token, idempotency_key="job-1", execute=calls.append)
+        assert caught.value.code == WRITE_OUTCOME_UNKNOWN
+        assert calls == [PLAN]
 
-    def succeeding(plan: WritePlan) -> dict[str, Any]:
-        calls.append(plan)
-        return {"queued": 2}
 
-    retry = gate.apply(PLAN, token, idempotency_key="job-1", execute=succeeding)
+def test_same_key_different_payload_is_rejected(tmp_path: Path) -> None:
+    calls: list[WritePlan] = []
+    with Store(tmp_path / "write.db") as store:
+        gate = _gate(store=store)
+        gate.apply(PLAN, gate.plan(PLAN).confirm_token, idempotency_key="job", execute=calls.append)
+        changed = replace(PLAN, payload={**PLAN.payload, "urls": [URLS[0]]})
+        with pytest.raises(SeoError) as caught:
+            gate.apply(
+                changed,
+                gate.plan(changed).confirm_token,
+                idempotency_key="job",
+                execute=calls.append,
+            )
+        assert caught.value.code == INVALID_INPUT
+        assert calls == [PLAN]
 
-    assert retry.status == "applied"
-    assert calls == [PLAN, PLAN]
-    assert ledger.status(slot) == "sent"
+
+def test_pending_claim_survives_restart_and_blocks_execution(tmp_path: Path) -> None:
+    path = tmp_path / "write.db"
+    with Store(path) as store:
+        assert (
+            store.claim_provider_write(PLAN.action, PLAN.target, "job", plan_hash(PLAN))
+            == "claimed"
+        )
+    with Store(path) as store:
+        gate = _gate(store=store)
+        calls: list[WritePlan] = []
+        with pytest.raises(SeoError) as caught:
+            gate.apply(
+                PLAN, gate.plan(PLAN).confirm_token, idempotency_key="job", execute=calls.append
+            )
+        assert caught.value.code == WRITE_OUTCOME_UNKNOWN
+        assert calls == []
+
+
+def test_journal_failure_does_not_report_success_or_allow_replay(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with Store(tmp_path / "write.db") as store:
+        gate = _gate(store=store)
+        token = gate.plan(PLAN).confirm_token
+        calls: list[WritePlan] = []
+        monkeypatch.setattr(store, "mark_send_sent", lambda *args: False)
+        with pytest.raises(SeoError) as caught:
+            gate.apply(PLAN, token, execute=calls.append)
+        assert caught.value.code == WRITE_OUTCOME_UNKNOWN
+        with pytest.raises(SeoError):
+            gate.apply(PLAN, token, execute=calls.append)
+        assert calls == [PLAN]
 
 
 def test_successful_execute_leaves_a_sent_claim_and_blocks_a_second_apply() -> None:
@@ -402,7 +487,7 @@ def test_default_idempotency_period_is_the_plan_hash() -> None:
     gate = _gate(store=ledger)
     token = gate.plan(PLAN).confirm_token
 
-    gate.apply(PLAN, token)
+    gate.apply(PLAN, token, execute=lambda _: None)
 
     assert ledger.calls[0]["period"] == plan_hash(PLAN)
 
@@ -412,7 +497,7 @@ def test_store_without_record_send_is_invalid_input() -> None:
     token = gate.plan(PLAN).confirm_token
 
     with pytest.raises(SeoError) as caught:
-        gate.apply(PLAN, token)
+        gate.apply(PLAN, token, execute=lambda _: None)
 
     assert caught.value.code == INVALID_INPUT
 
@@ -429,3 +514,44 @@ def test_gate_result_to_dict_hides_empty_optional_fields() -> None:
     assert len(dry_run["confirm_token"].rsplit(":", 1)[1]) == 64
     assert "reason" not in dry_run
     assert "detail" in dry_run
+
+
+def test_concurrent_claims_bind_one_payload(tmp_path: Path) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    path = tmp_path / "race.db"
+    with Store(path):
+        pass
+    digests = [plan_hash(PLAN), plan_hash(replace(PLAN, summary="different plan"))]
+
+    def claim(digest: str) -> str:
+        with Store(path) as store:
+            return store.claim_provider_write(PLAN.action, PLAN.target, "job", digest)
+
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        outcomes = list(workers.map(claim, digests))
+    assert sorted(outcomes) == ["claimed", "conflict"]
+    with Store(path) as store:
+        assert store.conn.execute("SELECT COUNT(*) FROM sends").fetchone()[0] == 1
+
+
+def test_claim_inside_outer_transaction_is_refused(tmp_path: Path) -> None:
+    with Store(tmp_path / "write.db") as store:
+        with store.atomic(), pytest.raises(ValueError, match="committed transaction"):
+            store.claim_provider_write(PLAN.action, PLAN.target, "job", plan_hash(PLAN))
+        assert store.conn.execute("SELECT COUNT(*) FROM sends").fetchone()[0] == 0
+
+
+def test_unresolved_target_cannot_be_bypassed_with_new_key(tmp_path: Path) -> None:
+    with Store(tmp_path / "write.db") as store:
+        assert store.claim_provider_write("indexnow", "example.com", "day1", "hash1") == "claimed"
+        assert (
+            store.claim_provider_write("indexnow", "example.com", "force", "hash2")
+            == "unknown_outcome"
+        )
+        assert store.mark_provider_write_unknown("indexnow", "example.com", "day1", "hash1")
+        assert (
+            store.claim_provider_write("indexnow", "example.com", "day2", "hash3")
+            == "unknown_outcome"
+        )
+        assert store.claim_provider_write("indexnow", "other.example", "day2", "hash3") == "claimed"
