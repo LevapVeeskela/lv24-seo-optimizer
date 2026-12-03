@@ -333,3 +333,29 @@ CREATE TABLE IF NOT EXISTS write_reconciliations (
 );
 CREATE INDEX IF NOT EXISTS idx_write_reconciliations_target
     ON write_reconciliations(kind, property_id, reconciled_at);
+
+-- Schema 8: durable indexing attempt evidence.
+CREATE TABLE IF NOT EXISTS indexing_attempts (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind         TEXT NOT NULL,
+    property_id  TEXT NOT NULL,
+    period       TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    claimed_at   TEXT NOT NULL,
+    UNIQUE (kind, property_id, period, content_hash, claimed_at)
+);
+CREATE TABLE IF NOT EXISTS indexing_attempt_items (
+    attempt_id INTEGER NOT NULL REFERENCES indexing_attempts(id),
+    ordinal    INTEGER NOT NULL CHECK (ordinal >= 0),
+    url        TEXT NOT NULL,
+    status     TEXT NOT NULL CHECK (status IN (
+        'planned', 'dispatching', 'accepted', 'already_queued', 'unknown_outcome'
+    )),
+    started_at TEXT,
+    finished_at TEXT,
+    error_code TEXT,
+    task_id TEXT,
+    quota_remainder INTEGER,
+    PRIMARY KEY (attempt_id, ordinal),
+    UNIQUE (attempt_id, url)
+);
