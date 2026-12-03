@@ -50,7 +50,7 @@ review findings, implementation waves, acceptance criteria and verification gate
 
 | Path | Contents |
 |---|---|
-| [`decisions/`](decisions/) | ADR-0001…ADR-0010; append, never rewrite accepted ADRs |
+| [`decisions/`](decisions/) | ADR-0001…ADR-0011; append, never rewrite accepted ADRs |
 | [`plans/2026-11-10-implementation-plan.md`](plans/2026-11-10-implementation-plan.md) | waves, work packages and DoD |
 | [`plans/2026-11-14-seo-desktop.md`](plans/2026-11-14-seo-desktop.md) | desktop shell scope |
 | [`plans/2026-11-15-post-0.2.2-roadmap.md`](plans/2026-11-15-post-0.2.2-roadmap.md) | post-release roadmap |

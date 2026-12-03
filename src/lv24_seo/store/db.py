@@ -49,7 +49,7 @@ _WAL_ATTEMPTS = 5
 _WAL_RETRY_SECONDS = 0.05
 
 #: Current schema version. Bump when appending to ``_MIGRATIONS``.
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 _MIGRATIONS: tuple[tuple[int, str, str], ...] = (
     # v1 backfills databases created before ``schema_migrations`` /
@@ -279,6 +279,28 @@ _MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             quota_remainder INTEGER,
             PRIMARY KEY (attempt_id, ordinal),
             UNIQUE (attempt_id, url)
+        );
+        """,
+    ),
+    (
+        9,
+        "Operator-attested indexing item evidence",
+        """
+        CREATE TABLE IF NOT EXISTS indexing_item_reconciliations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            attempt_id INTEGER NOT NULL,
+            ordinal INTEGER NOT NULL,
+            url TEXT NOT NULL,
+            previous_status TEXT NOT NULL
+                CHECK (previous_status IN ('planned','dispatching','unknown_outcome')),
+            resolution TEXT NOT NULL
+                CHECK (resolution IN ('confirmed_applied','confirmed_not_applied')),
+            evidence_ref TEXT NOT NULL,
+            reconciled_at TEXT NOT NULL,
+            UNIQUE (attempt_id, ordinal),
+            FOREIGN KEY (attempt_id, ordinal)
+                REFERENCES indexing_attempt_items(attempt_id, ordinal),
+            CHECK (previous_status != 'planned' OR resolution = 'confirmed_not_applied')
         );
         """,
     ),

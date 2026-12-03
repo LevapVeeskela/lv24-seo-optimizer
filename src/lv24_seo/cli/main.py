@@ -2348,7 +2348,11 @@ def indexing_write_attempts_command(
                     if attempt is None:
                         raise SeoError(code=INVALID_INPUT, message="indexing attempt not found")
                     rows = store.list_indexing_attempt_items(attempt_id, limit=limit, offset=offset)
-                    data = {"attempt": attempt, "items": rows}
+                    data = {
+                        "attempt": attempt,
+                        "items": rows,
+                        "recovery": store.indexing_recovery_summary(attempt_id),
+                    }
                 total = store.count_indexing_attempts(attempt_id)
             finally:
                 store.conn.rollback()
@@ -2360,7 +2364,7 @@ def indexing_write_attempts_command(
                 "limit": limit,
                 "truncated": offset > 0 or offset + len(rows) < total,
                 "data_age_days": None,
-                "limitations": ["automated_yandex_recrawl_only", "dispatch_intent_not_receipt"],
+                "limitations": ["automated_indexing_only", "dispatch_intent_not_receipt"],
             },
         )
 
@@ -2370,6 +2374,59 @@ def indexing_write_attempts_command(
         f"{row['id']} {row['property_id']} {row['claimed_at']}" for row in data.get("attempts", [])
     ] + [f"{row['ordinal']} {row['status']} {row['url']}" for row in data.get("items", [])]
     emit(payload, as_json=as_json, lines=lines)
+
+
+@indexing_app.command("reconcile-item")
+def indexing_reconcile_item_command(
+    attempt_id: Annotated[int, typer.Option("--attempt-id", min=1)],
+    ordinal: Annotated[int, typer.Option("--ordinal", min=0)],
+    url: Annotated[str, typer.Option("--url")],
+    claimed_at: Annotated[str, typer.Option("--claimed-at")],
+    status: Annotated[str, typer.Option("--status")],
+    resolution: Annotated[str, typer.Option("--resolution")],
+    evidence_ref: Annotated[str, typer.Option("--evidence-ref")],
+    started_at: Annotated[str | None, typer.Option("--started-at")] = None,
+    finished_at: Annotated[str | None, typer.Option("--finished-at")] = None,
+    allow_write: Annotated[bool, typer.Option("--allow-write")] = False,
+    workers_stopped: Annotated[bool, typer.Option("--confirm-workers-stopped")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Append operator-attested item evidence; never release or dispatch a write."""
+
+    def action() -> dict[str, Any]:
+        if not allow_write or not workers_stopped:
+            raise SeoError(
+                code=WRITE_DISABLED,
+                message="reconciliation requires operator confirmation and stopped workers",
+            )
+        store = _store_for(load_config(config_path))
+        if store is None:
+            raise SeoError(code=WRITE_DISABLED, message="workspace ledger unavailable")
+        with store:
+            try:
+                audit_id = store.reconcile_indexing_item(
+                    attempt_id,
+                    ordinal,
+                    url,
+                    expected_claimed_at=claimed_at,
+                    expected_status=status,
+                    expected_started_at=started_at,
+                    expected_finished_at=finished_at,
+                    resolution=resolution,
+                    evidence_ref=evidence_ref,
+                    workers_stopped=workers_stopped,
+                )
+            except ValueError as exc:
+                raise SeoError(code=INVALID_INPUT, message=str(exc)) from exc
+            summary = store.indexing_recovery_summary(attempt_id)
+        return ok(
+            {"audit_id": audit_id, "provider_verified": False, "recovery": summary},
+            warnings=["operator attestation only; parent write hold remains in place"],
+        )
+
+    payload = run_envelope(action)
+    emit(payload, as_json=as_json, lines=["Item evidence recorded."] if payload.get("ok") else [])
 
 
 @indexing_app.command("reconcile-write")

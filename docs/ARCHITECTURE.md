@@ -295,7 +295,9 @@ query level (clicks/impressions) separately, and the report labels which engine 
   intent/results. Parent claim and membership commit atomically; intent commits before each call;
   receipt and state projection commit together. An interrupted intent remains ambiguous, and
   the undispatched tail remains planned. A parent cannot be marked sent with incomplete items.
-  This is evidence for recovery, not automatic per-URL release or retry.
+  Schema 9 (ADR-0011) adds an append-only operator attestation overlay and fences the parent
+  claim atomically. Evidence categories are not dispatch authorization; partial release and
+  resumption remain unimplemented.
 * The crawler is serial with `Crawl-delay` pacing; `concurrency` stays reserved. Read POST retry
   opt-in changes retry safety, not concurrency.
 

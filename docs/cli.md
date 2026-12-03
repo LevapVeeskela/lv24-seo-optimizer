@@ -964,6 +964,15 @@ lv24-seo export tools [--out schemas/tools.json]                    # registry f
   search results. Evidence references must not contain secrets. The engine does not verify
   the provider outcome. Partial/ambiguous outcomes remain blocked; never guess or delete
   ledger rows. Reconciliation is audited in schema 7 and is not an external provider call.
+- **Item attestation (schema 9):** inspect `indexing write-attempts --attempt-id ID --json`.
+  Each item retains its original status and adds operator-resolution fields; recovery counts
+  distinguish confirmed, attested no-effect, never-intended and unresolved items. To append
+  evidence use `indexing reconcile-item --attempt-id ID --ordinal N --url URL --claimed-at TIME
+  --status STATE --resolution RESOLUTION --evidence-ref REF --allow-write
+  --confirm-workers-stopped --json`. Copy exact timestamps with `--started-at` and
+  `--finished-at` when non-null. Stop all workers and independently verify the exact attempt.
+  Resolution is `confirmed_applied` or `confirmed_not_applied`; planned items permit only the
+  latter. No provider verification, release or retry: the parent remains held.
 - Storage failures are typed, not generic `INTERNAL`: `STORE_LOCKED` (another process holds the
   write lock; `retryable: true`), `STORE_CORRUPT` (the file is not SQLite; a byte copy is preserved
   as `<db>.corrupt-<utc>` and `detail.backup_path` names it) and `STORE_UNAVAILABLE` (permissions,

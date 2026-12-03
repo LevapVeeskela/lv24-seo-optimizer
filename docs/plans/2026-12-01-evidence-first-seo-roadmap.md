@@ -256,8 +256,8 @@ unresolved action/target and refuses apply without a file-backed ledger. Schema 
 operator-attested whole-operation reconciliation with an attempt-bound audit trail.
 Schema 8 (ADR-0009) adds durable ordered per-URL membership, dispatch intent and receipt
 evidence for automated Yandex recrawl; incomplete attempts cannot promote the parent to sent.
-Partial batch/per-URL reconciliation, safe resumption and automated provider verification
-remain open. ADR-0010 extends the existing journal to automated Bing and IndexNow batches;
+Schema 9 (ADR-0011) adds per-item operator attestation evidence, not release.
+Partial batch settlement, safe resumption and automated provider verification remain open. ADR-0010 extends the existing journal to automated Bing and IndexNow batches;
 all three providers stop at the first ambiguous dispatch.
 Same-day changed scheduler batches conservatively refuse. Automated indexing now uses atomic
 pre-dispatch local UTC-day reservations for GSC inspection and IndexNow; the IndexNow debit and
