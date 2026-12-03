@@ -376,3 +376,13 @@ CREATE TABLE IF NOT EXISTS indexing_item_reconciliations (
     FOREIGN KEY (attempt_id, ordinal) REFERENCES indexing_attempt_items(attempt_id, ordinal),
     CHECK (previous_status != 'planned' OR resolution = 'confirmed_not_applied')
 );
+
+-- Schema 10: sealed recovery manifests.
+CREATE TABLE IF NOT EXISTS indexing_recovery_settlements (
+    attempt_id INTEGER PRIMARY KEY REFERENCES indexing_attempts(id),
+    snapshot_hash TEXT NOT NULL,
+    manifest_json TEXT NOT NULL,
+    outcome TEXT NOT NULL CHECK (outcome IN ('all_applied','all_no_effect','mixed_held')),
+    evidence_ref TEXT NOT NULL,
+    settled_at TEXT NOT NULL
+);

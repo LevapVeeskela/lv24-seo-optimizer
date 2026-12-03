@@ -297,7 +297,8 @@ query level (clicks/impressions) separately, and the report labels which engine 
   the undispatched tail remains planned. A parent cannot be marked sent with incomplete items.
   Schema 9 (ADR-0011) adds an append-only operator attestation overlay and fences the parent
   claim atomically. Evidence categories are not dispatch authorization; partial release and
-  resumption remain unimplemented.
+  resumption remain unimplemented. Schema 10 (ADR-0012) seals snapshot-bound settlement
+  manifests; homogeneous attempts may settle, mixed attempts remain held.
 * The crawler is serial with `Crawl-delay` pacing; `concurrency` stays reserved. Read POST retry
   opt-in changes retry safety, not concurrency.
 

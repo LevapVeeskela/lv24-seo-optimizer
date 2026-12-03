@@ -2352,6 +2352,7 @@ def indexing_write_attempts_command(
                         "attempt": attempt,
                         "items": rows,
                         "recovery": store.indexing_recovery_summary(attempt_id),
+                        "settlement": store.get_indexing_settlement(attempt_id),
                     }
                 total = store.count_indexing_attempts(attempt_id)
             finally:
@@ -2427,6 +2428,57 @@ def indexing_reconcile_item_command(
 
     payload = run_envelope(action)
     emit(payload, as_json=as_json, lines=["Item evidence recorded."] if payload.get("ok") else [])
+
+
+@indexing_app.command("settle-attempt")
+def indexing_settle_attempt_command(
+    attempt_id: Annotated[int, typer.Option("--attempt-id", min=1)],
+    snapshot_hash: Annotated[str | None, typer.Option("--snapshot-hash")] = None,
+    evidence_ref: Annotated[str | None, typer.Option("--evidence-ref")] = None,
+    allow_write: Annotated[bool, typer.Option("--allow-write")] = False,
+    workers_stopped: Annotated[bool, typer.Option("--confirm-workers-stopped")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Preview or seal recovery evidence locally; mixed attempts remain held."""
+
+    def action() -> dict[str, Any]:
+        store = _store_for(load_config(config_path))
+        if store is None:
+            raise SeoError(code=WRITE_DISABLED, message="workspace ledger unavailable")
+        with store:
+            try:
+                if snapshot_hash is None:
+                    if allow_write or workers_stopped or evidence_ref is not None:
+                        raise ValueError(
+                            "preview requires only attempt-id; supply snapshot hash to apply"
+                        )
+                    store.conn.execute("BEGIN")
+                    try:
+                        result = store.preview_indexing_settlement(attempt_id)
+                    finally:
+                        store.conn.rollback()
+                else:
+                    if not allow_write or not workers_stopped or evidence_ref is None:
+                        raise SeoError(
+                            code=WRITE_DISABLED, message="settlement requires operator confirmation"
+                        )
+                    result = store.settle_indexing_attempt(
+                        attempt_id,
+                        expected_snapshot_hash=snapshot_hash,
+                        evidence_ref=evidence_ref,
+                        workers_stopped=workers_stopped,
+                    )
+            except ValueError as exc:
+                raise SeoError(code=INVALID_INPUT, message=str(exc)) from exc
+        return ok(result, warnings=["local evidence only; no provider dispatch authorized"])
+
+    payload = run_envelope(action)
+    emit(
+        payload,
+        as_json=as_json,
+        lines=["Settlement evidence available."] if payload.get("ok") else [],
+    )
 
 
 @indexing_app.command("reconcile-write")

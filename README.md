@@ -42,7 +42,7 @@ Metrika, Bing, CrUX and your own crawl into one local history — then read it a
 
 | Stack | Entry point | Ports | Data | Deploy |
 |---|---|---|---|---|
-| Python 3.11+ (Typer, httpx, pydantic) | `lv24-seo` / `lv24-seo mcp serve` | none (stdio MCP) | SQLite `data/seo.sqlite3`, schema v9 | PyPI, npm wrapper, MCP Registry; host scheduler |
+| Python 3.11+ (Typer, httpx, pydantic) | `lv24-seo` / `lv24-seo mcp serve` | none (stdio MCP) | SQLite `data/seo.sqlite3`, schema v10 | PyPI, npm wrapper, MCP Registry; host scheduler |
 
 ## Quick start
 
@@ -84,7 +84,7 @@ Commands and flags live in [docs/cli.md](docs/cli.md); tool inputs, outputs and 
 - **Sources → adapters.** GSC, Yandex Webmaster/Metrika, Bing/IndexNow, CrUX, PSI and the crawler
   return one `ProviderResult` carrying `total`, `truncated`, `data_age_days`, sampling fields and
   `limitations[]`; an outage is isolated as `sources_failed`, never guessed into zeros.
-- **One history.** Daily rows and window aggregates are separate SQLite tables (schema v9) so
+- **One history.** Daily rows and window aggregates are separate SQLite tables (schema v10) so
   overlapping windows never overwrite each other; report snapshots and the delivery ledger are
   stored alongside.
 - **Analysis → report → delivery.** Deltas, striking-distance opportunities, indexing triage, an

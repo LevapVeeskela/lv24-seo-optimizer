@@ -1630,6 +1630,8 @@ class Store:
         if not evidence_ref.strip() or len(evidence_ref) > 512:
             raise ValueError("provide a nonsecret evidence reference of 1..512 characters")
         with self.atomic():
+            if self.get_indexing_settlement(attempt_id) is not None:
+                raise ValueError("attempt already settled")
             row = self.conn.execute(
                 """
                 SELECT a.kind, a.property_id, a.period, a.content_hash, a.claimed_at,
@@ -1718,6 +1720,142 @@ class Store:
             "dispatch_authorized": False,
         }
 
+    def preview_indexing_settlement(self, attempt_id: int) -> JsonObject:
+        """Build a deterministic recovery manifest; no claim or provider mutation."""
+        parent = self.conn.execute(
+            """
+            SELECT a.*, s.status AS claim_status
+            FROM indexing_attempts a JOIN sends s
+              ON s.kind = a.kind AND s.property_id = a.property_id AND s.period = a.period
+              AND s.content_hash = a.content_hash AND s.sent_at = a.claimed_at
+              AND s.channel = 'write'
+            WHERE a.id = ? AND s.status IN ('pending','unknown_outcome')
+            """,
+            (attempt_id,),
+        ).fetchone()
+        if parent is None:
+            raise ValueError("attempt does not own an unresolved claim")
+        existing = self.conn.execute(
+            "SELECT 1 FROM indexing_recovery_settlements WHERE attempt_id = ?", (attempt_id,)
+        ).fetchone()
+        if existing is not None:
+            raise ValueError("attempt already settled")
+        rows = self.conn.execute(
+            """
+            SELECT i.*, r.id AS audit_id, r.resolution AS operator_resolution,
+                   r.evidence_ref, r.reconciled_at
+            FROM indexing_attempt_items i LEFT JOIN indexing_item_reconciliations r
+              ON r.attempt_id = i.attempt_id AND r.ordinal = i.ordinal
+            WHERE i.attempt_id = ? ORDER BY i.ordinal
+            """,
+            (attempt_id,),
+        ).fetchall()
+        if not rows:
+            raise ValueError("attempt has no membership evidence")
+        confirmed: list[str] = []
+        candidates: list[str] = []
+        unresolved: list[str] = []
+        for row in rows:
+            url = str(row["url"])
+            if row["status"] in {"accepted", "already_queued"} or (
+                row["operator_resolution"] == "confirmed_applied"
+            ):
+                confirmed.append(url)
+            elif row["operator_resolution"] == "confirmed_not_applied" or (
+                row["status"] == "planned"
+                and row["started_at"] is None
+                and row["finished_at"] is None
+            ):
+                candidates.append(url)
+            else:
+                unresolved.append(url)
+        snapshot = {"parent": _row_to_dict(parent), "items": [_row_to_dict(row) for row in rows]}
+        digest = hashlib.sha256(canonical_json(snapshot).encode("utf-8")).hexdigest()
+        return {
+            "attempt_id": attempt_id,
+            "snapshot_hash": digest,
+            "claim_status": parent["claim_status"],
+            "confirmed_urls": confirmed,
+            "candidate_urls": candidates,
+            "unresolved_urls": unresolved,
+            "settlement_eligible": not unresolved,
+            "dispatch_authorized": False,
+        }
+
+    def settle_indexing_attempt(
+        self,
+        attempt_id: int,
+        *,
+        expected_snapshot_hash: str,
+        evidence_ref: str,
+        workers_stopped: bool = False,
+    ) -> JsonObject:
+        """Seal exact recovery evidence; mixed batches remain held until atomic handoff."""
+        if not workers_stopped:
+            raise ValueError("stop all write workers before settlement")
+        if self._batch_depth:
+            raise ValueError("settlement requires its own committed transaction")
+        if not evidence_ref.strip() or len(evidence_ref) > 512:
+            raise ValueError("provide a nonsecret evidence reference of 1..512 characters")
+        with self.atomic():
+            manifest = self.preview_indexing_settlement(attempt_id)
+            if manifest["snapshot_hash"] != expected_snapshot_hash:
+                raise ValueError("settlement snapshot changed; preview again")
+            if manifest["unresolved_urls"]:
+                raise ValueError("unresolved dispatches prevent settlement")
+            parent = self.get_indexing_attempt(attempt_id)
+            if parent is None:
+                raise ValueError("attempt not found")
+            if not manifest["candidate_urls"]:
+                outcome, new_status = "all_applied", "sent"
+            elif not manifest["confirmed_urls"]:
+                outcome, new_status = "all_no_effect", "failed_safe"
+            else:
+                outcome, new_status = "mixed_held", "unknown_outcome"
+            stamp = utc_now().isoformat(timespec="microseconds")
+            cursor = self.conn.execute(
+                """
+                UPDATE sends SET status = ?, sent_at = ?
+                WHERE kind = ? AND property_id = ? AND period = ? AND content_hash = ?
+                  AND channel = 'write' AND status = ? AND sent_at = ?
+                """,
+                (
+                    new_status,
+                    parent["claimed_at"] if outcome == "mixed_held" else stamp,
+                    parent["kind"],
+                    parent["property_id"],
+                    parent["period"],
+                    parent["content_hash"],
+                    manifest["claim_status"],
+                    parent["claimed_at"],
+                ),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("claim changed during settlement")
+            manifest["outcome"] = outcome
+            self.conn.execute(
+                """
+                INSERT INTO indexing_recovery_settlements
+                    (attempt_id, snapshot_hash, manifest_json, outcome, evidence_ref, settled_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    attempt_id,
+                    expected_snapshot_hash,
+                    canonical_json(manifest),
+                    outcome,
+                    evidence_ref.strip(),
+                    stamp,
+                ),
+            )
+            return manifest
+
+    def get_indexing_settlement(self, attempt_id: int) -> JsonObject | None:
+        row = self.conn.execute(
+            "SELECT * FROM indexing_recovery_settlements WHERE attempt_id = ?", (attempt_id,)
+        ).fetchone()
+        return None if row is None else _row_to_dict(row)
+
     def mark_provider_write_unknown(
         self, kind: str, property_id: str, period: str, content_hash: str
     ) -> bool:
@@ -1784,6 +1922,19 @@ class Store:
         status = "sent" if resolution == "confirmed_applied" else "failed_safe"
         now = utc_now().isoformat(timespec="microseconds")
         with self.atomic():
+            settlement = self.conn.execute(
+                """
+                SELECT 1 FROM indexing_attempts a JOIN indexing_recovery_settlements r
+                    ON r.attempt_id = a.id
+                WHERE a.kind = ? AND a.property_id = ? AND a.period = ?
+                  AND a.content_hash = ? AND a.claimed_at = ? LIMIT 1
+                """,
+                (kind, property_id, period, content_hash, expected_claimed_at),
+            ).fetchone()
+            if settlement is not None:
+                raise ValueError(
+                    "sealed recovery settlement exists; whole-operation release disabled"
+                )
             item_audit = self.conn.execute(
                 """
                 SELECT 1 FROM indexing_attempts a JOIN indexing_item_reconciliations r
