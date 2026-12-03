@@ -111,6 +111,7 @@ class CwvMetric:
     regressed: bool
     sample: int
     compared: int
+    comparison_p75: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -119,6 +120,7 @@ class CwvMetric:
             "unit": self.unit,
             "status": self.status,
             "previous_p75": self.previous_p75,
+            "comparison_p75": self.comparison_p75,
             "delta": self.delta,
             "delta_pct": self.delta_pct,
             "regressed": self.regressed,
@@ -195,6 +197,7 @@ class _MetricRows:
     compared: int = 0
     current: float | None = None
     previous: float | None = None
+    comparison_current: float | None = None
 
     def add(self, current: float, previous: float | None) -> None:
         self.sample += 1
@@ -202,6 +205,11 @@ class _MetricRows:
         if previous is not None:
             self.compared += 1
             self.previous = previous if self.previous is None else max(self.previous, previous)
+            self.comparison_current = (
+                current
+                if self.comparison_current is None
+                else max(self.comparison_current, current)
+            )
 
 
 @dataclass(slots=True)
@@ -375,7 +383,8 @@ def _build_template(group: _Group) -> CwvTemplate | None:
         if aggregate is None or aggregate.current is None:
             continue
         previous = aggregate.previous
-        delta = None if previous is None else aggregate.current - previous
+        matched = aggregate.comparison_current
+        delta = None if previous is None or matched is None else matched - previous
         delta_pct = None
         if delta is not None and previous is not None and previous > 0:
             delta_pct = round(delta / previous * 100.0, 2)
@@ -386,6 +395,7 @@ def _build_template(group: _Group) -> CwvTemplate | None:
                 unit=_unit(metric),
                 status=_status(metric, aggregate.current),
                 previous_p75=previous,
+                comparison_p75=matched,
                 delta=delta,
                 delta_pct=delta_pct,
                 regressed=_is_regression(metric, delta, delta_pct),

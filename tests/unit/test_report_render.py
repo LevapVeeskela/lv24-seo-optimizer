@@ -1510,3 +1510,34 @@ def test_markdown_escapes_links_mentions_and_code_from_provider_text() -> None:
     assert "\\@team" in markdown
     assert "\\`code\\`" in markdown
     assert "/a\\_b" in markdown
+
+
+def test_partial_issues_render_visible_notice() -> None:
+    report = _weekly_full()
+    section = report.section("issues")
+    assert section is not None
+    section.truncated = True
+    notice = "Partial stored issue counts; not all open issues are shown."
+    assert notice in render_email_text(report)
+    assert notice in render_html(report)
+
+
+def test_partial_cwv_delta_labels_matched_current() -> None:
+    report = _weekly_with_cwv()
+    section = report.section("cwv")
+    assert section is not None
+    row = section.rows[0]["metrics"][0]
+    row.update(
+        {
+            "p75": 9000.0,
+            "comparison_p75": 2200.0,
+            "previous_p75": 2000.0,
+            "delta": 200.0,
+            "delta_pct": 10.0,
+            "sample": 10,
+            "compared": 8,
+        }
+    )
+    assert "matched current" in render_email_text(report)
+    assert "matched current" in render_html(report)
+    assert "matched current" in render_markdown(report)

@@ -23,11 +23,13 @@ from urllib.parse import urlsplit
 __all__ = [
     "CAVEAT_METRIKA_SESSIONS_NOT_CLICKS",
     "CAVEAT_QUERY_SAMPLING",
+    "CAVEAT_UNKNOWN_PAGE_ORIGIN",
     "CAVEAT_YANDEX_NO_QUERY_PAGE_JOIN",
     "CAVEAT_YANDEX_TOP_3000_QUERIES",
     "EngineSummary",
     "FusionReport",
     "fuse_engines",
+    "normalize_page_origin",
 ]
 
 # Caveat strings are part of the report contract; report builders and skills match on them.
@@ -35,6 +37,7 @@ CAVEAT_QUERY_SAMPLING = "engines use different query sampling; totals are not co
 CAVEAT_YANDEX_NO_QUERY_PAGE_JOIN = "yandex: no query x page join"
 CAVEAT_YANDEX_TOP_3000_QUERIES = "yandex: query report covers only the top 3,000 queries"
 CAVEAT_METRIKA_SESSIONS_NOT_CLICKS = "metrika: sessions, not clicks"
+CAVEAT_UNKNOWN_PAGE_ORIGIN = "originless page paths are source-scoped, not cross-engine joins"
 
 # Stable limitation code (mirrors the provider limitation style; sessions are not clicks).
 SESSIONS_NOT_CLICKS = "sessions_not_clicks"
@@ -70,9 +73,9 @@ class EngineSummary:
 class FusionReport:
     """Per-engine summaries plus the only two honest cross-engine aggregations.
 
-    ``page_totals`` maps a page path (path plus query, e.g. ``/a?x=1``) to the metrics that
-    page actually reported: GSC ``clicks``/``impressions`` and Metrika ``visits``. Absolute GSC
-    URLs are normalised to the same path so one page never appears twice. ``query_totals`` maps
+    ``page_totals`` maps absolute HTTP(S) URL identities or source-scoped originless
+    paths to observed metrics. Relative Metrika paths join only with an explicitly
+    supplied single origin. ``query_totals`` maps
     a query to summed GSC and Yandex clicks/impressions; Yandex contributes only its top 3,000
     queries and never a page dimension. Both mappings are ordered by clicks descending, then
     key ascending.
@@ -89,6 +92,7 @@ def fuse_engines(
     gsc: Sequence[Mapping[str, float | str | None]] = (),
     yandex: Sequence[Mapping[str, float | str | None]] = (),
     metrika: Sequence[Mapping[str, float | str | None]] = (),
+    metrika_origin: str | None = None,
 ) -> FusionReport:
     """Fuse already-normalised provider rows without inventing a query x page join.
 
@@ -140,9 +144,12 @@ def fuse_engines(
             )
         )
 
+    pages = _page_totals(gsc, metrika, metrika_origin=metrika_origin)
+    if any(key.startswith("unknown-origin:") for key in pages):
+        caveats.append(CAVEAT_UNKNOWN_PAGE_ORIGIN)
     return FusionReport(
         engines=tuple(engines),
-        page_totals=_page_totals(gsc, metrika),
+        page_totals=pages,
         query_totals=_query_totals(gsc, yandex),
         caveats=tuple(caveats),
     )
@@ -151,15 +158,19 @@ def fuse_engines(
 def _page_totals(
     gsc: Sequence[_Row],
     metrika: Sequence[_Row],
+    *,
+    metrika_origin: str | None = None,
 ) -> dict[str, dict[str, float]]:
     """Page totals from rows that truly carry a page: GSC pages and Metrika start URLs."""
     totals = _Totals()
     for row in gsc:
-        page = _page_key(_text(row, "page"))
+        page = _page_key(_text(row, "page"), source="gsc")
         totals.add(page, "clicks", _metric(row, "clicks"))
         totals.add(page, "impressions", _metric(row, "impressions"))
     for row in metrika:
-        page = _page_key(_first_text(row, ("page", "startURLPath")))
+        page = _page_key(
+            _first_text(row, ("page", "startURLPath")), source="metrika", origin=metrika_origin
+        )
         totals.add(page, "visits", _metric(row, "visits"))
     return totals.ordered()
 
@@ -303,27 +314,52 @@ def _first_text(row: _Row, keys: tuple[str, ...]) -> str | None:
     return None
 
 
-def _page_key(page: str | None) -> str | None:
-    """Normalise a GSC absolute URL or a Metrika path to one page identity.
+def normalize_page_origin(value: str) -> str:
+    """Validate an explicit HTTP(S) origin, without path, credentials or query."""
+    parts = urlsplit(value)
+    if (
+        parts.scheme.lower() not in {"http", "https"}
+        or not parts.hostname
+        or parts.username is not None
+        or parts.password is not None
+        or parts.path not in {"", "/"}
+        or parts.query
+        or parts.fragment
+        or any(char.isspace() for char in value)
+    ):
+        raise ValueError("expected an absolute HTTP(S) origin")
+    host = parts.hostname.lower()
+    if ":" in host:
+        host = f"[{host}]"
+    port = parts.port
+    scheme = parts.scheme.lower()
+    if port is not None and port != (443 if scheme == "https" else 80):
+        host = f"{host}:{port}"
+    return f"{scheme}://{host}"
 
-    GSC reports ``https://example.com/a?x=1`` while Metrika reports ``/a?x=1``. Keeping both
-    forms would double every page in ``page_totals``, so the key is the path plus query: the
-    scheme and host are dropped (a GSC property is one site) and a bare path gains its
-    leading slash.
-    """
-    if page is None:
+
+def _page_key(page: str | None, *, source: str, origin: str | None = None) -> str | None:
+    """Keep observed URL origin; never infer it from another provider's rows."""
+    if not page:
         return None
     text = page.strip()
-    if not text:
+    try:
+        parts = urlsplit(text)
+        if parts.scheme or parts.netloc:
+            if not parts.scheme or not parts.netloc:
+                return f"unknown-origin:{source}:{text}"
+            absolute_origin = normalize_page_origin(f"{parts.scheme}://{parts.netloc}")
+            path = parts.path or "/"
+            return absolute_origin + path + (f"?{parts.query}" if parts.query else "")
+        if not text or text.startswith("//"):
+            return None
+        path = parts.path if parts.path.startswith("/") else "/" + parts.path
+        suffix = path + (f"?{parts.query}" if parts.query else "")
+        if origin:
+            return normalize_page_origin(origin) + suffix
+        return f"unknown-origin:{source}:{suffix}"
+    except ValueError:
         return None
-    if "://" in text:
-        try:
-            parts = urlsplit(text)
-        except ValueError:
-            return text
-        path = parts.path or "/"
-        return f"{path}?{parts.query}" if parts.query else path
-    return text if text.startswith("/") else f"/{text}"
 
 
 def _as_float(value: object) -> float | None:

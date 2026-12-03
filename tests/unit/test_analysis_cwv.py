@@ -262,3 +262,40 @@ def test_full_core_coverage_is_one() -> None:
 
     assert report.templates[0].coverage == 1.0
     assert {metric.status for metric in report.templates[0].metrics} == {"good"}
+
+
+def test_unmatched_worst_page_cannot_create_false_regression() -> None:
+    report = build_cwv(
+        [
+            _row("/p/1", p75=1800.0, previous=2000.0),
+            _row("/p/2", p75=9000.0),
+        ]
+    )
+    metric = report.templates[0].metrics[0]
+    assert metric.p75 == 9000.0
+    assert metric.comparison_p75 == 1800.0
+    assert metric.previous_p75 == 2000.0
+    assert metric.delta == -200.0
+    assert metric.delta_pct == -10.0
+    assert metric.status == "poor"
+    assert not metric.regressed
+    assert report.regressed_template is None
+    assert metric.to_dict()["comparison_p75"] == 1800.0
+
+
+def test_matched_maxima_compare_same_cohort_not_maximum_individual_delta() -> None:
+    report = build_cwv(
+        [
+            _row("/p/1", p75=2500.0, previous=2000.0),
+            _row("/p/2", p75=3500.0, previous=4000.0),
+            _row("/p/3", p75=7000.0),
+        ]
+    )
+    metric = report.templates[0].metrics[0]
+    assert metric.p75 == 7000.0
+    assert metric.comparison_p75 == 3500.0
+    assert metric.previous_p75 == 4000.0
+    assert metric.delta == -500.0
+    assert metric.delta_pct == -12.5
+    assert metric.compared == 2
+    assert not metric.regressed

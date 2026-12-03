@@ -27,6 +27,8 @@ auth = "keychain"
 host_id = "https:example.com:443"
 
 [providers.yandex_metrika]
+# Optional: set page_origin only for a counter known to cover one origin.
+# page_origin = "https://example.com"
 counter = "123456"
 goals = [1, 2]
 
