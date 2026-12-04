@@ -38,6 +38,10 @@ release, and `0.5.3` the P0 hardening release.
 | `server.json` (MCP Registry) | this repository | `publish-mcp-registry` job, OIDC, automatic after PyPI | $0 |
 | GHCR image (optional) | disabled job in `release.yml` | not enabled | public container package storage/egress free; build minutes still count |
 
+The 0.16.0 source candidate is described in [release notes](releases/0.16.0.md).
+It is not published merely by merging main. The release tag and registry publication
+are separate, gated operations.
+
 ## Versioning policy
 
 Versions follow [Semantic Versioning 2.0.0](https://semver.org/) with the usual pre-1.0 relaxation:

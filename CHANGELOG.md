@@ -3,6 +3,17 @@
 All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning is [SemVer](https://semver.org/).
 
+## [0.16.0] - Unreleased
+
+Source candidate. See [release notes](docs/releases/0.16.0.md); registry publication
+and Desktop pin updates are separate release gates.
+
+* Context-aware immutable GSC collections and weekly provenance, with legacy archive.
+* Durable provider write, quota, item reconciliation and atomic recovery journals.
+* Origin-aware page joins, matched CWV comparisons and explicit issue coverage.
+* Durable SMTP/Telegram report delivery attempts and operator reconciliation.
+* Additive SQLite migrations through schema 12; existing MCP tools remain stable.
+
 ## [0.15.4] - 2026-11-20
 
 Release notes: [`docs/releases/0.15.4.md`](docs/releases/0.15.4.md). Status: **released** (PyPI,

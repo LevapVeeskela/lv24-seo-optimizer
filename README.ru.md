@@ -132,7 +132,7 @@ URL submit и Yandex recrawl подключены,
 
 ## Статус
 
-Бета (v0.15.4). `0.15.4` — текущий релиз (PyPI, npm и MCP Registry, 2026-11-20): порог длины
+Кандидат исходного кода v0.16.0 (пока не опубликован). См. [примечания к релизу](docs/releases/0.16.0.md). Бета. `0.15.4` — текущий релиз (PyPI, npm и MCP Registry, 2026-11-20): порог длины
 title в crawl-правиле настраивается через `crawl.title_max_length` (по умолчанию 60), а
 `crawl.csp_allow_style_attr_inline` (по умолчанию выключен) допускает ровно
 `style-src-attr 'unsafe-inline'` для попапов карты, которые нельзя перевести на nonce;
