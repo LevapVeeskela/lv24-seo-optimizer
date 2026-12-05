@@ -77,7 +77,7 @@ def test_full_page_extracts_every_field() -> None:
     assert page.links == ["https://lv24.by/places/1", "https://example.com/page"]
     assert page.images == [
         {"src": "https://lv24.by/img/minsk.jpg", "alt": "Минск"},
-        {"src": "https://cdn.example.com/x.png", "alt": ""},
+        {"src": "https://cdn.example.com/x.png"},
     ]
     assert "Привет мир!" in page.text
     assert "var x = 1" not in page.text

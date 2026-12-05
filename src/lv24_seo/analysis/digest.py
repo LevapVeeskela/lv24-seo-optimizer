@@ -89,6 +89,7 @@ _RULE_METRICS: dict[str, tuple[str, ...]] = {
     "jsonld-organization-duplicate": _RICH_RESULT,
     "jsonld-event-required": _RICH_RESULT,
     "image-alt-missing": (),
+    "image-loading-conflict": (),
     "html-lang-missing": (),
     "html-lang-mismatch": (),
 }

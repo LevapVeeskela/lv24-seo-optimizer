@@ -287,12 +287,19 @@ class _HtmlParser(HTMLParser):
         elif tag == "img":
             src = _attr(attributes, "src")
             alt = _attr(attributes, "alt")
-            self.images.append(
-                {
-                    "src": _resolve_url(src, self.effective_base) if src else "",
-                    "alt": alt,
-                }
-            )
+            image = {"src": _resolve_url(src, self.effective_base) if src else ""}
+            if "alt" in attributes:
+                image["alt"] = alt
+            # Keep only recognized static hints, not speculative LCP/CLS observations.
+            if not self._suppressed:
+                for name, allowed in (
+                    ("loading", {"lazy", "eager"}),
+                    ("fetchpriority", {"high", "low", "auto"}),
+                ):
+                    value = _attr(attributes, name).lower()
+                    if value in allowed:
+                        image[name] = value
+            self.images.append(image)
             if self._anchor_detail is not None and alt and not self._anchor_detail["image_alt"]:
                 self._anchor_detail["image_alt"] = alt
         elif tag == "h1":
