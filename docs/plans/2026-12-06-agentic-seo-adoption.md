@@ -12,7 +12,7 @@ No upstream installer, dependency or daemon executed; original implementation.
 | Image inventory and loading hints | Partial implementation: missing vs decorative alt and explicit lazy/high-priority conflict; dimensions, formats and asset weight remain candidates. |
 | Schema diff / rich-result guard | Candidate: documented eligibility requirements and regression baseline; no blanket Microdata/RDFa rejection. |
 | Decay, clusters, competitor gaps, orphan pages | Existing evidence-first roadmap: comparable GSC windows, coverage, policy and graph; no scraped SERPs or invented competitors. |
-| CI/GitOps, action plan, HTML/JSON | Existing reports and 0.17 roadmap; baseline and evidence-linked tasks, no live auto-fix. |
+| CI/GitOps, action plan, HTML/JSON | First offline slice: `geo regression` compares fixed single-page crawl-rule counts on two local HTML snapshots; distinct regression/unknown exit codes. Site coverage, SARIF/JUnit and evidence-linked tasks remain planned. |
 | GitHub discoverability | Optional read-only provider, explicit scope and rate limits. |
 | Marketing skills / background service | Selective review; no unrestricted autonomous daemon or paid dependency. |
 
