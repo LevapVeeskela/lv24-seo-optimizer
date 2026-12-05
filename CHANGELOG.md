@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+* Add bounded `geo content` audit for question-heading/adjacent-paragraph pairs, list/table and citation/author markup from a local HTML file or one robots-respecting URL. Source fingerprint and explicit incomplete states; no citation score.
+
 * Add read-only `geo policy` CLI for bounded AI crawler robots policy and optional llms.txt structure observations.
 * Preserve missing versus decorative empty image alt attributes and report explicit conflicting lazy/high-priority image hints as advisory static evidence, not measured LCP.
 

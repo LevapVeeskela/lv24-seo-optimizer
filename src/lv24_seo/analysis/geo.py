@@ -31,7 +31,7 @@ PATHS = ("/", "/llms.txt", "/sitemap.xml")
 MAX_BYTES = 500_000
 
 
-def _same_origin(url: str, origin: str) -> bool:
+def same_origin(url: str, origin: str) -> bool:
     try:
         parts = urlsplit(url)
         return normalize_page_origin(f"{parts.scheme}://{parts.netloc}") == origin
@@ -82,6 +82,24 @@ def _llms(result: FetchResult) -> dict[str, Any]:
     }
 
 
+def observe_robots(origin: str, fetcher: Fetcher) -> tuple[FetchResult, str, str]:
+    """Fetch one same-origin robots policy with conservative unknown states."""
+    robots = fetcher.fetch(
+        origin + "/robots.txt", allow_url=lambda u: same_origin(u, origin), max_bytes=MAX_BYTES
+    )
+    state = _state(robots)
+    body = _text(robots) or ""
+    # A nonempty response with no recognizable robots records may be a soft error.
+    meaningful = [line.split("#", 1)[0].strip() for line in body.splitlines()]
+    if (
+        state == "observed"
+        and any(meaningful)
+        and not re.search(r"(?im)^\s*(?:user-agent|sitemap)\s*:", body)
+    ):
+        state = "unknown"
+    return robots, state, body
+
+
 def inspect_geo(
     site: str, *, fetcher: Fetcher | None = None, strict: bool = False
 ) -> dict[str, Any]:
@@ -96,19 +114,7 @@ def inspect_geo(
         with Fetcher(max_bytes=MAX_BYTES) as owned:
             return inspect_geo(origin, fetcher=owned, strict=strict)
     requests_before = fetcher.request_count
-    robots = fetcher.fetch(
-        origin + "/robots.txt", allow_url=lambda u: _same_origin(u, origin), max_bytes=MAX_BYTES
-    )
-    state = _state(robots)
-    body = _text(robots) or ""
-    # A nonempty response with no recognizable robots records may be a soft error.
-    meaningful = [line.split("#", 1)[0].strip() for line in body.splitlines()]
-    if (
-        state == "observed"
-        and any(meaningful)
-        and not re.search(r"(?im)^\s*(?:user-agent|sitemap)\s*:", body)
-    ):
-        state = "unknown"
+    robots, state, body = observe_robots(origin, fetcher)
     rows = []
     for agent in AGENTS:
         policy = parse_robots(body, user_agent=agent)
@@ -140,7 +146,7 @@ def inspect_geo(
         llms = _llms(
             fetcher.fetch(
                 origin + "/llms.txt",
-                allow_url=lambda u: _same_origin(u, origin) and is_allowed(own, u),
+                allow_url=lambda u: same_origin(u, origin) and is_allowed(own, u),
                 max_bytes=MAX_BYTES,
             )
         )

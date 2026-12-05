@@ -8,7 +8,7 @@ No upstream installer, dependency or daemon executed; original implementation.
 |---|---|
 | Technical crawl, schema, CWV, GSC, indexing | Reuse existing engine. |
 | AI crawler policy and llms.txt | First native slice via Fetcher and CLI envelope. |
-| Answer blocks, citation readiness, E-E-A-T | Candidate: extract structural evidence, no speculative scores; EN/RU/ZH. |
+| Answer blocks, citation readiness, E-E-A-T | Partial: native `geo content` for explicit HTML structure, citation and author declarations; question punctuation in EN/RU/ZH; no speculative scores. Claim/source verification and entity provenance remain candidates. |
 | Image inventory and loading hints | Partial implementation: missing vs decorative alt and explicit lazy/high-priority conflict; dimensions, formats and asset weight remain candidates. |
 | Schema diff / rich-result guard | Candidate: documented eligibility requirements and regression baseline; no blanket Microdata/RDFa rejection. |
 | Decay, clusters, competitor gaps, orphan pages | Existing evidence-first roadmap: comparable GSC windows, coverage, policy and graph; no scraped SERPs or invented competitors. |
@@ -23,5 +23,5 @@ Unknown/blocked evidence stays incomplete; --strict returns exit 5.
 Not a citation guarantee, actual bot receipt, ranking or content quality score.
 No new dependency or database schema.
 
-Image first slice fixes the parser dropping the absent-alt distinction and adds a pure low-severity image-loading-conflict crawl rule. No actual LCP/CLS claim. Remaining slices are planned, not implemented. Future MCP and Desktop integrations must
+Image first slice fixes the parser dropping the absent-alt distinction and adds a pure low-severity image-loading-conflict crawl rule. No actual LCP/CLS claim. Second slice: `geo content --file page.html` or `--url https://example.com/article`. Bounded structural evidence and source fingerprint, no text disclosure, strict unknown handling. No schema or provider write changes. Remaining slices are planned, not implemented. Future MCP and Desktop integrations must
 use the registry, versioned envelopes, generated contracts and the evidence-first roadmap.
