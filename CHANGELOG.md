@@ -12,6 +12,8 @@ All notable changes to this project are documented here. Format follows
 * Add read-only `geo policy` CLI for bounded AI crawler robots policy and optional llms.txt structure observations.
 * Preserve missing versus decorative empty image alt attributes and report explicit conflicting lazy/high-priority image hints as advisory static evidence, not measured LCP.
 
+* Add offline page traffic decline comparison of two immutable final GSC collections, with exact identity and fingerprint checks, matched URLs, explicit coverage, and no inferred zero traffic.
+
 ## [0.16.0] - Unreleased
 
 Source candidate. See [release notes](docs/releases/0.16.0.md); registry publication
