@@ -3277,6 +3277,55 @@ def report_weekly(
     emit(payload, as_json=as_json, lines=_report_lines(payload))
 
 
+@report_app.command("content-decay")
+def report_content_decay(
+    previous: Annotated[str, typer.Option("--previous", help="Previous GSC collection SHA-256.")],
+    current: Annotated[str, typer.Option("--current", help="Current GSC collection SHA-256.")],
+    min_drop_pct: Annotated[float, typer.Option("--min-drop-pct", min=0.01, max=100)] = 20.0,
+    min_previous_clicks: Annotated[int, typer.Option("--min-previous-clicks", min=1)] = 10,
+    min_previous_impressions: Annotated[
+        int, typer.Option("--min-previous-impressions", min=1)
+    ] = 100,
+    limit: Annotated[int, typer.Option("--limit", min=1, max=500)] = 100,
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Compare two saved page-only GSC collections; no provider requests."""
+
+    def action() -> dict[str, Any]:
+        from lv24_seo.analysis.decay import compare_page_collections
+        from lv24_seo.composition import DB_FILENAME
+        from lv24_seo.store.collection_reads import read_collection_pair
+
+        db = data_dir_path(load_config(config_path)) / DB_FILENAME
+        old, new = read_collection_pair(db, previous, current)
+        return compare_page_collections(
+            old,
+            new,
+            min_drop_pct=min_drop_pct,
+            min_previous_clicks=min_previous_clicks,
+            min_previous_impressions=min_previous_impressions,
+            limit=limit,
+            strict=strict,
+        )
+
+    payload = run_envelope(action)
+    data = payload.get("data", {})
+    lines = []
+    if payload["ok"]:
+        lines = [
+            f"Matched pages: {data['counts']['matched']}",
+            f"Observed declines: {payload['meta']['total']}",
+            *[
+                f"{row['page']}: -{row['lost_clicks']} clicks ({row['click_drop_pct']}%)"
+                for row in data["declining_pages"]
+            ],
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
 @report_app.command("delivery-attempts")
 def report_delivery_attempts(
     include_resolved: Annotated[bool, typer.Option("--include-resolved")] = False,
