@@ -553,6 +553,9 @@ not only the provider-lagged traffic window, so a collection is visible in the s
 
 ## Reports
 
+For matched page-level traffic decline from two saved GSC collections, see
+[observed page traffic decline](guides/content-decay.md) (`report content-decay`).
+
 ```bash
 lv24-seo report weekly [--days 7] [--lag-days 2] [--send] [--out reports/] [--strict] [--json]
 ```
