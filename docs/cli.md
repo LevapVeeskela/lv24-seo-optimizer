@@ -61,6 +61,8 @@ checks never change `healthy` or the exit code. See
 
 ```bash
 lv24-seo geo policy --site https://example.com --json --strict
+lv24-seo geo content --file page.html --json --strict
+lv24-seo geo content --url https://example.com/article --json --strict
 ```
 
 Read-only: fixed AI-agent tokens and three paths from the observed robots.txt, plus
@@ -70,6 +72,17 @@ and cross-origin redirects are blocked. Unsupported, unavailable or policy-defer
 observations remain incomplete; strict mode exits 5. This is not a ranking or citation
 prediction. Bot tokens with distinct purposes are not interchangeable. No new MCP tool
 or Desktop command is exposed in this slice.
+
+`geo content` accepts exactly one source: a local UTF-8 HTML file or one absolute HTTP(S)
+page URL. The URL mode uses the existing Fetcher, same-origin redirects, robots policy,
+and address pinning; no links are followed. Both modes cap input at 500,000 bytes.
+The static observer counts question-mark headings, nonempty directly adjacent sibling
+paragraphs, lists, tables, citation elements, explicit footnote reference and author links.
+It returns counts and at most 50 heading-ordinal/answer-length samples, no source text,
+plus source SHA-256 and byte size. Explicitly hidden and selected boilerplate markup is
+excluded; CSS visibility and browser recovery are not evaluated. Unclosed/malformed or
+depth-limited markup produces unknown counts; strict partial results exit 5. The tool does
+not validate claims, source trust, authorship, ranking or actual citation.
 
 ## Authentication
 
