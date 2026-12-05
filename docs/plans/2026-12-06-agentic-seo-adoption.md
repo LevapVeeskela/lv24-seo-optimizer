@@ -10,7 +10,7 @@ No upstream installer, dependency or daemon executed; original implementation.
 | AI crawler policy and llms.txt | First native slice via Fetcher and CLI envelope. |
 | Answer blocks, citation readiness, E-E-A-T | Partial: native `geo content` for explicit HTML structure, citation and author declarations; question punctuation in EN/RU/ZH; no speculative scores. Claim/source verification and entity provenance remain candidates. |
 | Image inventory and loading hints | Partial implementation: missing vs decorative alt and explicit lazy/high-priority conflict; dimensions, formats and asset weight remain candidates. |
-| Schema diff / rich-result guard | Candidate: documented eligibility requirements and regression baseline; no blanket Microdata/RDFa rejection. |
+| Schema diff / rich-result guard | Partial: `geo schema-regression` compares literal supported JSON-LD declarations and existing LV24 field-check counts; unknown on malformed evidence. Current provider eligibility, semantic context expansion, Microdata/RDFa remain separate. |
 | Decay, clusters, competitor gaps, orphan pages | Partial: `report content-decay` compares immutable matched page-only GSC collections; verified identity, equal adjacent windows and explicit provider-limited coverage. Clusters, gaps and graph remain planned. |
 | CI/GitOps, action plan, HTML/JSON | First offline slice: `geo regression` compares fixed single-page crawl-rule counts on two local HTML snapshots; distinct regression/unknown exit codes. Site coverage, SARIF/JUnit and evidence-linked tasks remain planned. |
 | GitHub discoverability | Optional read-only provider, explicit scope and rate limits. |

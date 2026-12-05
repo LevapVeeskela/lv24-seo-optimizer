@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+* Add offline `geo schema-regression` gate for literal JSON-LD declaration losses and increases in incomplete nodes under existing LV24 rules; fail closed on ambiguous evidence.
+
 * Add offline `geo regression` gate for five single-page markup rules over explicit HTML baseline and candidate snapshots, with source hashes, count increases, severity threshold, and separate regression/incomplete exit codes.
 
 * Add bounded `geo content` audit for question-heading/adjacent-paragraph pairs, list/table and citation/author markup from a local HTML file or one robots-respecting URL. Source fingerprint and explicit incomplete states; no citation score.

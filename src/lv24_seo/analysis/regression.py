@@ -65,7 +65,7 @@ class FailOn(StrEnum):
     LOW = "low"
 
 
-class _DocumentGuard(HTMLParser):
+class DocumentGuard(HTMLParser):
     """Conservative explicit-tag preflight, not a standards-validating browser DOM."""
 
     def __init__(self) -> None:
@@ -148,7 +148,7 @@ def _snapshot(raw: bytes) -> _Snapshot:
     except UnicodeError as exc:
         raise SeoError(code=INVALID_INPUT, message="expected UTF-8 HTML snapshots") from exc
     digest = hashlib.sha256(raw).hexdigest()
-    guard = _DocumentGuard()
+    guard = DocumentGuard()
     try:
         guard.feed(html)
         guard.close()
@@ -171,7 +171,7 @@ def _snapshot(raw: bytes) -> _Snapshot:
     return _Snapshot(digest, len(raw), counts)
 
 
-def _read(path: Path) -> bytes:
+def read_html_snapshot(path: Path) -> bytes:
     try:
         if not path.is_file():
             raise SeoError(code=INVALID_INPUT, message="expected a regular HTML snapshot file")
@@ -242,4 +242,6 @@ def compare_html(
 def compare_html_files(
     baseline: Path, candidate: Path, *, fail_on: FailOn = FailOn.MEDIUM
 ) -> dict[str, Any]:
-    return compare_html(_read(baseline), _read(candidate), fail_on=fail_on)
+    return compare_html(
+        read_html_snapshot(baseline), read_html_snapshot(candidate), fail_on=fail_on
+    )

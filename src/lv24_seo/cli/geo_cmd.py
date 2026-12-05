@@ -8,6 +8,7 @@ import typer
 from lv24_seo.analysis.aeo import inspect_content_file, inspect_content_url
 from lv24_seo.analysis.geo import inspect_geo
 from lv24_seo.analysis.regression import FailOn, compare_html_files
+from lv24_seo.analysis.schema_regression import compare_schema_files
 from lv24_seo.cli import emit, run_envelope
 from lv24_seo.core.errors import INVALID_INPUT, SeoError
 
@@ -84,6 +85,31 @@ def regression(
                 f"{row['rule_id']}: {row['baseline_count']} -> {row['candidate_count']}"
                 f" ({row['change']})"
             )
+        lines.extend(payload["meta"]["limitations"])
+        exit_code = payload["meta"]["gate_exit_code"]
+    emit(payload, as_json=as_json, lines=lines, exit_code=exit_code)
+
+
+@geo_app.command("schema-regression")
+def schema_regression(
+    baseline: Annotated[Path, typer.Option("--baseline", help="Baseline UTF-8 HTML file.")],
+    candidate: Annotated[Path, typer.Option("--candidate", help="Candidate UTF-8 HTML file.")],
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Compare literal JSON-LD declarations and existing LV24 rule findings."""
+    payload = run_envelope(lambda: compare_schema_files(baseline, candidate))
+    lines: list[str] = []
+    exit_code: int | None = None
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [f"schema regression gate: {data['state']}"]
+        for row in data["changes"] or []:
+            if row["declaration_loss"] or row["incomplete_increased"]:
+                lines.append(
+                    f"{row['type']}: declared {row['baseline_declared']} -> "
+                    f"{row['candidate_declared']}, incomplete "
+                    f"{row['baseline_incomplete']} -> {row['candidate_incomplete']}"
+                )
         lines.extend(payload["meta"]["limitations"])
         exit_code = payload["meta"]["gate_exit_code"]
     emit(payload, as_json=as_json, lines=lines, exit_code=exit_code)
