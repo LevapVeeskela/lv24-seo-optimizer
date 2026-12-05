@@ -7,6 +7,7 @@ import typer
 
 from lv24_seo.analysis.aeo import inspect_content_file, inspect_content_url
 from lv24_seo.analysis.geo import inspect_geo
+from lv24_seo.analysis.regression import FailOn, compare_html_files
 from lv24_seo.cli import emit, run_envelope
 from lv24_seo.core.errors import INVALID_INPUT, SeoError
 
@@ -62,3 +63,27 @@ def content(
             lines.extend(f"{key}: {value}" for key, value in data["signals"].items())
         lines.extend(payload["meta"]["limitations"])
     emit(payload, as_json=as_json, lines=lines)
+
+
+@geo_app.command("regression")
+def regression(
+    baseline: Annotated[Path, typer.Option("--baseline", help="Baseline UTF-8 HTML file.")],
+    candidate: Annotated[Path, typer.Option("--candidate", help="Candidate UTF-8 HTML file.")],
+    fail_on: Annotated[FailOn, typer.Option("--fail-on")] = FailOn.MEDIUM,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Fail CI on new or increased findings in a fixed local HTML rule profile."""
+    payload = run_envelope(lambda: compare_html_files(baseline, candidate, fail_on=fail_on))
+    lines: list[str] = []
+    exit_code: int | None = None
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [f"regression gate: {data['state']}"]
+        for row in data["changes"] or []:
+            lines.append(
+                f"{row['rule_id']}: {row['baseline_count']} -> {row['candidate_count']}"
+                f" ({row['change']})"
+            )
+        lines.extend(payload["meta"]["limitations"])
+        exit_code = payload["meta"]["gate_exit_code"]
+    emit(payload, as_json=as_json, lines=lines, exit_code=exit_code)
