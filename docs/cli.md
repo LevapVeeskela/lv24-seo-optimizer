@@ -1,8 +1,8 @@
 # CLI reference
 
-The CLI has 25 top-level commands: 18 groups (`auth`, `config`, `gsc`, `yandex`, `metrika`,
+The CLI has 26 top-level commands: 19 groups (`auth`, `config`, `gsc`, `yandex`, `metrika`,
 `sitemap`, `indexnow`, `bing`, `indexing`, `report`, `cwv`, `schedule`, `export`, `logs`, `tasks`,
-`backup`, `portfolio`, `mcp`) and 7 commands (`version`, `doctor`, `init`, `properties`, `stats`,
+`backup`, `portfolio`, `mcp`, `geo`) and 7 commands (`version`, `doctor`, `init`, `properties`, `stats`,
 `crawl`, `install`).
 
 Every read/report command supports `--json` (machine output) and a stable exit code; commands that
@@ -23,7 +23,7 @@ stdout; no ANSI colours.
 `metrika pages|goals|queries|devices|countries|engagement|bytime`,
 `bing pages`, `bing traffic`, `bing crawl`, `bing urlinfo`, `bing children`, `bing users`,
 `bing sites`, `bing joins`, `bing quota`, `bing sitemaps`, `bing issues`, `crawl`,
-`report weekly`, `report diff`). It always sets `meta.strict: true`;
+`report weekly`, `report diff`, `geo policy`). It always sets `meta.strict: true`;
 when the payload is also truncated, the command exits `5` and `meta.limitations` explains what is
 missing (a generic `truncated: …` note is added when the provider did not name a limitation).
 Complete data still exits `0`, and without `--strict` truncation stays `meta.truncated` with exit
@@ -56,6 +56,20 @@ directory returns `ok: false` with `meta.healthy: false` and exit `1`, instead o
 or `oauth_ready`. A missing app is a warning with the registration link, not a crash: these
 checks never change `healthy` or the exit code. See
 [OAuth connectors](auth.md#readiness-diagnostics) for every code and its fix.
+
+## GEO policy observations (development)
+
+```bash
+lv24-seo geo policy --site https://example.com --json --strict
+```
+
+Read-only: fixed AI-agent tokens and three paths from the observed robots.txt, plus
+optional llms.txt structural counts. Does not impersonate bots, follow document links,
+contact providers, or write a workspace. The origin must be explicit; private addresses
+and cross-origin redirects are blocked. Unsupported, unavailable or policy-deferred
+observations remain incomplete; strict mode exits 5. This is not a ranking or citation
+prediction. Bot tokens with distinct purposes are not interchangeable. No new MCP tool
+or Desktop command is exposed in this slice.
 
 ## Authentication
 

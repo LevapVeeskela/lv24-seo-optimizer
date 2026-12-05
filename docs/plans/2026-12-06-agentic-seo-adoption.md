@@ -1,0 +1,27 @@
+# Agentic SEO: source review and native integration
+
+Reference: https://github.com/dalroot/agentic-seo/tree/076298081f5d922add5ca96eb87dd1f733072c2a
+MIT license, copyright 2026 dalroot. Checkout stored outside engine in sibling ideas/agentic-seo.
+No upstream installer, dependency or daemon executed; original implementation.
+
+| Capability | LV24 disposition |
+|---|---|
+| Technical crawl, schema, CWV, GSC, indexing | Reuse existing engine. |
+| AI crawler policy and llms.txt | First native slice via Fetcher and CLI envelope. |
+| Answer blocks, citation readiness, E-E-A-T | Candidate: extract structural evidence, no speculative scores; EN/RU/ZH. |
+| Image inventory and loading hints | Partial implementation: missing vs decorative alt and explicit lazy/high-priority conflict; dimensions, formats and asset weight remain candidates. |
+| Schema diff / rich-result guard | Candidate: documented eligibility requirements and regression baseline; no blanket Microdata/RDFa rejection. |
+| Decay, clusters, competitor gaps, orphan pages | Existing evidence-first roadmap: comparable GSC windows, coverage, policy and graph; no scraped SERPs or invented competitors. |
+| CI/GitOps, action plan, HTML/JSON | Existing reports and 0.17 roadmap; baseline and evidence-linked tasks, no live auto-fix. |
+| GitHub discoverability | Optional read-only provider, explicit scope and rate limits. |
+| Marketing skills / background service | Selective review; no unrestricted autonomous daemon or paid dependency. |
+
+First slice: `lv24-seo geo policy --site https://example.com --json`.
+Fixed set of 13 tokens and three paths; optional llms.txt heading, section and link counts.
+Respects own crawler policy, same-origin redirects and existing SSRF guards.
+Unknown/blocked evidence stays incomplete; --strict returns exit 5.
+Not a citation guarantee, actual bot receipt, ranking or content quality score.
+No new dependency or database schema.
+
+Image first slice fixes the parser dropping the absent-alt distinction and adds a pure low-severity image-loading-conflict crawl rule. No actual LCP/CLS claim. Remaining slices are planned, not implemented. Future MCP and Desktop integrations must
+use the registry, versioned envelopes, generated contracts and the evidence-first roadmap.

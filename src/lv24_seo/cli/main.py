@@ -38,6 +38,7 @@ from lv24_seo.automation.scheduler import uninstall as uninstall_schedule
 from lv24_seo.cli import configure_stdio, emit, run_envelope, tool_version
 from lv24_seo.cli.auth import auth_app
 from lv24_seo.cli.backup_cmd import backup_app
+from lv24_seo.cli.geo_cmd import geo_app
 from lv24_seo.cli.logs_cmd import logs_app
 from lv24_seo.cli.portfolio_cmd import portfolio_app
 from lv24_seo.cli.tasks_cmd import tasks_app
@@ -129,6 +130,7 @@ export_app = typer.Typer(
 )
 
 app.add_typer(auth_app, name="auth", help="Manage provider tokens.")
+app.add_typer(geo_app, name="geo", help="Observe AI crawler policies.")
 app.add_typer(config_app, name="config", help="Inspect configuration.")
 app.add_typer(gsc_app, name="gsc", help="Google Search Console.")
 app.add_typer(yandex_app, name="yandex", help="Yandex Webmaster.")

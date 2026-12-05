@@ -7,10 +7,10 @@
 ## Surface
 
 - Engine source candidate `lv24-seo 0.16.0` (not yet published); last published 0.15.4 (2026-11-20): 6 provider
-  adapters (GSC, Yandex Webmaster, Yandex Metrika, Bing/IndexNow, CrUX, PSI) plus a 34-rule crawl.
+  adapters (GSC, Yandex Webmaster, Yandex Metrika, Bing/IndexNow, CrUX, PSI) plus a 35-rule crawl.
   Yandex Metrika is a separate `metrika` auth provider (`yandex_metrika_token`), not the Webmaster
   token.
-- CLI: 25 top-level commands (18 groups + 7 commands), every command with `--json`.
+- CLI: 26 top-level commands (19 groups + 7 commands), every command with `--json`.
 - Metrika reads: `lv24-seo metrika pages|goals|queries|devices|countries|engagement|bytime` are
   organic-only (`filters=ym:s:lastTrafficSource=='organic'`) and read-only. `stats` and the weekly
   digest expose `organic_visits`/`organic_users` and `all_visits`/`all_users` separately; goals come

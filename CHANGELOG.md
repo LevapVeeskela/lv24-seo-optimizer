@@ -3,6 +3,11 @@
 All notable changes to this project are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning is [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+* Add read-only `geo policy` CLI for bounded AI crawler robots policy and optional llms.txt structure observations.
+* Preserve missing versus decorative empty image alt attributes and report explicit conflicting lazy/high-priority image hints as advisory static evidence, not measured LCP.
+
 ## [0.16.0] - Unreleased
 
 Source candidate. See [release notes](docs/releases/0.16.0.md); registry publication
