@@ -12,12 +12,13 @@ from lv24_seo.core.errors import SeoError
 
 
 def document(
-    *, title="<title>Example</title>", description='<meta name="description" content="Example">',
+    *,
+    title="<title>Example</title>",
+    description='<meta name="description" content="Example">',
     body="<h1>Example</h1>",
 ):
     return (
-        f"<!doctype html><html><head>{title}{description}</head>"
-        f"<body>{body}</body></html>"
+        f"<!doctype html><html><head>{title}{description}</head><body>{body}</body></html>"
     ).encode()
 
 
@@ -49,9 +50,9 @@ def test_increased_counts_and_reduced_counts():
     improved = compare_html(new, old)
     assert improved["data"]["state"] == "passed"
     assert improved["data"]["blocking_rules"] == []
-    assert {r["rule_id"]: r for r in improved["data"]["changes"]}[
-        "image-alt-missing"
-    ]["change"] == "reduced"
+    assert {r["rule_id"]: r for r in improved["data"]["changes"]}["image-alt-missing"][
+        "change"
+    ] == "reduced"
 
 
 def test_low_severity_threshold():
@@ -107,9 +108,7 @@ def test_cli_exit_codes_and_json(tmp_path):
     old, new = tmp_path / "old.html", tmp_path / "new.html"
     old.write_bytes(document())
     runner = CliRunner()
-    args = [
-        "geo", "regression", "--baseline", str(old), "--candidate", str(new), "--json"
-    ]
+    args = ["geo", "regression", "--baseline", str(old), "--candidate", str(new), "--json"]
     for body, code, state in (
         (document(), 0, "passed"),
         (document(title=""), 6, "failed"),

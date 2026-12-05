@@ -39,8 +39,20 @@ _RULES: tuple[tuple[Rule, str | None], ...] = (
 _SEVERITY_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 _VOID = frozenset(
     {
-        "area", "base", "br", "col", "embed", "hr", "img", "input",
-        "link", "meta", "param", "source", "track", "wbr",
+        "area",
+        "base",
+        "br",
+        "col",
+        "embed",
+        "hr",
+        "img",
+        "input",
+        "link",
+        "meta",
+        "param",
+        "source",
+        "track",
+        "wbr",
     }
 )
 
@@ -153,8 +165,8 @@ def _snapshot(raw: bytes) -> _Snapshot:
     counts: dict[str, int] = {}
     for rule, key in _RULES:
         issues = rule.run(ctx)
-        counts[rule.id] = len(issues) if key is None else sum(
-            int(issue.detail[key]) for issue in issues
+        counts[rule.id] = (
+            len(issues) if key is None else sum(int(issue.detail[key]) for issue in issues)
         )
     return _Snapshot(digest, len(raw), counts)
 
@@ -222,12 +234,8 @@ def compare_html(
         )
         if increased and _SEVERITY_RANK[rule.severity] <= threshold:
             blocking.append(rule.id)
-    data.update(
-        state="failed" if blocking else "passed", changes=changes, blocking_rules=blocking
-    )
-    meta.update(
-        truncated=False, complete=True, gate_exit_code=EXIT_REGRESSION if blocking else 0
-    )
+    data.update(state="failed" if blocking else "passed", changes=changes, blocking_rules=blocking)
+    meta.update(truncated=False, complete=True, gate_exit_code=EXIT_REGRESSION if blocking else 0)
     return partial(data, meta=meta, limitations=limitations, strict=True)
 
 
