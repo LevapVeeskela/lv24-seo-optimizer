@@ -105,3 +105,38 @@ Before claiming done:
 - Provider capability matrix: `docs/data-sources.md` — update it in the same PR that touches a provider.
 - Brain project: `lv24-seo-optimizer` — record durable decisions and handoffs there (`brain open`,
   `brain decision`, `brain handoff`). Never store tokens or provider data.
+
+
+## Mandatory post-release rollout (owner rule, 2026-12-04)
+
+Scope: personal LV24 projects with deployed or locally installed components. Corporate
+projects retain their own release approval and deployment policies. Publishing a tag,
+merging main, or passing CI is not the definition of a completed release.
+
+- Inventory the actual authorized server and local installations before rollout: service
+  names, installed versions, executable paths, release artifacts, storage/schema, scheduler
+  and dependencies. Use the documented deployment route; never guess a host, SSH target
+  or service. If a target does not exist, record N/A with evidence.
+- After the release and required approvals, deploy the exact verified released version to
+  the server and to local installed instances (including applicable MCP hosts, scheduled
+  jobs, Desktop and bundled engine). Rebuild/redeploy dependent components when their
+  versioned contracts or bundled runtime change. A source checkout update is not an upgrade
+  of an installed runtime. Prefer a staged rollout, server first when compatible, then local.
+- Before replacing a running version, preserve a verified backup of configuration and
+  persistent state, a rollback artifact and the current version. Stop relevant writers
+  before migrations; follow migration and compatibility rules. Never downgrade a migrated
+  database in place. Respect owner gates, access controls, maintenance windows and approval
+  requirements; this policy is not permission to bypass them or perform provider writes.
+- Restart or reload the exact affected services/processes using their supported mechanism.
+  Verify the effective running version/build (not just the package or tag), service health,
+  logs, read-only smoke checks, scheduler/MCP connectivity and data/schema integrity on
+  each applicable target. Use isolated synthetic tests for write paths. Confirm no duplicate
+  workers or accidental replays. Roll back safely on failure or stop with a clear blocker.
+- Record server and local results separately in Brain and the final handoff: release/tag/SHA,
+  target, previous/current runtime versions, backup/rollback reference, restart, health,
+  smoke-test results, timestamp and any blockers (no secrets or customer data). Do not say
+  "release complete" until both applicable targets are updated, restarted and verified;
+  distinguish published, deployed, verified and blocked. If access/approval is missing,
+  record the exact remaining action and owner rather than claiming success.
+- Keep main synchronized; remove only merged, verified temporary branches/worktrees.
+  Preserve unmerged work, recovery evidence and backups.
