@@ -242,6 +242,38 @@
       }
     },
     {
+      "name": "seo_evidence_analysis",
+      "title": "Analyze SEO evidence",
+      "description": "Inspect GEO, HTML, regression, topic manifests or saved GSC decay evidence.",
+      "kind": "read",
+      "writes_local_state": false,
+      "providers": [],
+      "inputs": {
+        "mode": "policy|content|html_regression|schema_regression|clusters|topics|decay",
+        "url": "policy origin or content page URL",
+        "html": "inline UTF-8 content HTML (max 500000 bytes)",
+        "baseline_html": "inline regression baseline (max 500000 bytes)",
+        "candidate_html": "inline regression candidate (max 500000 bytes)",
+        "manifest": "cluster or topic object (canonical JSON max 2000000 bytes)",
+        "previous": "previous stored GSC collection SHA-256 (decay)",
+        "current": "current stored GSC collection SHA-256 (decay)",
+        "strict": "flag incomplete evidence (default false)",
+        "fail_on": "html_regression severity high|medium|low (default medium)"
+      },
+      "returns": "Mode-specific evidence envelope: state, limitations and gate_exit_code.",
+      "limitations": [
+        "no arbitrary local file paths, provider writes, or database migrations",
+        "URL modes use existing bounded Fetcher and robots/same-origin guards",
+        "decay requires an existing workspace store and uses default thresholds",
+        "no ranking, citation, site-wide coverage or semantic equivalence claims"
+      ],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
       "name": "seo_recrawl_request",
       "title": "Request recrawl (write)",
       "description": "Queue URLs for Yandex recrawl within the daily quota.",

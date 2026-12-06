@@ -39,6 +39,7 @@ from mcp.types import CallToolResult, TextContent
 from lv24_seo.analysis.indexing import triage
 from lv24_seo.analysis.logs import analyze_log_file
 from lv24_seo.analysis.opportunities import find_opportunities
+from lv24_seo.analysis.regression import FailOn
 from lv24_seo.core.envelope import fail, ok
 from lv24_seo.core.errors import (
     CONFIRM_REQUIRED,
@@ -51,6 +52,7 @@ from lv24_seo.core.errors import (
 from lv24_seo.core.timeutil import compare_period
 from lv24_seo.core.write_gate import WRITE_SECRET_ENV, WriteGate, WritePlan
 from lv24_seo.core.write_gate import plan_hash as write_plan_hash
+from lv24_seo.mcp.evidence import AuditMode, run_evidence_analysis
 from lv24_seo.report.models import Report, ReportSection
 from lv24_seo.report.render import render_markdown
 
@@ -1029,6 +1031,51 @@ def build_log_analysis(state: ToolState) -> Callable[..., CallToolResult]:
     return seo_log_analysis
 
 
+def build_evidence_analysis(state: ToolState) -> Callable[..., CallToolResult]:
+    """Stateless analysis; the decay mode opens its own read-only connection."""
+    from pathlib import Path
+
+    from lv24_seo.store import Store
+
+    store = state.write_ledger()
+    db_path = (
+        Path(store.path).resolve()
+        if isinstance(store, Store) and not store.path.startswith((":memory:", "file:"))
+        else None
+    )
+
+    def seo_evidence_analysis(
+        mode: AuditMode,
+        url: str | None = None,
+        html: str | None = None,
+        baseline_html: str | None = None,
+        candidate_html: str | None = None,
+        manifest: dict[str, Any] | None = None,
+        previous: str | None = None,
+        current: str | None = None,
+        strict: bool = False,
+        fail_on: FailOn = FailOn.MEDIUM,
+    ) -> CallToolResult:
+        return respond(
+            "seo_evidence_analysis",
+            lambda: run_evidence_analysis(
+                mode,
+                url=url,
+                html=html,
+                baseline_html=baseline_html,
+                candidate_html=candidate_html,
+                manifest=manifest,
+                previous=previous,
+                current=current,
+                strict=strict,
+                fail_on=fail_on,
+                db_path=db_path,
+            ),
+        )
+
+    return seo_evidence_analysis
+
+
 # -- write tools -----------------------------------------------------------------------------
 
 
@@ -1340,6 +1387,7 @@ TOOL_BUILDERS: dict[str, ToolBuilder] = {
     "seo_indexing_triage": build_indexing_triage,
     "seo_log_analysis": build_log_analysis,
     "seo_opportunities": build_opportunities,
+    "seo_evidence_analysis": build_evidence_analysis,
     "seo_recrawl_request": build_recrawl_request,
     "seo_sitemap_submit": build_sitemap_submit,
 }
