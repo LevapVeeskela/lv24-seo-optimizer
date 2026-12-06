@@ -2038,9 +2038,7 @@ def test_crawl_observations_opt_in(monkeypatch: pytest.MonkeyPatch) -> None:
     service = SeoService(_config(), secrets=_secrets())
     normal = service.crawl_and_store(start_url=BASE_URL, max_urls=5)
     assert "observations" not in normal["data"]
-    exported = service.crawl_and_store(
-        start_url=BASE_URL, max_urls=5, include_observations=True
-    )
+    exported = service.crawl_and_store(start_url=BASE_URL, max_urls=5, include_observations=True)
     evidence = exported["data"]["observations"]
     assert evidence["profile"] == "crawl_observations_v1"
     rows = {row["url"]: row for row in evidence["pages"]}

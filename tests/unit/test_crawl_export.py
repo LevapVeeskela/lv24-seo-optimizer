@@ -22,8 +22,12 @@ def test_current_observations_and_unvisited_sitemap():
     result = export_observations(
         SITE,
         [
-            page("/", title="Home", headings=[{"level": 2, "text": "Technical SEO"}],
-                 links=[SITE + "/a#x", SITE + "/a#y"]),
+            page(
+                "/",
+                title="Home",
+                headings=[{"level": 2, "text": "Technical SEO"}],
+                links=[SITE + "/a#x", SITE + "/a#y"],
+            ),
             page("/blocked", error="robots_blocked", status=0),
             page("/redirect", final_url=SITE + "/a"),
             page("/a"),

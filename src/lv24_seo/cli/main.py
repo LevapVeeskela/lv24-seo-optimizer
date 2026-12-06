@@ -3229,7 +3229,7 @@ def crawl(
     config_path: Annotated[
         Path | None, typer.Option("--config", help="Config file to use.")
     ] = None,
-    observations: Annotated[bool, typer.Option("--observations", help="Include crawl evidence.")] = False,
+    observations: Annotated[bool, typer.Option("--observations")] = False,
     as_json: Annotated[
         bool, typer.Option("--json", help="Machine-readable envelope output.")
     ] = False,
@@ -3238,7 +3238,9 @@ def crawl(
     payload = _run(
         config_path,
         lambda service, config: service.crawl_and_store(
-            start_url=start, max_urls=max_urls, **({"include_observations": True} if observations else {})
+            start_url=start,
+            max_urls=max_urls,
+            **({"include_observations": True} if observations else {}),
         ),
         persist=True,
         strict=strict,

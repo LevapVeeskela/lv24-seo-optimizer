@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 from typing import Any
@@ -83,16 +84,12 @@ def export_observations(
                     item.get("text") for item in page.headings if item.get("level") in (1, 2, 3)
                 ]
                 if len(headings) <= MAX_HEADINGS:
-                    try:
-                        # Validate against the downstream topic profile without changing text.
+                    # Validate against the downstream topic profile without changing text.
+                    with contextlib.suppress(SeoError):
                         row["headings"] = [h for h in headings if _phrase(h)]
-                    except SeoError:
-                        pass
                 if len(page.links) <= MAX_LINKS_PER_PAGE:
-                    try:
+                    with contextlib.suppress(SeoError):
                         row["links"] = sorted({_url(link)[0] for link in page.links})
-                    except SeoError:
-                        pass
                 if row["headings"] is None or row["links"] is None:
                     row["state"] = "partial"
         size = len(_encoded(row)) + 1
