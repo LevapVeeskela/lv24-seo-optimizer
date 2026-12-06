@@ -2,7 +2,7 @@
 
 ## Start here
 
-1. `README.md` — product, quick start, status (source candidate `0.16.0`; published `0.15.4`).
+1. `README.md` — product, quick start, status (source candidate `0.17.0`; published engine `0.16.0`).
 2. `docs/ARCHITECTURE.md` — layers, provider envelope, schema v12, report/delivery, release gates.
 3. `docs/README.md` — doc map; `docs/architecture/` — four diagrams and their `.mmd` sources.
 4. Code entry points: `src/lv24_seo/cli/main.py`, `src/lv24_seo/mcp/registry.py` (tool metadata
@@ -24,7 +24,7 @@ Cursor, Gemini, Aider). `CLAUDE.md` is a pointer to this file — never let the 
 | Surface | Entry point | Contract |
 |---|---|---|
 | CLI | `src/lv24_seo/cli/` | every command supports `--json`, returns `{ok,data,meta,warnings}`, stable exit codes |
-| MCP server | `src/lv24_seo/mcp/` | 12 stable tools, read-only by default, `structuredContent` + text fallback |
+| MCP server | `src/lv24_seo/mcp/` | 13 stable tools, read-only by default, `structuredContent` + text fallback |
 | Skills | `skills/*/SKILL.md` | canonical skill, installed anywhere via `lv24-seo export skills` (editor mirrors planned) |
 | Automation | `src/lv24_seo/automation/` | cron / systemd / Task Scheduler generators, email + Telegram delivery |
 

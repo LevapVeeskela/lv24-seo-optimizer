@@ -5,6 +5,10 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.17.0] - Unreleased
+
+Source candidate. See [release notes](docs/releases/0.17.0.md).
+
 * Add explicit CLI-only loopback embedding inference for version 1 topic inventories (LM Studio-compatible endpoint), with bounded batches and fail-closed validation.
 
 * Add opt-in version 2 topic manifests for bounded offline supplied-embedding cosine clustering; preserve lexical competitor gap evidence and v1 compatibility.
@@ -28,10 +32,9 @@ All notable changes to this project are documented here. Format follows
 
 * Add offline page traffic decline comparison of two immutable final GSC collections, with exact identity and fingerprint checks, matched URLs, explicit coverage, and no inferred zero traffic.
 
-## [0.16.0] - Unreleased
+## [0.16.0] - 2026-12-04
 
-Source candidate. See [release notes](docs/releases/0.16.0.md); registry publication
-and Desktop pin updates are separate release gates.
+Published engine. See [release notes](docs/releases/0.16.0.md). Desktop pin updates are separate release gates.
 
 * Context-aware immutable GSC collections and weekly provenance, with legacy archive.
 * Durable provider write, quota, item reconciliation and atomic recovery journals.

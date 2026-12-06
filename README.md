@@ -31,8 +31,8 @@ Metrika, Bing, CrUX and your own crawl into one local history — then read it a
 
 | Item | Value |
 |---|---|
-| Version | Source candidate `0.16.0`; published `0.15.4` (2026-11-20) |
-| Ship state | Beta; 0.16.0 candidate is not yet published; [release notes](docs/releases/0.16.0.md) |
+| Version | Source candidate `0.17.0`; published engine `0.16.0` (2026-12-04) |
+| Ship state | Beta; 0.17.0 candidate is not yet published; [release notes](docs/releases/0.17.0.md) |
 | Visibility | public, Apache-2.0 |
 | Repo | <https://github.com/LevapVeeskela/lv24-seo-optimizer> |
 | Prod | none — local tool; documentation at <https://seo.lv24.by/> |
