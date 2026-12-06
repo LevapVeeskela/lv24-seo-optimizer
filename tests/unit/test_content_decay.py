@@ -1,5 +1,7 @@
 """Content decay compares immutable exact page observations, never inferred zeros."""
 
+import json
+import sqlite3
 from datetime import date
 from pathlib import Path
 
@@ -11,7 +13,7 @@ from lv24_seo.cli.main import app
 from lv24_seo.core.envelope import envelope_exit_code
 from lv24_seo.core.errors import SeoError
 from lv24_seo.store import Store
-from lv24_seo.store.collection_reads import read_collection_pair
+from lv24_seo.store.collection_reads import list_page_collection_metadata, read_collection_pair
 from lv24_seo.store.datasets import DatasetIdentity
 
 SITE = "https://example.com"
@@ -208,3 +210,109 @@ def test_metadata_timestamp_and_full_cap_cannot_be_mislabeled(tmp_path):
     old, new = read_collection_pair(db, p, c)
     with pytest.raises(SeoError, match="row cap"):
         compare_page_collections(old, new)
+
+
+def test_catalog_filters_and_paginates_metadata(tmp_path: Path):
+    db = tmp_path / "seo.sqlite3"
+    config = tmp_path / "seo.toml"
+    config.write_text('[storage]\ndata_dir = "."\n', encoding="utf-8")
+    with Store(db) as store:
+        old = record(store, [row("/a", 100)])
+        new = record(store, [row("/a", 80)], current=True)
+        record(store, [row("/a", 80)], identity=DatasetIdentity.gsc(PROPERTY, ("query", "page")))
+        record(
+            store,
+            [row("/a", 80)],
+            identity=DatasetIdentity.gsc(PROPERTY, ("page",), data_state="all"),
+        )
+        record(store, [row("/a", 80)], aggregation="byProperty")
+        record(store, [row("/a", 80)], sampled=True)
+    original = db.read_bytes()
+    args = ["report", "collections", "--config", str(config), "--limit", "1", "--strict", "--json"]
+    runner = CliRunner()
+    first = runner.invoke(app, args)
+    assert first.exit_code == 5, first.stdout
+    envelope = json.loads(first.stdout)
+    assert envelope["meta"]["total"] == 2
+    assert envelope["meta"]["truncated"] is True
+    item = envelope["data"]["collections"][0]
+    assert item["collection_id"] in {old, new}
+    assert item["row_cap"] == 100
+    assert "rows" not in item and "metadata" not in item and "identity" not in item
+    second = runner.invoke(app, [*args, "--offset", "1"])
+    assert second.exit_code == 0, second.stdout
+    assert (
+        json.loads(second.stdout)["data"]["collections"][0]["collection_id"]
+        == ({old, new} - {item["collection_id"]}).pop()
+    )
+    assert db.read_bytes() == original
+
+
+def test_catalog_missing_database_is_not_empty(tmp_path: Path):
+    config = tmp_path / "seo.toml"
+    config.write_text('[storage]\ndata_dir = "."\n', encoding="utf-8")
+    result = CliRunner().invoke(app, ["report", "collections", "--config", str(config), "--json"])
+    assert result.exit_code == 2
+    assert json.loads(result.stdout)["ok"] is False
+    assert not (tmp_path / "seo.sqlite3").exists()
+
+
+def test_catalog_never_reads_metric_rows_and_is_read_only(tmp_path, monkeypatch):
+    db = tmp_path / "seo.sqlite3"
+    with Store(db) as store:
+        collection_id = record(store, [row("/a", 100)])
+    original = db.read_bytes()
+    connect = sqlite3.connect
+    denied = []
+
+    def guarded_connect(*args, **kwargs):
+        assert args[0].endswith("?mode=ro")
+        conn = connect(*args, **kwargs)
+
+        def authorize(action, table, column, database, trigger):
+            if action == sqlite3.SQLITE_READ and column == "rows_json":
+                denied.append(column)
+                return sqlite3.SQLITE_DENY
+            return sqlite3.SQLITE_OK
+
+        conn.set_authorizer(authorize)
+        return conn
+
+    monkeypatch.setattr(sqlite3, "connect", guarded_connect)
+    result = list_page_collection_metadata(db)
+    assert result["data"]["collections"][0]["collection_id"] == collection_id
+    assert not denied
+    assert db.read_bytes() == original
+
+
+def test_catalog_old_schema_and_corrupt_metadata_are_unavailable(tmp_path):
+    db = tmp_path / "old.sqlite3"
+    conn = sqlite3.connect(db)
+    conn.execute("CREATE TABLE legacy (id INTEGER)")
+    conn.close()
+    before = db.read_bytes()
+    with pytest.raises(SeoError, match="cannot read GSC collection catalog"):
+        list_page_collection_metadata(db)
+    assert db.read_bytes() == before
+    db = tmp_path / "new.sqlite3"
+    with Store(db) as store:
+        record(store, [row("/a", 100)])
+        store.conn.execute("UPDATE gsc_collections SET metadata_json = ?", ("not JSON",))
+        store.conn.commit()
+    with pytest.raises(SeoError, match="cannot read GSC collection catalog"):
+        list_page_collection_metadata(db)
+
+
+def test_catalog_empty_and_offset_are_explicit(tmp_path):
+    db = tmp_path / "seo.sqlite3"
+    with Store(db):
+        pass
+    result = list_page_collection_metadata(db, offset=5, strict=True)
+    assert result["data"] == {"collections": [], "offset": 5}
+    assert result["meta"]["total"] == 0
+    assert result["meta"]["complete"] is False
+    assert envelope_exit_code(result) == 0
+    with pytest.raises(SeoError, match="pagination"):
+        list_page_collection_metadata(db, limit=501)
+    with pytest.raises(SeoError, match="pagination"):
+        list_page_collection_metadata(db, offset=-1)

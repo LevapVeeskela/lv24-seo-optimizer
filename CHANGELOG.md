@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+* Add read-only paginated `report collections` for discovering stored page-only final GSC metadata candidates before content decay comparison. No provider requests, schema migration or metric-row reads.
+
 ## [0.17.0] - Unreleased
 
 Source candidate. See [release notes](docs/releases/0.17.0.md).

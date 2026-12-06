@@ -3282,6 +3282,37 @@ def report_weekly(
     emit(payload, as_json=as_json, lines=_report_lines(payload))
 
 
+@report_app.command("collections")
+def report_collections(
+    limit: Annotated[int, typer.Option("--limit", min=1, max=500)] = 100,
+    offset: Annotated[int, typer.Option("--offset", min=0, max=1_000_000)] = 0,
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """List stored page-only GSC collection IDs without reading metrics or fetching providers."""
+
+    def action() -> dict[str, Any]:
+        from lv24_seo.composition import DB_FILENAME
+        from lv24_seo.store.collection_reads import list_page_collection_metadata
+
+        db = data_dir_path(load_config(config_path)) / DB_FILENAME
+        return list_page_collection_metadata(db, limit=limit, offset=offset, strict=strict)
+
+    payload = run_envelope(action)
+    lines = []
+    if payload["ok"]:
+        lines = [
+            f"Stored metadata candidates: {payload['meta']['total']}",
+            *[
+                f"{row['collection_id']}  {row['start']}..{row['end']}  {row['coverage']}"
+                for row in payload["data"]["collections"]
+            ],
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
 @report_app.command("content-decay")
 def report_content_decay(
     previous: Annotated[str, typer.Option("--previous", help="Previous GSC collection SHA-256.")],

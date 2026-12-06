@@ -563,6 +563,9 @@ not only the provider-lagged traffic window, so a collection is visible in the s
 
 For matched page-level traffic decline from two saved GSC collections, see
 [observed page traffic decline](guides/content-decay.md) (`report content-decay`).
+Use `report collections --limit 100 --offset 0 --strict --json` to discover stored candidate IDs
+without loading metric rows or fetching providers. The catalog is metadata-only, not a validity
+certificate for a collection or pair.
 
 ```bash
 lv24-seo report weekly [--days 7] [--lag-days 2] [--send] [--out reports/] [--strict] [--json]
