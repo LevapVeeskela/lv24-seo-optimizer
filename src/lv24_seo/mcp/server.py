@@ -1,6 +1,6 @@
 """MCP server assembly and transports (Wave 7, WP7.1 / WP7.4).
 
-The server surface is deliberately small: twelve tools from
+The server surface is deliberately small: thirteen tools from
 :data:`lv24_seo.mcp.registry.TOOLS`, three resources and three prompts. Tool
 implementations live in :mod:`lv24_seo.mcp.tools`; this module only registers them,
 adds resources/prompts and runs a transport.
@@ -74,7 +74,8 @@ _INSTRUCTIONS = (
     "lv24-seo is a free-first SEO control plane. Start with `seo_weekly_report` for a broad "
     "review, then use the focused read tools; `seo_report_diff` compares two stored weekly "
     "snapshots without provider calls and `seo_log_analysis` rolls up one local nginx JSON "
-    "access log. Every response is a JSON envelope: check `ok`, "
+    "access log. `seo_evidence_analysis` provides bounded GEO and offline evidence audits. "
+    "Every response is a JSON envelope: check `ok`, "
     "`meta.truncated`, `meta.data_age_days` and `warnings` before drawing conclusions. "
     "The two write tools are disabled unless the caller explicitly passes `allow_write=true`. "
     "CLI runs and MCP sessions share one SQLite history when the workspace is initialised "
@@ -162,11 +163,14 @@ def _register_tools(server: McpServer, state: ToolState) -> None:
 
     for spec in TOOLS:
         tool = TOOL_BUILDERS[spec.name](state)
-        wrapped = (
-            _offload_tool(tool, timeout=CRAWL_TIMEOUT_SECONDS)
-            if spec.name in OFFLOAD_TOOLS and state.crawl_workspace is not None
-            else _owner_loop_tool(tool)
-        )
+        if spec.name == "seo_evidence_analysis":
+            wrapped = _offload_tool(tool, timeout=60.0, next_action="retry with smaller evidence")
+        else:
+            wrapped = (
+                _offload_tool(tool, timeout=CRAWL_TIMEOUT_SECONDS)
+                if spec.name in OFFLOAD_TOOLS and state.crawl_workspace is not None
+                else _owner_loop_tool(tool)
+            )
         server.tool(
             name=spec.name,
             title=spec.title,
@@ -214,7 +218,12 @@ def _owner_loop_tool(tool: Callable[..., Any]) -> Callable[..., Any]:
     return _preserve_signature(invoke, tool)
 
 
-def _offload_tool(tool: Callable[..., Any], *, timeout: float) -> Callable[..., Any]:
+def _offload_tool(
+    tool: Callable[..., Any],
+    *,
+    timeout: float,
+    next_action: str = "retry with a smaller max_urls, or run `lv24-seo crawl` in a terminal",
+) -> Callable[..., Any]:
     """Run a long tool on a worker thread with a hard budget (ENG-12).
 
     A crawl of thousands of URLs used to run on the event-loop thread, so one ``tools/call``
@@ -237,10 +246,7 @@ def _offload_tool(tool: Callable[..., Any], *, timeout: float) -> Callable[..., 
                     SeoError(
                         code=UPSTREAM_UNAVAILABLE,
                         message=f"{tool.__name__} exceeded the {timeout:g}s server budget",
-                        next_action=(
-                            "retry with a smaller max_urls, or run `lv24-seo crawl` in a "
-                            "terminal for a full-site crawl"
-                        ),
+                        next_action=next_action,
                         retryable=True,
                     )
                 )
@@ -389,7 +395,7 @@ def create_server(
     *,
     crawl_workspace: Callable[[], contextlib.AbstractContextManager[SeoService]] | None = None,
 ) -> McpServer:
-    """Build the MCP server and register exactly the twelve registry tools.
+    """Build the MCP server and register exactly the canonical registry tools.
 
     ``service`` defaults to a lazily wired :class:`~lv24_seo.services.SeoService`
     built from :func:`~lv24_seo.core.config.load_config`. Tests and embedders may

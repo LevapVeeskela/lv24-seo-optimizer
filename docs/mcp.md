@@ -2,7 +2,7 @@
 
 Design rules:
 
-* **12 tools, not 50.** Agents pick better from a small, opinionated surface; the API shape stays
+* **13 tools, not 50.** Agents pick better from a small, opinionated surface; the API shape stays
   behind the adapter.
 * Names `{source}_{verb}_{object}` for primitives, `seo_{task}` for composed workflows.
 * Read-only by default. Three tools persist local state (crawl/weekly snapshots and indexing
@@ -14,6 +14,27 @@ Design rules:
   markdown through `seo://report/latest` (or `report weekly --out`).
 
 ## Read tools
+
+### `seo_evidence_analysis`
+
+One read-only tool for the new evidence analyses. Select exactly one mode and its inputs:
+
+| Mode | Inputs |
+| --- | --- |
+| policy | url (origin) |
+| content | url or inline html, exactly one |
+| html_regression | baseline_html, candidate_html, optional fail_on |
+| schema_regression | baseline_html, candidate_html |
+| clusters / topics | manifest (JSON object) |
+| decay | previous, current (stored GSC collection IDs) |
+
+Optional strict flag marks incomplete evidence. Regression modes use their own gate_exit_code
+(0/5/6); inspect data.state, not only ok. Inline HTML <= 500000 bytes per input, manifests <= 2 MB of canonical JSON. Manifest hashes identify that serialization,
+not the original transport bytes; duplicate keys already decoded by the SDK cannot be detected.
+No arbitrary file paths. Decay uses an independent read-only connection to the configured existing
+workspace database and default CLI thresholds. URL modes reuse bounded robots-aware Fetcher.
+The handler runs off the owner loop with a 60-second response budget; a timed-out worker may
+finish later, so retry cautiously. See the CLI evidence guides for mode-specific limitations.
 
 ### `seo_properties`
 
@@ -175,7 +196,7 @@ defaults to `<project.base_url>/sitemap.xml`), `action` (`submit|delete`), `allo
 `plan_hash`, `confirm_token`. Bing submit calls the same `SeoService.submit_sitemap` path as the
 CLI and returns `{provider, status, site_url, sitemap_url}`; a missing Bing key is
 `AUTH_REQUIRED` during the dry run. GSC submit and Bing delete stay `WRITE_DISABLED`. IndexNow
-and Bing URL submission are CLI/desktop-only and have no MCP tool: the 12-tool surface is
+and Bing URL submission are CLI/desktop-only and have no MCP tool: the curated MCP surface is
 unchanged.
 
 ## Annotations
@@ -211,14 +232,14 @@ Exactly three resources — there is no `seo://property/{id}/baseline`.
 | `indexing_triage` | triage only, output as a fix plan |
 | `content_opportunities` | opportunities → prioritised backlog |
 
-Total: 12 tools, 3 resources, 3 prompts. `schemas/tools.json` is generated from
+Total: 13 tools, 3 resources, 3 prompts. `schemas/tools.json` is generated from
 `lv24_seo/mcp/registry.py` - never edit it by hand. The 0.15.4 release adds no MCP tool: the
 surface stays at 12. Bing URL submission, quota, sitemap-feed and crawl-issue views are
 CLI/desktop-only; `seo_sitemap_submit` still submits a sitemap, not a URL batch. The 0.9.0 release
 added optional `provider`/`property`/`sitemap_url` inputs to `seo_sitemap_submit` and wired Bing
 submit through the shared service path.
 
-GSC depth stays inside the same 12 tools: `gsc_search_analytics` keeps its existing inputs (the
+GSC depth keeps its stable tool contract: `gsc_search_analytics` keeps its existing inputs (the
 extra Search Analytics selectors are CLI-only for now), `seo_indexing_triage` gained the optional
 `url` input for one URL Inspection, and `gsc sitemaps`/`gsc sitemap` are CLI-only. No 13th tool was
 added.

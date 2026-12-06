@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+* Expose new evidence analyses through one additive read-only MCP tool, without changing the existing twelve tools or write gates.
+
 * Add bounded offline `geo topics` for lexical topic candidates and observed competitor heading gaps, with multilingual normalization and explicit unknown coverage.
 
 * Add offline editorial cluster link audit with explicit hubs, observed and unknown link inventories, and manifest-scoped coverage.

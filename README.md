@@ -20,7 +20,7 @@ Metrika, Bing, CrUX and your own crawl into one local history — then read it a
 
 - **Is:** a local Python engine that normalizes six provider APIs into one `ProviderResult` envelope,
   runs a 35-rule crawl, stores both in SQLite and renders comparable weekly reports.
-- **Is:** agent-native — every CLI command accepts `--json`, and the MCP server exposes 12 stable
+- **Is:** agent-native — every CLI command accepts `--json`, and the MCP server exposes 13
   tools, 3 resources and 3 prompts over the same services and the same history.
 - **Is not:** an LLM or a hosted analytics service. There is no server component, no telemetry and
   no provider data upload; tokens stay in the OS keychain or a local `0600` file.
@@ -73,7 +73,7 @@ no-data report with `complete: false`.
 | Surface | What you get | Contract |
 |---|---|---|
 | **CLI** | 26 top-level commands (19 groups + 7): `auth`, `config`, `gsc`, `yandex`, `metrika`, `bing`, `indexing`, `report`, `cwv`, `crawl`, `geo`, `logs`, `schedule`, `backup`, `portfolio`, `mcp`, … | Every command supports `--json`, returns `{ok,data,meta,warnings}` and a stable exit code. Read commands accept `--strict` to exit `5` on truncated data. |
-| **MCP** | 12 tools, 3 resources, 3 prompts; read-only by default | Two provider writes require `allow_write=true` plus a two-phase `plan_hash`/`confirm_token`; GSC sitemap submit and Bing delete stay `WRITE_DISABLED`. |
+| **MCP** | 13 tools, 3 resources, 3 prompts; read-only by default | Two provider writes require `allow_write=true` plus a two-phase `plan_hash`/`confirm_token`; GSC sitemap submit and Bing delete stay `WRITE_DISABLED`. |
 | **Skills** | `seo-weekly`, `seo-indexing-triage`, `seo-technical-audit` | `lv24-seo export skills --out ./skills`; skills are decision trees over the same tools, not a second implementation. |
 
 Commands and flags live in [docs/cli.md](docs/cli.md); tool inputs, outputs and annotations live in

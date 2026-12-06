@@ -84,7 +84,7 @@
 - Backup restore has two modes: `--to DIR` extracts into a new directory (no write gate, never
   overwrites; an existing directory is refused) and `--config ABS` replaces the current workspace
   only with `--allow-write --confirm TOKEN`.
-- MCP: 12 tools (10 read-class, including 3 local-state writers with `readOnlyHint: false`; 2 gated
+- MCP: 13 tools (11 read-class, including 3 local-state writers with `readOnlyHint: false`; 2 gated
   provider writes — `seo_sitemap_submit` is wired for Bing submit, `seo_recrawl_request` is wired
   for Yandex recrawl, and the GSC/delete sitemap paths return `WRITE_DISABLED`), 3 resources,
   3 prompts.
