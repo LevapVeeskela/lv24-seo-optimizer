@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+* Add bounded offline `geo topics` for lexical topic candidates and observed competitor heading gaps, with multilingual normalization and explicit unknown coverage.
+
 * Add offline editorial cluster link audit with explicit hubs, observed and unknown link inventories, and manifest-scoped coverage.
 
 * Add offline `geo schema-regression` gate for literal JSON-LD declaration losses and increases in incomplete nodes under existing LV24 rules; fail closed on ambiguous evidence.
