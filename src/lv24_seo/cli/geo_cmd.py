@@ -10,7 +10,7 @@ from lv24_seo.analysis.clusters import inspect_cluster_file
 from lv24_seo.analysis.geo import inspect_geo
 from lv24_seo.analysis.regression import FailOn, compare_html_files
 from lv24_seo.analysis.schema_regression import compare_schema_files
-from lv24_seo.analysis.topics import inspect_topic_file
+from lv24_seo.analysis.topics import inspect_local_topics, inspect_topic_file
 from lv24_seo.cli import emit, run_envelope
 from lv24_seo.core.errors import INVALID_INPUT, SeoError
 
@@ -143,11 +143,30 @@ def clusters(
 @geo_app.command("topics")
 def topics(
     manifest: Annotated[Path, typer.Option("--manifest", help="Local heading inventory JSON.")],
+    local_embedding_model: Annotated[
+        str | None, typer.Option("--local-embedding-model", help="Opt in to loopback inference.")
+    ] = None,
+    local_embedding_port: Annotated[
+        int | None, typer.Option("--local-embedding-port", min=1, max=65535)
+    ] = None,
     strict: Annotated[bool, typer.Option("--strict")] = False,
     as_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
-    """Find lexical cluster candidates and observed competitor heading gaps."""
-    payload = run_envelope(lambda: inspect_topic_file(manifest, strict=strict))
+    """Find lexical or embedding cluster candidates and observed heading gaps."""
+
+    def action() -> dict[str, Any]:
+        if local_embedding_model is None:
+            if local_embedding_port is not None:
+                raise SeoError(code=INVALID_INPUT, message="embedding port requires a model")
+            return inspect_topic_file(manifest, strict=strict)
+        return inspect_local_topics(
+            manifest,
+            model=local_embedding_model,
+            port=local_embedding_port or 1234,
+            strict=strict,
+        )
+
+    payload = run_envelope(action)
     lines: list[str] = []
     if payload["ok"]:
         data = payload["data"]

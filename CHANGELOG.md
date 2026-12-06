@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+* Add explicit CLI-only loopback embedding inference for version 1 topic inventories (LM Studio-compatible endpoint), with bounded batches and fail-closed validation.
+
 * Add opt-in version 2 topic manifests for bounded offline supplied-embedding cosine clustering; preserve lexical competitor gap evidence and v1 compatibility.
 
 * Add opt-in bounded crawl heading and link evidence export with explicit unknown and omitted observations.
