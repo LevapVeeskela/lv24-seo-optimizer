@@ -12,7 +12,22 @@ lv24-seo gsc query --start 2026-11-08 --end 2026-11-14 --dimensions page --limit
 ```
 
 These collection commands contact GSC and store local observations. Record each response's
-`meta.collection.collection_id`. Then compare using:
+`meta.collection.collection_id`, or discover saved IDs without contacting a provider:
+
+```bash
+lv24-seo report collections --limit 100 --offset 0 --strict --json
+```
+
+The catalog lists metadata candidates across the configured workspace: collection and dataset IDs,
+date windows, fetch timestamp, coverage, requested row cap and observed count. It excludes
+non-final, non-page-only, sampled and non-byPage metadata. It never loads metric rows, creates
+a database or migrates it. Missing or unreadable evidence is an error, not an empty catalog.
+Pagination (limit 1..500, offset 0..1000000) is ordered by fetch timestamp and collection ID
+descending. Strict exit 5 means more matching metadata exists; a subsequent page may change
+if another process stores collections. Selection is provisional: choose equal dataset IDs and row
+caps, and adjacent equal windows; the comparison validates the complete evidence independently.
+
+Then compare using:
 
 ```bash
 lv24-seo report content-decay --previous PREVIOUS_COLLECTION_ID --current CURRENT_COLLECTION_ID --json
@@ -39,4 +54,5 @@ remains false. A strict exit 0 does not prove complete site coverage. Seasonalit
 ranking, migrations and other possible causes are not controlled. The comparison never
 recommends a live write or promises recovered traffic.
 
-No new dependency, schema version, MCP tool or Desktop contract in this slice.
+No new dependency, schema version or MCP tool in this slice. Desktop catalog integration is
+separate and requires a published engine contract.
