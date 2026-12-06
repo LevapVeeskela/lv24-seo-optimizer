@@ -74,7 +74,8 @@ prediction. Bot tokens with distinct purposes are not interchangeable. No new MC
 or Desktop command is exposed in this slice.
 
 For a deterministic offline CI gate over two HTML snapshots, see
-[local HTML regression gate](guides/html-regression.md). The new `geo regression`
+[local HTML regression gate](guides/html-regression.md). For structured data, see
+[literal JSON-LD regression gate](guides/schema-regression.md) (`geo schema-regression`). The new `geo regression`
 command has a command-specific exit `6` for observed blocking regressions; incomplete
 structural evidence exits `5`.
 
