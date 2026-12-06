@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+* Add opt-in SARIF 2.1.0 and JUnit XML stdout projections for both offline regression gates, preserving gate exit codes and unknown evidence. Optional caller-supplied repository-relative artifact URI; no invented source lines or uploads.
+
 * Add read-only paginated `report collections` for discovering stored page-only final GSC metadata candidates before content decay comparison. No provider requests, schema migration or metric-row reads.
 
 ## [0.17.0] - Unreleased
