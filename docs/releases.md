@@ -7,7 +7,7 @@ The pipeline is **release plumbing only**: it verifies the exact tagged commit (
 offline tests, schema drift, installed-wheel smoke), builds the sdist/wheel, publishes them to
 PyPI with OIDC Trusted Publishing, publishes the thin `@lv24/seo` npm launcher with npm OIDC
 trusted publishing, and publishes `server.json` to the MCP Registry. No long-lived NPM_TOKEN or
-PyPI token exists. `0.15.4` is the current published build (2026-11-20, notes:
+PyPI token exists. Engine `0.16.0` was published on PyPI on 2026-12-04. `0.15.4` was the earlier build (2026-11-20, notes:
 [`releases/0.15.4.md`](releases/0.15.4.md)) on PyPI, npm and the MCP Registry. Desktop `0.9.9` is
 the current desktop release, bundles engine `0.15.3`, requires engine `>= 0.15.3`, adds the
 read-only Indexing automation card and shows OAuth readiness in the Connect card. `0.15.3` was
@@ -38,7 +38,7 @@ release, and `0.5.3` the P0 hardening release.
 | `server.json` (MCP Registry) | this repository | `publish-mcp-registry` job, OIDC, automatic after PyPI | $0 |
 | GHCR image (optional) | disabled job in `release.yml` | not enabled | public container package storage/egress free; build minutes still count |
 
-The 0.16.0 source candidate is described in [release notes](releases/0.16.0.md).
+The 0.17.0 source candidate is described in [release notes](releases/0.17.0.md).
 It is not published merely by merging main. The release tag and registry publication
 are separate, gated operations.
 
