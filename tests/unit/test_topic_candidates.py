@@ -114,3 +114,87 @@ def test_cli(tmp_path):
     )
     assert result.exit_code == 5, result.stdout
     assert json.loads(result.stdout)["data"]["profile"] == "observed_heading_topics_v1"
+
+
+def embedding_manifest():
+    value = {
+        "version": 2,
+        "site": inventory(
+            "https://example.com",
+            [["Search engine audit"], ["Аудит сайта"], ["Other"], None],
+        ),
+        "competitors": [inventory("https://other.example", [["Schema checklist"]])],
+        "embedding_model": "synthetic-example-v1",
+        "embedding_dimensions": 2,
+        "embeddings": {
+            "https://example.com/0": [1, 0],
+            "https://example.com/1": [0.9, 0.435889894],
+            "https://example.com/2": [0.62, 0.78460181],
+            "https://example.com/3": None,
+        },
+    }
+    return value
+
+
+def test_embedding_complete_link_and_unknown():
+    value = embedding_manifest()
+    result = inspect_topics(raw(value), strict=True)
+    data = result["data"]
+    assert data["profile"] == "supplied_embedding_topics_v2"
+    assert data["cluster_candidates"] == [
+        {
+            "pages": ["https://example.com/0", "https://example.com/1"],
+            "min_pair_cosine": 0.9,
+        }
+    ]
+    assert data["unassigned"] == ["https://example.com/2", "https://example.com/3"]
+    assert data["unknown_embedding_sources"] == ["https://example.com/3"]
+    assert data["gap_candidates"][0]["own_state"] == "unknown"
+    assert envelope_exit_code(result) == 5
+    value["site"]["pages"].reverse()
+    value["embeddings"] = dict(reversed(list(value["embeddings"].items())))
+    assert inspect_topics(raw(value), strict=True)["data"] == data
+
+
+@pytest.mark.parametrize(
+    "vector", [[0, 0], [True, 1], [1], [float("nan"), 0], [float("inf"), 0], ["1", 0]]
+)
+def test_invalid_embedding_vector(vector):
+    value = embedding_manifest()
+    value["embeddings"]["https://example.com/0"] = vector
+    with pytest.raises(SeoError):
+        inspect_topics(raw(value))
+
+
+@pytest.mark.parametrize("kind", ["missing", "extra", "model", "dimensions", "unknown_heading"])
+def test_invalid_embedding_metadata(kind):
+    value = embedding_manifest()
+    if kind == "missing":
+        del value["embeddings"]["https://example.com/0"]
+    elif kind == "extra":
+        value["embeddings"]["https://other.example/0"] = [1, 0]
+    elif kind == "model":
+        value["embedding_model"] = " "
+    elif kind == "dimensions":
+        value["embedding_dimensions"] = True
+    else:
+        value["embeddings"]["https://example.com/3"] = [1, 0]
+    with pytest.raises(SeoError):
+        inspect_topics(raw(value))
+
+
+def test_embedding_cli_and_mcp(tmp_path):
+    from lv24_seo.mcp.evidence import run_evidence_analysis
+
+    value = embedding_manifest()
+    value["site"]["pages"].pop()
+    del value["embeddings"]["https://example.com/3"]
+    path = tmp_path / "topics.json"
+    path.write_bytes(raw(value))
+    result = CliRunner().invoke(
+        app, ["geo", "topics", "--manifest", str(path), "--strict", "--json"]
+    )
+    assert result.exit_code == 0, result.stdout
+    data = json.loads(result.stdout)["data"]
+    assert data == run_evidence_analysis("topics", manifest=value, strict=True)["data"]
+    assert data["gap_candidates"][0]["own_state"] == "not_observed_in_supplied_pages"

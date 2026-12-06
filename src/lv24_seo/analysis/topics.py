@@ -1,12 +1,13 @@
-"""Bounded lexical topic candidates and competitor heading evidence.
+"""Bounded lexical or embedding topic candidates and competitor heading evidence.
 
-No semantic embedding, search ranking, site-wide coverage or causal claims.
+No search ranking, site-wide coverage or causal claims.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import unicodedata
 from collections import defaultdict
@@ -23,6 +24,9 @@ MAX_HEADINGS = 30
 MAX_PHRASE = 300
 MAX_RESULTS = 100
 _PROFILE = "observed_heading_topics_v1"
+_EMBEDDING_PROFILE = "supplied_embedding_topics_v2"
+_MAX_DIMENSIONS = 1024
+_MIN_COSINE = 0.8
 _WORDS = re.compile(r"[^\W_]+", re.UNICODE)
 
 
@@ -103,20 +107,95 @@ def _candidates(pages: dict[str, set[str] | None]) -> tuple[list[dict[str, Any]]
     return output, sorted(unassigned)
 
 
+def _embedding_candidates(
+    manifest: dict[str, Any], pages: dict[str, set[str] | None]
+) -> tuple[list[dict[str, Any]], list[str], list[str]]:
+    model = manifest["embedding_model"]
+    dimensions = manifest["embedding_dimensions"]
+    values = manifest["embeddings"]
+    if (
+        not isinstance(model, str)
+        or not model.strip()
+        or len(model) > 128
+        or any(ord(c) < 32 for c in model)
+        or type(dimensions) is not int
+        or not 2 <= dimensions <= _MAX_DIMENSIONS
+        or not isinstance(values, dict)
+        or set(values) != set(pages)
+    ):
+        raise _invalid("invalid embedding metadata or page coverage")
+    vectors: dict[str, tuple[float, ...]] = {}
+    unknown: list[str] = []
+    for url, value in sorted(values.items()):
+        if value is None:
+            unknown.append(url)
+            continue
+        if (
+            not pages[url]
+            or not isinstance(value, list)
+            or len(value) != dimensions
+            or any(type(v) not in (int, float) for v in value)
+        ):
+            raise _invalid("invalid embedding vector or missing heading evidence")
+        try:
+            vector = tuple(float(v) for v in value)
+        except (OverflowError, ValueError) as exc:
+            raise _invalid("invalid embedding component") from exc
+        if not all(math.isfinite(v) for v in vector):
+            raise _invalid("nonfinite embedding component")
+        scale = max(abs(v) for v in vector)
+        if scale == 0:
+            raise _invalid("zero embedding vector")
+        scaled = tuple(v / scale for v in vector)
+        norm = math.hypot(*scaled)
+        vectors[url] = tuple(v / norm for v in scaled)
+
+    def cosine(left: str, right: str) -> float:
+        return max(
+            -1.0,
+            min(1.0, math.fsum(a * b for a, b in zip(vectors[left], vectors[right], strict=True))),
+        )
+
+    groups: list[list[str]] = []
+    minimums: list[float] = []
+    for url in sorted(vectors):
+        for index, group in enumerate(groups):
+            similarity = min(cosine(url, member) for member in group)
+            if similarity >= _MIN_COSINE:
+                group.append(url)
+                minimums[index] = min(minimums[index], similarity)
+                break
+        else:
+            groups.append([url])
+            minimums.append(1.0)
+    output: list[dict[str, Any]] = []
+    unassigned = list(unknown)
+    for group, minimum in zip(groups, minimums, strict=True):
+        if len(group) < 2:
+            unassigned.extend(group)
+        else:
+            output.append({"pages": group, "min_pair_cosine": round(minimum, 6)})
+    return output, sorted(unassigned), unknown
+
+
 def inspect_topics(raw: bytes, *, strict: bool = False) -> dict[str, Any]:
     if len(raw) > MAX_BYTES:
         raise _invalid("topic manifest exceeds byte limit")
     try:
         manifest = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=_unique_pairs)
-        if not isinstance(manifest, dict) or set(manifest) != {"version", "site", "competitors"}:
-            raise ValueError("manifest shape")
-        if type(manifest["version"]) is not int or manifest["version"] != 1:
+        if not isinstance(manifest, dict) or type(manifest.get("version")) is not int:
             raise ValueError("manifest version")
+        version = manifest["version"]
+        keys = {"version", "site", "competitors"}
+        if version == 2:
+            keys |= {"embedding_model", "embedding_dimensions", "embeddings"}
+        if version not in (1, 2) or set(manifest) != keys:
+            raise ValueError("manifest shape or version")
         others = manifest["competitors"]
         if not isinstance(others, list) or len(others) > 5:
             raise ValueError("competitor count")
     except (ValueError, TypeError, RecursionError) as exc:
-        raise _invalid("invalid version 1 topic manifest") from exc
+        raise _invalid("invalid topic manifest") from exc
 
     origin, own = _inventory(manifest["site"])
     competitors = [_inventory(value) for value in others]
@@ -136,11 +215,24 @@ def inspect_topics(raw: bytes, *, strict: bool = False) -> dict[str, Any]:
             for phrase in (headings or set()) - known:
                 gaps[phrase].add(url)
     ordered = sorted(gaps.items(), key=lambda item: (-len(item[1]), item[0]))
-    groups, unassigned = _candidates(own)
+    embedding_metadata: dict[str, Any] = {}
+    embedding_unknown: list[str] = []
+    if version == 2:
+        groups, unassigned, embedding_unknown = _embedding_candidates(manifest, own)
+        embedding_metadata = {
+            "embedding_model": manifest["embedding_model"],
+            "embedding_dimensions": manifest["embedding_dimensions"],
+            "min_cosine": _MIN_COSINE,
+            "unknown_embedding_sources": embedding_unknown,
+        }
+    else:
+        groups, unassigned = _candidates(own)
     capped = len(ordered) > MAX_RESULTS or len(groups) > MAX_RESULTS
+    incomplete = bool(unknown or capped or embedding_unknown)
     return partial(
         {
-            "profile": _PROFILE,
+            "profile": _EMBEDDING_PROFILE if version == 2 else _PROFILE,
+            **embedding_metadata,
             "origin": origin,
             "cluster_candidates": groups[:MAX_RESULTS],
             "unassigned": unassigned,
@@ -167,14 +259,25 @@ def inspect_topics(raw: bytes, *, strict: bool = False) -> dict[str, Any]:
             "source_sha256": hashlib.sha256(raw).hexdigest(),
             "source_bytes": len(raw),
             "request_count": 0,
-            "truncated": bool(unknown or capped),
-            "complete": not unknown and not capped,
+            "truncated": incomplete,
+            "complete": not incomplete,
             "total": len(ordered),
         },
         limitations=[
             "Caller-supplied heading inventories are not independently verified.",
-            "Clusters are lexical candidates: complete-link Jaccard >= 0.6, 3 shared tokens.",
-            "No stemming, translation, embeddings, ranking, or semantic equivalence claim.",
+            *(
+                [
+                    "Clusters use caller-supplied embeddings: complete-link cosine >= 0.8.",
+                    "Model identity and embedding derivation are not independently verified.",
+                    "Unknown vectors remain unassigned; gap candidates remain lexical.",
+                ]
+                if version == 2
+                else [
+                    "Clusters are lexical candidates: "
+                    "complete-link Jaccard >= 0.6, 3 shared tokens.",
+                    "No stemming, translation, embeddings, ranking, or semantic equivalence claim.",
+                ]
+            ),
             "Gap means a phrase not observed in supplied own headings, not missing content.",
             "Null inventories are unknown. All coverage claims are manifest-scoped.",
             "Up to 100 groups/gaps, 5 evidence URLs per gap and 20 shared tokens per group.",

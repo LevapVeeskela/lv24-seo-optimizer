@@ -50,5 +50,37 @@ Output includes manifest SHA-256, counts, up to 100 groups and 100 gap phrases,
 up to 5 example URLs per gap and 20 shared tokens per group. Strict exit 5 flags
 unknown sources or capped group/gap output; exit 0 does not prove site coverage.
 No network, provider requests, SQLite changes, new dependency or automatic
-publishing. Native crawler export and embedding-backed semantic evaluation
-remain separate integrations.
+publishing. Native crawler export remains a separate integration.
+
+
+## Optional supplied embeddings (manifest version 2)
+
+Keep the version 1 site and competitor inventories. Set version to 2 and add
+these three fields (synthetic example for the two site URLs above):
+
+```json
+{
+  "embedding_model": "local-model-name-and-revision",
+  "embedding_dimensions": 2,
+  "embeddings": {
+    "https://example.com/a": [1.0, 0.0],
+    "https://example.com/b": [0.9, 0.43589]
+  }
+}
+```
+
+Use real, consistently derived heading embeddings from a single model and
+revision. This tool consumes vectors; it does not run an encoder, verify
+model identity or compare competitor embeddings. Each normalized own URL
+must have an entry. Null denotes unavailable evidence and is required for
+unknown or empty heading inventories. Vectors must be finite, nonzero numeric
+arrays of a common dimension (2–1024); the existing 2 MB and 500 page limits
+still apply. No dependency, API call, model download or database change.
+
+The profile supplied_embedding_topics_v2 uses deterministic URL-order greedy
+complete-link cosine >= 0.8, with the minimum pair score for each group.
+Singletons and unknown vectors are unassigned. Unknown vectors are reported
+separately and strict exit 5 flags incomplete evidence. Competitor gaps remain
+the version 1 exact-phrase evidence, not semantic absence. A score is a
+candidate similarity signal, not calibrated topic equivalence.
+Both CLI and MCP topics mode accept the same opt-in manifest.
