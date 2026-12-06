@@ -198,3 +198,139 @@ def test_embedding_cli_and_mcp(tmp_path):
     data = json.loads(result.stdout)["data"]
     assert data == run_evidence_analysis("topics", manifest=value, strict=True)["data"]
     assert data["gap_candidates"][0]["own_state"] == "not_observed_in_supplied_pages"
+
+
+def test_local_encoder_cli(tmp_path, monkeypatch):
+    import httpx
+
+    from lv24_seo.analysis import topics
+
+    value = manifest()
+    path = tmp_path / "topics.json"
+    path.write_bytes(raw(value))
+    received = []
+
+    def handler(request):
+        assert str(request.url) == "http://127.0.0.1:1234/v1/embeddings"
+        assert request.method == "POST"
+        body = json.loads(request.content)
+        received.append(body)
+        return httpx.Response(
+            200,
+            stream=httpx.ByteStream(
+                raw(
+                    {
+                        "model": "local-model",
+                        "data": [
+                            {"index": 2, "embedding": [0, 1]},
+                            {"index": 1, "embedding": [1, 0.1]},
+                            {"index": 0, "embedding": [1, 0]},
+                        ],
+                    }
+                )
+            ),
+        )
+
+    monkeypatch.setattr(
+        topics, "_local_client", lambda: httpx.Client(transport=httpx.MockTransport(handler))
+    )
+    result = CliRunner().invoke(
+        app,
+        [
+            "geo",
+            "topics",
+            "--manifest",
+            str(path),
+            "--local-embedding-model",
+            "local-model",
+            "--strict",
+            "--json",
+        ],
+    )
+    assert result.exit_code == 5, result.stdout
+    payload = json.loads(result.stdout)
+    assert payload["data"]["cluster_candidates"][0]["pages"] == [
+        "https://example.com/0",
+        "https://example.com/1",
+    ]
+    assert payload["data"]["unknown_embedding_sources"] == ["https://example.com/3"]
+    assert payload["meta"]["source"] == "local_loopback_encoder"
+    assert payload["meta"]["request_count"] == 1
+    assert received == [
+        {
+            "model": "local-model",
+            "input": [
+                "technical seo crawl audit",
+                "technical seo crawl reports",
+                "unrelated gardening",
+            ],
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    "kind",
+    ["redirect", "wrong_model", "duplicate_index", "zero", "nonfinite", "dimension", "oversize"],
+)
+def test_local_encoder_fail_closed(tmp_path, monkeypatch, kind):
+    import httpx
+
+    from lv24_seo.analysis import topics
+    from lv24_seo.core.errors import UPSTREAM_UNAVAILABLE
+
+    path = tmp_path / "topics.json"
+    path.write_bytes(raw(manifest()))
+
+    def handler(request):
+        data = {
+            "model": "local-model",
+            "data": [
+                {"index": 0, "embedding": [1, 0]},
+                {"index": 1, "embedding": [1, 0.1]},
+                {"index": 2, "embedding": [0, 1]},
+            ],
+        }
+        if kind == "redirect":
+            return httpx.Response(302, headers={"location": "https://example.com"})
+        if kind == "wrong_model":
+            data["model"] = "another"
+        elif kind == "duplicate_index":
+            data["data"][1]["index"] = 0
+        elif kind == "zero":
+            data["data"][1]["embedding"] = [0, 0]
+        elif kind == "nonfinite":
+            data["data"][1]["embedding"] = [float("inf"), 1]
+        elif kind == "dimension":
+            data["data"][1]["embedding"] = [1, 0, 1]
+        body = b"x" * 512_001 if kind == "oversize" else raw(data)
+        return httpx.Response(200, stream=httpx.ByteStream(body))
+
+    monkeypatch.setattr(
+        topics, "_local_client", lambda: httpx.Client(transport=httpx.MockTransport(handler))
+    )
+    with pytest.raises(SeoError) as exc:
+        topics.inspect_local_topics(path, model="local-model")
+    assert exc.value.code == UPSTREAM_UNAVAILABLE
+
+
+def test_local_encoder_rejects_invalid_input_before_network(tmp_path, monkeypatch):
+    from lv24_seo.analysis import topics
+
+    def forbidden():
+        pytest.fail("network client created for invalid input")
+
+    monkeypatch.setattr(topics, "_local_client", forbidden)
+    path = tmp_path / "topics.json"
+    value = manifest()
+    value["site"]["pages"][0]["url"] = "https://other.example/0"
+    path.write_bytes(raw(value))
+    with pytest.raises(SeoError):
+        topics.inspect_local_topics(path, model="local-model")
+    value = embedding_manifest()
+    path.write_bytes(raw(value))
+    with pytest.raises(SeoError):
+        topics.inspect_local_topics(path, model="local-model")
+    result = CliRunner().invoke(
+        app, ["geo", "topics", "--manifest", str(path), "--local-embedding-port", "1234", "--json"]
+    )
+    assert result.exit_code == 2

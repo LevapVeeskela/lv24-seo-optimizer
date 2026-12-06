@@ -9,14 +9,18 @@ import hashlib
 import json
 import math
 import re
+import time
 import unicodedata
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+import httpx
+
 from lv24_seo.analysis.clusters import _invalid, _unique_pairs, _url
 from lv24_seo.analysis.fusion import normalize_page_origin
 from lv24_seo.core.envelope import partial
+from lv24_seo.core.errors import UPSTREAM_UNAVAILABLE, SeoError
 
 MAX_BYTES = 2_000_000
 MAX_PAGES = 500
@@ -27,6 +31,10 @@ _PROFILE = "observed_heading_topics_v1"
 _EMBEDDING_PROFILE = "supplied_embedding_topics_v2"
 _MAX_DIMENSIONS = 1024
 _MIN_COSINE = 0.8
+_LOCAL_MAX_PAGES = 64
+_LOCAL_BATCH = 8
+_LOCAL_RESPONSE_BYTES = 512_000
+_LOCAL_DEADLINE_SECONDS = 120
 _WORDS = re.compile(r"[^\W_]+", re.UNICODE)
 
 
@@ -286,7 +294,7 @@ def inspect_topics(raw: bytes, *, strict: bool = False) -> dict[str, Any]:
     )
 
 
-def inspect_topic_file(path: Path, *, strict: bool = False) -> dict[str, Any]:
+def _read_topic_file(path: Path) -> bytes:
     try:
         if not path.is_file():
             raise _invalid("expected a regular topic manifest file")
@@ -294,4 +302,140 @@ def inspect_topic_file(path: Path, *, strict: bool = False) -> dict[str, Any]:
             raw = stream.read(MAX_BYTES + 1)
     except OSError as exc:
         raise _invalid("cannot read topic manifest file") from exc
-    return inspect_topics(raw, strict=strict)
+    return raw
+
+
+def inspect_topic_file(path: Path, *, strict: bool = False) -> dict[str, Any]:
+    return inspect_topics(_read_topic_file(path), strict=strict)
+
+
+def _encoder_error() -> SeoError:
+    return SeoError(
+        code=UPSTREAM_UNAVAILABLE,
+        message="local embedding server returned unavailable or invalid evidence",
+        next_action="check the loopback server, loaded embedding model and response format",
+    )
+
+
+def _local_client() -> httpx.Client:
+    return httpx.Client(
+        trust_env=False,
+        follow_redirects=False,
+        timeout=httpx.Timeout(15.0, connect=3.0),
+        headers={"Accept-Encoding": "identity"},
+    )
+
+
+def _encode_batch(
+    client: httpx.Client, port: int, model: str, inputs: list[str], deadline: float
+) -> list[list[float]]:
+    try:
+        if time.monotonic() >= deadline:
+            raise ValueError("deadline")
+        with client.stream(
+            "POST",
+            f"http://127.0.0.1:{port}/v1/embeddings",
+            json={"model": model, "input": inputs},
+        ) as response:
+            if (
+                response.status_code != 200
+                or response.headers.get("content-encoding", "identity").lower() != "identity"
+            ):
+                raise ValueError("response")
+            body = bytearray()
+            for chunk in response.iter_raw(chunk_size=16_384):
+                if len(body) + len(chunk) > _LOCAL_RESPONSE_BYTES or time.monotonic() >= deadline:
+                    raise ValueError("response limit")
+                body.extend(chunk)
+        data = json.loads(body, object_pairs_hook=_unique_pairs)
+        if not isinstance(data, dict) or data.get("model") != model:
+            raise ValueError("model identity")
+        rows = data.get("data")
+        if not isinstance(rows, list) or len(rows) != len(inputs):
+            raise ValueError("batch coverage")
+        ordered: dict[int, list[float]] = {}
+        for row in rows:
+            if not isinstance(row, dict):
+                raise ValueError("embedding row")
+            index = row.get("index")
+            vector = row.get("embedding")
+            if (
+                type(index) is not int
+                or not 0 <= index < len(inputs)
+                or index in ordered
+                or not isinstance(vector, list)
+                or not 2 <= len(vector) <= _MAX_DIMENSIONS
+                or any(type(v) not in (float, int) for v in vector)
+            ):
+                raise ValueError("embedding record")
+            numbers = [float(v) for v in vector]
+            if not all(math.isfinite(v) for v in numbers) or not any(numbers):
+                raise ValueError("invalid vector")
+            ordered[index] = numbers
+        return [ordered[i] for i in range(len(inputs))]
+    except (httpx.HTTPError, ValueError, OverflowError, RecursionError) as exc:
+        raise _encoder_error() from exc
+
+
+def inspect_local_topics(
+    path: Path, *, model: str, port: int = 1234, strict: bool = False
+) -> dict[str, Any]:
+    """Explicit CLI-only loopback inference; never fall back to remote or lexical mode."""
+    if (
+        not model.strip()
+        or len(model) > 128
+        or any(ord(c) < 32 for c in model)
+        or not 1 <= port <= 65535
+    ):
+        raise _invalid("invalid local embedding model or port")
+    raw = _read_topic_file(path)
+    # Validate all inventory and coverage constraints before sending heading evidence.
+    result = inspect_topics(raw, strict=strict)
+    if result["data"]["profile"] != _PROFILE:
+        raise _invalid("local encoding requires a version 1 topic manifest")
+    manifest = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=_unique_pairs)
+    _, pages = _inventory(manifest["site"])
+    eligible = [(url, sorted(headings)) for url, headings in sorted(pages.items()) if headings]
+    if not 1 <= len(eligible) <= _LOCAL_MAX_PAGES:
+        raise _invalid("local encoding requires 1 to 64 pages with observed headings")
+    vectors: dict[str, list[float] | None] = dict.fromkeys(pages)
+    dimensions: int | None = None
+    requests = 0
+    deadline = time.monotonic() + _LOCAL_DEADLINE_SECONDS
+    with _local_client() as client:
+        for start in range(0, len(eligible), _LOCAL_BATCH):
+            batch = eligible[start : start + _LOCAL_BATCH]
+            encoded = _encode_batch(
+                client, port, model, ["\n".join(headings) for _, headings in batch], deadline
+            )
+            requests += 1
+            for (url, _), vector in zip(batch, encoded, strict=True):
+                if dimensions is None:
+                    dimensions = len(vector)
+                if len(vector) != dimensions:
+                    raise _encoder_error()
+                vectors[url] = vector
+    manifest.update(
+        version=2,
+        embedding_model=model,
+        embedding_dimensions=dimensions,
+        embeddings=vectors,
+    )
+    generated = json.dumps(
+        manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")
+    result = inspect_topics(generated, strict=strict)
+    result["meta"].update(
+        source="local_loopback_encoder",
+        input_sha256=hashlib.sha256(raw).hexdigest(),
+        input_bytes=len(raw),
+        request_count=requests,
+    )
+    result["meta"]["limitations"].extend(
+        [
+            "Only normalized own headings sent to the explicitly selected loopback server.",
+            "Local model execution, revision, and semantic quality are not independently verified.",
+            "The generated manifest must fit the same 2 MB input limit.",
+        ]
+    )
+    return result

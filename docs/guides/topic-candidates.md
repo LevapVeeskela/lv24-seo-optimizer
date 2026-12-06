@@ -84,3 +84,28 @@ separately and strict exit 5 flags incomplete evidence. Competitor gaps remain
 the version 1 exact-phrase evidence, not semantic absence. A score is a
 candidate similarity signal, not calibrated topic equivalence.
 Both CLI and MCP topics mode accept the same opt-in manifest.
+
+
+## Optional local inference
+
+With a trusted embedding model already loaded in a local OpenAI-compatible
+server (for example LM Studio), use a version 1 manifest:
+
+```bash
+lv24-seo geo topics --manifest topics.json --local-embedding-model MODEL_ID --strict --json
+```
+
+The default endpoint is http://127.0.0.1:1234/v1/embeddings; select another
+local port with --local-embedding-port. No arbitrary host, proxy, redirect,
+API key, remote fallback, model install or model loading is performed by LV24.
+Only opt in if the loopback server is trusted: it receives normalized own
+heading text, never competitor text, URLs or workspace credentials. The server
+must return the requested model identifier, indexed numeric vectors of one
+dimension, and an uncompressed response. Each request contains at most eight
+pages; at most 64 nonempty own inventories per invocation, 512 KB per response,
+a 120-second request-loop deadline and bounded connection/read timeouts.
+The generated v2 manifest must fit its existing 2 MB budget. No vectors are
+written to disk or returned in the analysis output. Network/response errors
+fail closed without fallback; unknown source headings remain unknown.
+The result records source and generated manifest hashes and actual request count.
+This mode is CLI-only; MCP remains offline with supplied vectors.
