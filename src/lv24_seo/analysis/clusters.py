@@ -65,7 +65,12 @@ def inspect_clusters(raw: bytes, *, strict: bool = False) -> dict[str, Any]:
         raise _invalid("cluster manifest exceeds 2000000 bytes")
     try:
         manifest = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=_unique_pairs)
-        if not isinstance(manifest, dict) or set(manifest) != {"version", "origin", "hubs", "pages"}:
+        if not isinstance(manifest, dict) or set(manifest) != {
+            "version",
+            "origin",
+            "hubs",
+            "pages",
+        }:
             raise ValueError("manifest shape")
         if type(manifest["version"]) is not int or manifest["version"] != 1:
             raise ValueError("manifest version")

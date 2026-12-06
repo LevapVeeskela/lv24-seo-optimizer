@@ -63,13 +63,13 @@ def test_observed_empty_is_distinct_from_unknown():
     assert envelope_exit_code(result) == 0
 
 
-@pytest.mark.parametrize("kind", ["alias", "off_origin", "missing_hub", "wrong_cluster", "bad_link"])
+@pytest.mark.parametrize(
+    "kind", ["alias", "off_origin", "missing_hub", "wrong_cluster", "bad_link"]
+)
 def test_invalid_manifest(kind):
     value = manifest()
     if kind == "alias":
-        value["pages"].append(
-            {"url": "https://EXAMPLE.com:443/a#x", "cluster": "SEO", "links": []}
-        )
+        value["pages"].append({"url": "https://EXAMPLE.com:443/a#x", "cluster": "SEO", "links": []})
     elif kind == "off_origin":
         value["pages"][0]["url"] = "http://example.com/guide"
     elif kind == "missing_hub":
