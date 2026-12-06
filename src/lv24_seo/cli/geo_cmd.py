@@ -10,6 +10,7 @@ from lv24_seo.analysis.clusters import inspect_cluster_file
 from lv24_seo.analysis.geo import inspect_geo
 from lv24_seo.analysis.regression import FailOn, compare_html_files
 from lv24_seo.analysis.schema_regression import compare_schema_files
+from lv24_seo.analysis.topics import inspect_topic_file
 from lv24_seo.cli import emit, run_envelope
 from lv24_seo.core.errors import INVALID_INPUT, SeoError
 
@@ -134,6 +135,26 @@ def clusters(
                 f"{row['cluster']}: {row['observed_edges']}/{row['expected_edges']} observed"
                 for row in data["clusters"]
             ],
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
+@geo_app.command("topics")
+def topics(
+    manifest: Annotated[Path, typer.Option("--manifest", help="Local heading inventory JSON.")],
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Find lexical cluster candidates and observed competitor heading gaps."""
+    payload = run_envelope(lambda: inspect_topic_file(manifest, strict=strict))
+    lines: list[str] = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"Pages: {data['counts']['pages']}",
+            f"Cluster candidates: {data['counts']['cluster_candidates']}",
+            f"Gap candidates: {data['counts']['gap_candidates']}",
             *payload["meta"]["limitations"],
         ]
     emit(payload, as_json=as_json, lines=lines)

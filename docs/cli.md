@@ -91,7 +91,9 @@ depth-limited markup produces unknown counts; strict partial results exit 5. The
 not validate claims, source trust, authorship, ranking or actual citation.
 
 For editorial hub/spoke link coverage from a supplied manifest, see
-[editorial cluster link audit](guides/cluster-links.md) (`geo clusters`).
+[editorial cluster link audit](guides/cluster-links.md) (`geo clusters`). For automatic lexical
+candidates and observed competitor heading gaps, see [heading topic candidates](guides/topic-candidates.md)
+(`geo topics`).
 
 ## Authentication
 
