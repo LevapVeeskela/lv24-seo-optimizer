@@ -3307,13 +3307,14 @@ class SeoService:
         *,
         start_url: str | None = None,
         max_urls: int | None = None,
+        include_observations: bool = False,
     ) -> dict[str, Any]:
         """Crawl one site within ``max_urls`` and persist pages and rule violations."""
         warnings: list[str] = []
         return self._respond(
             "crawl_and_store",
             warnings,
-            lambda: self._crawl_and_store(start_url, max_urls, warnings),
+            lambda: self._crawl_and_store(start_url, max_urls, warnings, include_observations),
         )
 
     def _crawl_and_store(
@@ -3321,6 +3322,7 @@ class SeoService:
         start_url: str | None,
         max_urls: int | None,
         warnings: list[str],
+        include_observations: bool = False,
     ) -> dict[str, Any]:
         resolved_start = _start_url(start_url, self._config)
         limit = (
@@ -3415,6 +3417,24 @@ class SeoService:
             "started_at": started_at.isoformat(timespec="seconds"),
             "finished_at": finished_at.isoformat(timespec="seconds"),
         }
+        if include_observations:
+            from lv24_seo.analysis.crawl_export import export_observations
+
+            observation = export_observations(
+                outcome.site_url,
+                outcome.pages,
+                outcome.sitemap_urls,
+                crawl_incomplete=bool(
+                    outcome.truncated
+                    or outcome.errors
+                    or outcome.blocked
+                    or outcome.sitemap_truncated
+                    or outcome.sitemap_errors
+                    or outcome.robots.deferred
+                ),
+            )
+            data["observations"] = observation
+            meta["truncated"] = bool(meta["truncated"] or observation["truncated"])
         return ok(data, meta=meta, warnings=_unique(warnings))
 
     def _walk_site(self, fetcher: Fetcher, start_url: str, max_urls: int) -> _CrawlOutcome:

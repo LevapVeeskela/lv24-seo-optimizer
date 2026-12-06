@@ -2033,6 +2033,19 @@ def test_crawl_and_store_persists_pages_issues_and_run(
     assert FakeFetcher.instances[0].closed is True
 
 
+def test_crawl_observations_opt_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(services, "Fetcher", FakeFetcher)
+    service = SeoService(_config(), secrets=_secrets())
+    normal = service.crawl_and_store(start_url=BASE_URL, max_urls=5)
+    assert "observations" not in normal["data"]
+    exported = service.crawl_and_store(start_url=BASE_URL, max_urls=5, include_observations=True)
+    evidence = exported["data"]["observations"]
+    assert evidence["profile"] == "crawl_observations_v1"
+    rows = {row["url"]: row for row in evidence["pages"]}
+    assert rows[BASE_URL]["headings"] == ["Home"]
+    assert rows[BASE_URL]["links"] == ["https://example.com/about"]
+
+
 def test_crawl_and_store_requires_a_start_url() -> None:
     service = SeoService(
         _config(base_url=""),
