@@ -95,6 +95,8 @@ For editorial hub/spoke link coverage from a supplied manifest, see
 candidates and observed competitor heading gaps, see [heading topic candidates](guides/topic-candidates.md)
 (`geo topics`).
 
+For native crawl heading/link inventories, see [crawl observations](guides/crawl-observations.md).
+
 ## Authentication
 
 ```bash

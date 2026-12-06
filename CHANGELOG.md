@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+* Add opt-in bounded crawl heading and link evidence export with explicit unknown and omitted observations.
+
 * Expose new evidence analyses through one additive read-only MCP tool, without changing the existing twelve tools or write gates.
 
 * Add bounded offline `geo topics` for lexical topic candidates and observed competitor heading gaps, with multilingual normalization and explicit unknown coverage.
