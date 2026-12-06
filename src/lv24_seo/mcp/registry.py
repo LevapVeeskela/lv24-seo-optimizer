@@ -174,6 +174,7 @@ TOOLS: tuple[ToolSpec, ...] = (
         name="seo_evidence_analysis",
         title="Analyze SEO evidence",
         summary="Inspect GEO, HTML, regression, topic manifests or saved GSC decay evidence.",
+        providers=("crawl", "store"),
         inputs={
             "mode": "policy|content|html_regression|schema_regression|clusters|topics|decay",
             "url": "policy origin or content page URL",

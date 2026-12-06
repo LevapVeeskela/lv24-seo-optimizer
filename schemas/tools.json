@@ -247,7 +247,10 @@
       "description": "Inspect GEO, HTML, regression, topic manifests or saved GSC decay evidence.",
       "kind": "read",
       "writes_local_state": false,
-      "providers": [],
+      "providers": [
+        "crawl",
+        "store"
+      ],
       "inputs": {
         "mode": "policy|content|html_regression|schema_regression|clusters|topics|decay",
         "url": "policy origin or content page URL",
