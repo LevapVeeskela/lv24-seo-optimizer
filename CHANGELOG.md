@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+* Add offline editorial cluster link audit with explicit hubs, observed and unknown link inventories, and manifest-scoped coverage.
+
 * Add offline `geo schema-regression` gate for literal JSON-LD declaration losses and increases in incomplete nodes under existing LV24 rules; fail closed on ambiguous evidence.
 
 * Add offline `geo regression` gate for five single-page markup rules over explicit HTML baseline and candidate snapshots, with source hashes, count increases, severity threshold, and separate regression/incomplete exit codes.

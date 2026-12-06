@@ -90,6 +90,9 @@ excluded; CSS visibility and browser recovery are not evaluated. Unclosed/malfor
 depth-limited markup produces unknown counts; strict partial results exit 5. The tool does
 not validate claims, source trust, authorship, ranking or actual citation.
 
+For editorial hub/spoke link coverage from a supplied manifest, see
+[editorial cluster link audit](guides/cluster-links.md) (`geo clusters`).
+
 ## Authentication
 
 ```bash

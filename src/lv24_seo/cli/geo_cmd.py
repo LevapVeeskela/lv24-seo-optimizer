@@ -6,6 +6,7 @@ from typing import Annotated, Any
 import typer
 
 from lv24_seo.analysis.aeo import inspect_content_file, inspect_content_url
+from lv24_seo.analysis.clusters import inspect_cluster_file
 from lv24_seo.analysis.geo import inspect_geo
 from lv24_seo.analysis.regression import FailOn, compare_html_files
 from lv24_seo.analysis.schema_regression import compare_schema_files
@@ -113,3 +114,26 @@ def schema_regression(
         lines.extend(payload["meta"]["limitations"])
         exit_code = payload["meta"]["gate_exit_code"]
     emit(payload, as_json=as_json, lines=lines, exit_code=exit_code)
+
+
+@geo_app.command("clusters")
+def clusters(
+    manifest: Annotated[Path, typer.Option("--manifest", help="Local JSON cluster manifest.")],
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Audit explicit hub/spoke assignments against observed links."""
+    payload = run_envelope(lambda: inspect_cluster_file(manifest, strict=strict))
+    lines: list[str] = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"Pages: {data['counts']['pages']}",
+            f"Unknown sources: {data['counts']['unknown_sources']}",
+            *[
+                f"{row['cluster']}: {row['observed_edges']}/{row['expected_edges']} observed"
+                for row in data["clusters"]
+            ],
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
