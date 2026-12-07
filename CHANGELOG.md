@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+* Add explicit single-call loopback review selector with strict response/usage bounds, minimized numbered action-kind prompts and independent stale-catalogue validation. No execution, tool calls, writes or automatic fallback.
+
 * Add deterministic bounded review action catalogue and independently validated agent selections over typed crawl evidence. No model calls, execution or writes.
 
 * Add bounded labelled FTS5 BM25 retrieval benchmark with optional explicit local embedding comparison and per-group Recall/MRR/nDCG. No persistent index, provider requests or automatic model promotion.

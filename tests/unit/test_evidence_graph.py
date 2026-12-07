@@ -362,3 +362,158 @@ def test_action_plan_cli_proposal(tmp_path):
     assert checked.exit_code == 0, checked.output
     assert json.loads(checked.stdout)["data"]["proposal_validated"]
     assert db.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "attack",
+    [
+        "none",
+        "tool",
+        "duplicate",
+        "unknown",
+        "length",
+        "usage",
+        "redirect",
+        "extra",
+        "stale",
+        "boolean",
+        "wrong_model",
+        "missing_usage",
+        "large_response",
+        "duplicate_key",
+        "timeout",
+        "compressed",
+        "prompt_budget",
+    ],
+)
+def test_local_review_adapter(tmp_path, monkeypatch, attack):
+    import httpx
+
+    from lv24_seo.analysis.local_review import review_with_local_model
+
+    db, ids, issue, _ = fixture(tmp_path, receipt=False)
+    requests = []
+
+    def handler(req):
+        requests.append(req)
+        assert str(req.url) == "http://127.0.0.1:1234/v1/chat/completions"
+        body = json.loads(req.content)
+        assert set(body) == {"model", "messages", "max_tokens", "temperature", "stream"}
+        assert body["max_tokens"] == 256
+        assert A not in req.content.decode()
+        assert "private_payload" not in req.content.decode()
+        if attack == "redirect":
+            return httpx.Response(302, headers={"Location": "https://example.com"})
+        if attack == "timeout":
+            raise httpx.ReadTimeout("synthetic timeout", request=req)
+        if attack == "large_response":
+            return httpx.Response(200, stream=httpx.ByteStream(b"x" * 64001))
+        if attack == "compressed":
+            return httpx.Response(
+                200, headers={"Content-Encoding": "gzip"}, stream=httpx.ByteStream(b"bad")
+            )
+        content = {"selection": [1]}
+        if attack == "boolean":
+            content = {"selection": [True]}
+        if attack == "duplicate":
+            content = {"selection": [1, 1]}
+        if attack == "unknown":
+            content = {"selection": [99]}
+        if attack == "extra":
+            content["command"] = "write"
+        message = {"role": "assistant", "content": json.dumps(content)}
+        if attack == "duplicate_key":
+            message["content"] = '{"selection":[1],"selection":[2]}'
+        if attack == "tool":
+            message["tool_calls"] = [{"id": "bad"}]
+        if attack == "stale":
+            with Store(db) as store:
+                store.set_issue_state(issue, "ignored")
+        data = {
+            "model": "mock",
+            "choices": [
+                {
+                    "index": 0,
+                    "message": message,
+                    "finish_reason": "length" if attack == "length" else "stop",
+                }
+            ],
+            "usage": {
+                "prompt_tokens": 100,
+                "completion_tokens": 999 if attack == "usage" else 10,
+                "total_tokens": 1099 if attack == "usage" else 110,
+            },
+        }
+        if attack == "wrong_model":
+            data["model"] = "other"
+        if attack == "missing_usage":
+            del data["usage"]
+        if attack == "prompt_budget":
+            data["usage"] = {"prompt_tokens": 4097, "completion_tokens": 10, "total_tokens": 4107}
+        return httpx.Response(200, stream=httpx.ByteStream(json.dumps(data).encode()))
+
+    monkeypatch.setattr(
+        "lv24_seo.analysis.local_review._client",
+        lambda: httpx.Client(
+            transport=httpx.MockTransport(handler), trust_env=False, follow_redirects=False
+        ),
+    )
+    before = db.read_bytes()
+    if attack == "none":
+        p = review_with_local_model(db, *ids, A, model="mock", strict=True)
+        assert p["data"]["proposal_validated"]
+        assert not p["data"]["execution_authorized"]
+        assert p["data"]["budget"]["model_calls"] == 1
+        assert p["data"]["budget"]["writes"] == 0
+        assert p["meta"]["request_count"] == 1
+        assert p["data"]["local_model"]["usage"]["completion_tokens"] == 10
+    else:
+        with pytest.raises(SeoError):
+            review_with_local_model(db, *ids, A, model="mock")
+    assert len(requests) == 1
+    if attack != "stale":
+        assert db.read_bytes() == before
+
+
+def test_local_review_strict_incomplete_skips_request(tmp_path, monkeypatch):
+    from lv24_seo.analysis.local_review import review_with_local_model
+
+    db, ids, _, _ = fixture(tmp_path, unlisted=True, receipt=False)
+
+    def unexpected():
+        pytest.fail("strict incomplete evidence must not invoke model")
+
+    monkeypatch.setattr("lv24_seo.analysis.local_review._client", unexpected)
+    before = db.read_bytes()
+    p = review_with_local_model(db, *ids, A, model="mock", depth=3, strict=True)
+    assert p["data"]["local_model"]["status"] == "skipped_strict_incomplete"
+    assert p["data"]["budget"]["model_calls"] == 0
+    assert envelope_exit_code(p) == 5
+    assert db.read_bytes() == before
+
+
+def test_local_review_cli_option_validation(tmp_path):
+    db, ids, _, _ = fixture(tmp_path, receipt=False)
+    cfg = tmp_path / "seo.toml"
+    cfg.write_text('[storage]\ndata_dir = "."\n', encoding="utf-8")
+    args = [
+        "report",
+        "action-plan",
+        "--previous-run",
+        str(ids[0]),
+        "--current-run",
+        str(ids[1]),
+        "--url",
+        A,
+        "--config",
+        str(cfg),
+        "--json",
+    ]
+    before = db.read_bytes()
+    for extra in (
+        ["--local-port", "1234"],
+        ["--local-model", "mock", "--proposal", "missing.json"],
+    ):
+        result = CliRunner().invoke(app, [*args, *extra])
+        assert result.exit_code == 2, result.output
+    assert db.read_bytes() == before
