@@ -1,0 +1,429 @@
+{
+  "data": {
+    "documents": 24,
+    "embedding": null,
+    "embedding_dimensions": null,
+    "embedding_model": null,
+    "k": 5,
+    "lexical": {
+      "groups": {
+        "exact": {
+          "mrr": 1.0,
+          "ndcg": 0.97827933214107,
+          "queries": 8,
+          "recall": 0.9375
+        },
+        "multilingual": {
+          "mrr": 0.125,
+          "ndcg": 0.030259531741475235,
+          "queries": 8,
+          "recall": 0.041666666666666664
+        },
+        "paraphrase": {
+          "mrr": 0.35625,
+          "ndcg": 0.4062802663603168,
+          "queries": 8,
+          "recall": 0.6041666666666666
+        }
+      },
+      "overall": {
+        "mrr": 0.49375,
+        "ndcg": 0.4716063767476207,
+        "queries": 24,
+        "recall": 0.5277777777777778
+      }
+    },
+    "lexical_profile": "fts5_unicode61_bm25_or_v1",
+    "manifest_sha256": "0e38f9fd7faa52dd35b7abbe0e71ff50d715162be5be64d9b10994289bc541f1",
+    "model_promotion_authorized": false,
+    "ndcg_delta": null,
+    "profile": "labelled_retrieval_v1",
+    "queries": 24,
+    "rows": [
+      {
+        "group": "exact",
+        "lexical": {
+          "metrics": {
+            "mrr": 1.0,
+            "ndcg": 1.0,
+            "recall": 1.0
+          },
+          "ranking": [
+            "canonical",
+            "ru-canonical"
+          ]
+        },
+        "query_id": "q01"
+      },
+      {
+        "group": "exact",
+        "lexical": {
+          "metrics": {
+            "mrr": 1.0,
+            "ndcg": 1.0,
+            "recall": 1.0
+          },
+          "ranking": [
+            "robots",
+            "ru-robots",
+            "noindex"
+          ]
+        },
+        "query_id": "q02"
+      },
+      {
+        "group": "exact",
+        "lexical": {
+          "metrics": {
+            "mrr": 1.0,
+            "ndcg": 0.8262346571285599,
+            "recall": 0.5
+          },
+          "ranking": [
+            "cwv"
+          ]
+        },
+        "query_id": "q03"
+      },
+      {
+        "group": "exact",
+        "lexical": {
+          "metrics": {
+            "mrr": 1.0,
+            "ndcg": 1.0,
+            "recall": 1.0
+          },
+          "ranking": [
+            "images"
+          ]
+        },
+        "query_id": "q04"
+      },
+      {
+        "group": "exact",
+        "lexical": {
+          "metrics": {
+            "mrr": 1.0,
+            "ndcg": 1.0,
+            "recall": 1.0
+          },
+          "ranking": [
+            "schema"
+          ]
+        },
+        "query_id": "q05"
+      },
+      {
+        "group": "exact",
+        "lexical": {
+          "metrics": {
+            "mrr": 1.0,
+            "ndcg": 1.0,
+            "recall": 1.0
+          },
+          "ranking": [
+            "regression"
+          ]
+        },
+        "query_id": "q06"
+      },
+      {
+        "group": "exact",
+        "lexical": {
+          "metrics": {
+            "mrr": 1.0,
+            "ndcg": 1.0,
+            "recall": 1.0
+          },
+          "ranking": [
+            "hreflang",
+            "de-local"
+          ]
+        },
+        "query_id": "q07"
+      },
+      {
+        "group": "exact",
+        "lexical": {
+          "metrics": {
+            "mrr": 1.0,
+            "ndcg": 1.0,
+            "recall": 1.0
+          },
+          "ranking": [
+            "backup",
+            "de-backup"
+          ]
+        },
+        "query_id": "q08"
+      },
+      {
+        "group": "paraphrase",
+        "lexical": {
+          "metrics": {
+            "mrr": 1.0,
+            "ndcg": 0.7262287617954056,
+            "recall": 0.3333333333333333
+          },
+          "ranking": [
+            "noindex",
+            "regression",
+            "experiments",
+            "receipt",
+            "clusters"
+          ]
+        },
+        "query_id": "q09"
+      },
+      {
+        "group": "paraphrase",
+        "lexical": {
+          "metrics": {
+            "mrr": 0.25,
+            "ndcg": 0.4306765580733931,
+            "recall": 1.0
+          },
+          "ranking": [
+            "robots",
+            "cwv",
+            "noindex",
+            "redirect",
+            "clusters"
+          ]
+        },
+        "query_id": "q10"
+      },
+      {
+        "group": "paraphrase",
+        "lexical": {
+          "metrics": {
+            "mrr": 0.0,
+            "ndcg": 0.0,
+            "recall": 0.0
+          },
+          "ranking": []
+        },
+        "query_id": "q11"
+      },
+      {
+        "group": "paraphrase",
+        "lexical": {
+          "metrics": {
+            "mrr": 0.2,
+            "ndcg": 0.3196311965446524,
+            "recall": 0.5
+          },
+          "ranking": [
+            "noindex",
+            "regression",
+            "canonical",
+            "experiments",
+            "ctr"
+          ]
+        },
+        "query_id": "q12"
+      },
+      {
+        "group": "paraphrase",
+        "lexical": {
+          "metrics": {
+            "mrr": 0.0,
+            "ndcg": 0.0,
+            "recall": 0.0
+          },
+          "ranking": [
+            "hreflang",
+            "decay",
+            "robots",
+            "cwv",
+            "schema"
+          ]
+        },
+        "query_id": "q13"
+      },
+      {
+        "group": "paraphrase",
+        "lexical": {
+          "metrics": {
+            "mrr": 0.2,
+            "ndcg": 0.38685280723454163,
+            "recall": 1.0
+          },
+          "ranking": [
+            "schema",
+            "regression",
+            "clusters",
+            "backup",
+            "experiments"
+          ]
+        },
+        "query_id": "q14"
+      },
+      {
+        "group": "paraphrase",
+        "lexical": {
+          "metrics": {
+            "mrr": 0.2,
+            "ndcg": 0.38685280723454163,
+            "recall": 1.0
+          },
+          "ranking": [
+            "clusters",
+            "cwv",
+            "schema",
+            "robots",
+            "receipt"
+          ]
+        },
+        "query_id": "q15"
+      },
+      {
+        "group": "paraphrase",
+        "lexical": {
+          "metrics": {
+            "mrr": 1.0,
+            "ndcg": 1.0,
+            "recall": 1.0
+          },
+          "ranking": [
+            "sitemap",
+            "redirect",
+            "canonical"
+          ]
+        },
+        "query_id": "q16"
+      },
+      {
+        "group": "multilingual",
+        "lexical": {
+          "metrics": {
+            "mrr": 1.0,
+            "ndcg": 0.24207625393180188,
+            "recall": 0.3333333333333333
+          },
+          "ranking": [
+            "ru-robots",
+            "ru-orphan"
+          ]
+        },
+        "query_id": "q17"
+      },
+      {
+        "group": "multilingual",
+        "lexical": {
+          "metrics": {
+            "mrr": 0.0,
+            "ndcg": 0.0,
+            "recall": 0.0
+          },
+          "ranking": [
+            "ru-canonical",
+            "ru-robots"
+          ]
+        },
+        "query_id": "q18"
+      },
+      {
+        "group": "multilingual",
+        "lexical": {
+          "metrics": {
+            "mrr": 0.0,
+            "ndcg": 0.0,
+            "recall": 0.0
+          },
+          "ranking": [
+            "zh-index"
+          ]
+        },
+        "query_id": "q19"
+      },
+      {
+        "group": "multilingual",
+        "lexical": {
+          "metrics": {
+            "mrr": 0.0,
+            "ndcg": 0.0,
+            "recall": 0.0
+          },
+          "ranking": [
+            "zh-index",
+            "zh-vitals"
+          ]
+        },
+        "query_id": "q20"
+      },
+      {
+        "group": "multilingual",
+        "lexical": {
+          "metrics": {
+            "mrr": 0.0,
+            "ndcg": 0.0,
+            "recall": 0.0
+          },
+          "ranking": []
+        },
+        "query_id": "q21"
+      },
+      {
+        "group": "multilingual",
+        "lexical": {
+          "metrics": {
+            "mrr": 0.0,
+            "ndcg": 0.0,
+            "recall": 0.0
+          },
+          "ranking": [
+            "zh-index",
+            "zh-vitals"
+          ]
+        },
+        "query_id": "q22"
+      },
+      {
+        "group": "multilingual",
+        "lexical": {
+          "metrics": {
+            "mrr": 0.0,
+            "ndcg": 0.0,
+            "recall": 0.0
+          },
+          "ranking": [
+            "ru-canonical",
+            "ru-orphan"
+          ]
+        },
+        "query_id": "q23"
+      },
+      {
+        "group": "multilingual",
+        "lexical": {
+          "metrics": {
+            "mrr": 0.0,
+            "ndcg": 0.0,
+            "recall": 0.0
+          },
+          "ranking": [
+            "ru-canonical"
+          ]
+        },
+        "query_id": "q24"
+      }
+    ]
+  },
+  "meta": {
+    "data_age_days": null,
+    "limitations": [
+      "Caller-labelled bounded corpus; unlisted documents treated as nonrelevant.",
+      "Macro Recall/MRR/nDCG at K; not a search ranking or generalization claim.",
+      "Lexical FTS5 OR tokens and deterministic ID tie-break, no translation or stemming.",
+      "Optional explicitly selected loopback model receives document/query text, not labels.",
+      "No model revision attestation, cloud fallback, persistent index or promotion."
+    ],
+    "request_count": 0,
+    "total": 24,
+    "truncated": false,
+    "version": "0.17.0"
+  },
+  "ok": true,
+  "warnings": []
+}
