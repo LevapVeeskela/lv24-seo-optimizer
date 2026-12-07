@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+* Add separate persistent FTS5 knowledge index with graph-hash preview/confirmation, no-overwrite publication, bounded provenance search and optional source verification. No workspace migration or automatic refresh.
+
 * Add deterministic bounded review action catalogue and independently validated agent selections over typed crawl evidence. No model calls, execution or writes.
 
 * Add bounded labelled FTS5 BM25 retrieval benchmark with optional explicit local embedding comparison and per-group Recall/MRR/nDCG. No persistent index, provider requests or automatic model promotion.

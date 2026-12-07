@@ -3651,6 +3651,91 @@ def report_action_plan(
     emit(payload, as_json=as_json, lines=lines)
 
 
+@report_app.command("knowledge-index")
+def report_knowledge_index(
+    previous_run: Annotated[int, typer.Option("--previous-run", min=1)],
+    current_run: Annotated[int, typer.Option("--current-run", min=1)],
+    url: Annotated[str, typer.Option("--url")],
+    index: Annotated[Path, typer.Option("--index")],
+    depth: Annotated[int, typer.Option("--depth", min=0, max=3)] = 1,
+    page_limit: Annotated[int, typer.Option("--page-limit", min=1, max=30)] = 30,
+    allow_write: Annotated[bool, typer.Option("--allow-write")] = False,
+    graph_sha256: Annotated[str | None, typer.Option("--graph-sha256")] = None,
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Preview or explicitly create a separate immutable knowledge index."""
+
+    def action() -> dict[str, Any]:
+        from lv24_seo.analysis.knowledge_index import build_knowledge_index
+        from lv24_seo.composition import DB_FILENAME
+
+        db = data_dir_path(load_config(config_path)) / DB_FILENAME
+        return build_knowledge_index(
+            db,
+            previous_run,
+            current_run,
+            url,
+            index=index,
+            depth=depth,
+            page_limit=page_limit,
+            allow_write=allow_write,
+            expected_sha256=graph_sha256,
+            strict=strict,
+        )
+
+    payload = run_envelope(action)
+    lines = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"Graph SHA-256: {data['graph_sha256']}",
+            f"Created: {data['created']}; nodes: {data['node_count']}",
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
+@report_app.command("knowledge-search")
+def report_knowledge_search(
+    index: Annotated[Path, typer.Option("--index")],
+    query: Annotated[str, typer.Option("--query")],
+    graph_sha256: Annotated[str, typer.Option("--graph-sha256")],
+    verify_source: Annotated[bool, typer.Option("--verify-source")] = False,
+    limit: Annotated[int, typer.Option("--limit", min=1, max=20)] = 10,
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Search an explicitly identified immutable typed knowledge index."""
+
+    def action() -> dict[str, Any]:
+        from lv24_seo.analysis.knowledge_index import search_knowledge_index
+        from lv24_seo.composition import DB_FILENAME
+
+        db = data_dir_path(load_config(config_path)) / DB_FILENAME if verify_source else None
+        return search_knowledge_index(
+            index,
+            query,
+            expected_sha256=graph_sha256,
+            source_db=db,
+            limit=limit,
+            strict=strict,
+        )
+
+    payload = run_envelope(action)
+    lines = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"Source: {data['source_state']}; hits: {len(data['hits'])}/{payload['meta']['total']}",
+            *[f"{h['node']['type']}: {h['node']['id']}" for h in data["hits"]],
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
 @report_app.command("delivery-attempts")
 def report_delivery_attempts(
     include_resolved: Annotated[bool, typer.Option("--include-resolved")] = False,

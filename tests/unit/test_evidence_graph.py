@@ -362,3 +362,185 @@ def test_action_plan_cli_proposal(tmp_path):
     assert checked.exit_code == 0, checked.output
     assert json.loads(checked.stdout)["data"]["proposal_validated"]
     assert db.read_bytes() == before
+
+
+def test_persistent_index_preview_build_search(tmp_path):
+    from lv24_seo.analysis.knowledge_index import build_knowledge_index, search_knowledge_index
+
+    db, ids, _, _ = fixture(tmp_path)
+    index = tmp_path / "knowledge.sqlite3"
+    before = db.read_bytes()
+    preview = build_knowledge_index(db, *ids, A, index=index)["data"]
+    assert not index.exists()
+    assert preview["created"] is False
+    sha = preview["graph_sha256"]
+    with pytest.raises(SeoError):
+        build_knowledge_index(db, *ids, A, index=index, allow_write=True)
+    created = build_knowledge_index(db, *ids, A, index=index, allow_write=True, expected_sha256=sha)
+    assert created["data"]["created"]
+    original = index.read_bytes()
+    found = search_knowledge_index(index, "noindex", expected_sha256=sha, source_db=db)["data"]
+    assert found["source_state"] == "matched"
+    assert any(hit["node"].get("rule_id") == RULE for hit in found["hits"])
+    assert db.read_bytes() == before and index.read_bytes() == original
+    with pytest.raises(SeoError):
+        build_knowledge_index(db, *ids, A, index=index, allow_write=True, expected_sha256=sha)
+    assert index.read_bytes() == original
+
+
+def test_index_stale_snapshot_and_literal_query(tmp_path):
+    from lv24_seo.analysis.knowledge_index import build_knowledge_index, search_knowledge_index
+
+    db, ids, _, _ = fixture(tmp_path)
+    index = tmp_path / "knowledge.sqlite3"
+    sha = build_knowledge_index(db, *ids, A, index=index)["data"]["graph_sha256"]
+    build_knowledge_index(db, *ids, A, index=index, allow_write=True, expected_sha256=sha)
+    with Store(db) as store:
+        store.upsert_issue(RULE, "high", "property", A)
+    with pytest.raises(SeoError, match="source graph changed"):
+        search_knowledge_index(index, "noindex", expected_sha256=sha, source_db=db)
+    p = search_knowledge_index(index, '") OR * NEAR(noindex', expected_sha256=sha)
+    assert p["data"]["source_state"] == "unverified"
+    assert any(h["node"].get("rule_id") == RULE for h in p["data"]["hits"])
+    with pytest.raises(SeoError, match="mismatch"):
+        search_knowledge_index(index, "noindex", expected_sha256="0" * 64)
+
+
+def test_index_caps_and_tamper(tmp_path):
+    import sqlite3
+
+    from lv24_seo.analysis.knowledge_index import build_knowledge_index, search_knowledge_index
+
+    db, ids, _, _ = fixture(tmp_path)
+    index = tmp_path / "knowledge.sqlite3"
+    sha = build_knowledge_index(db, *ids, A, index=index)["data"]["graph_sha256"]
+    build_knowledge_index(db, *ids, A, index=index, allow_write=True, expected_sha256=sha)
+    p = search_knowledge_index(index, "page", expected_sha256=sha, limit=1, strict=True)
+    assert p["meta"]["total"] > 1 and len(p["data"]["hits"]) == 1
+    assert envelope_exit_code(p) == 5
+    with sqlite3.connect(index) as conn:
+        conn.execute("UPDATE search SET body='tampered' WHERE rowid=1")
+    with pytest.raises(SeoError, match="differs"):
+        search_knowledge_index(index, "page", expected_sha256=sha)
+
+
+def test_index_publication_race_no_overwrite(tmp_path, monkeypatch):
+    from lv24_seo.analysis.knowledge_index import build_knowledge_index
+
+    db, ids, _, _ = fixture(tmp_path)
+    index = tmp_path / "knowledge.sqlite3"
+    sha = build_knowledge_index(db, *ids, A, index=index)["data"]["graph_sha256"]
+    before = db.read_bytes()
+
+    def collide(src, dest):
+        dest.write_bytes(b"concurrent owner")
+        raise FileExistsError("synthetic collision")
+
+    monkeypatch.setattr("lv24_seo.analysis.knowledge_index.os.link", collide)
+    with pytest.raises(SeoError):
+        build_knowledge_index(db, *ids, A, index=index, allow_write=True, expected_sha256=sha)
+    assert index.read_bytes() == b"concurrent owner"
+    assert db.read_bytes() == before
+    assert not list(tmp_path.glob(".lv24-index-*"))
+
+
+def test_index_strict_incomplete_and_stale_preview(tmp_path):
+    from lv24_seo.analysis.knowledge_index import build_knowledge_index
+
+    db, ids, _, _ = fixture(tmp_path, unlisted=True, receipt=False)
+    index = tmp_path / "knowledge.sqlite3"
+    p = build_knowledge_index(db, *ids, A, index=index, depth=3, strict=True)
+    assert envelope_exit_code(p) == 5
+    sha = p["data"]["graph_sha256"]
+    with pytest.raises(SeoError, match="strict"):
+        build_knowledge_index(
+            db, *ids, A, index=index, depth=3, strict=True, allow_write=True, expected_sha256=sha
+        )
+    with pytest.raises(SeoError, match="changed"):
+        build_knowledge_index(
+            db, *ids, A, index=index, depth=3, allow_write=True, expected_sha256="0" * 64
+        )
+    assert not index.exists()
+
+
+def test_index_cli_roundtrip(tmp_path):
+    db, ids, _, _ = fixture(tmp_path)
+    index = tmp_path / "knowledge.sqlite3"
+    cfg = tmp_path / "seo.toml"
+    cfg.write_text('[storage]\ndata_dir = "."\n', encoding="utf-8")
+    before = db.read_bytes()
+    args = [
+        "report",
+        "knowledge-index",
+        "--previous-run",
+        str(ids[0]),
+        "--current-run",
+        str(ids[1]),
+        "--url",
+        A,
+        "--index",
+        str(index),
+        "--config",
+        str(cfg),
+        "--json",
+    ]
+    preview = CliRunner().invoke(app, args)
+    assert preview.exit_code == 0, preview.output
+    assert not index.exists()
+    sha = json.loads(preview.stdout)["data"]["graph_sha256"]
+    applied = CliRunner().invoke(app, [*args, "--allow-write", "--graph-sha256", sha])
+    assert applied.exit_code == 0, applied.output
+    original = index.read_bytes()
+    result = CliRunner().invoke(
+        app,
+        [
+            "report",
+            "knowledge-search",
+            "--index",
+            str(index),
+            "--graph-sha256",
+            sha,
+            "--query",
+            "noindex",
+            "--verify-source",
+            "--config",
+            str(cfg),
+            "--json",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["data"]["source_state"] == "matched"
+    assert db.read_bytes() == before and index.read_bytes() == original
+
+
+@pytest.mark.parametrize("suffix", ["", "-wal", "-shm", "-journal"])
+def test_index_rejects_source_and_reserved_sidecars(tmp_path, suffix):
+    from pathlib import Path
+
+    from lv24_seo.analysis.knowledge_index import build_knowledge_index
+
+    db, ids, _, _ = fixture(tmp_path)
+    before = db.read_bytes()
+    with pytest.raises(SeoError, match="source database"):
+        build_knowledge_index(db, *ids, A, index=Path(str(db) + suffix))
+    assert db.read_bytes() == before
+
+
+def test_index_rejects_existing_sidecar(tmp_path):
+    from lv24_seo.analysis.knowledge_index import build_knowledge_index, search_knowledge_index
+
+    db, ids, _, _ = fixture(tmp_path)
+    index = tmp_path / "knowledge.sqlite3"
+    sidecar = tmp_path / "knowledge.sqlite3-wal"
+    sidecar.write_bytes(b"untouched")
+    with pytest.raises(SeoError, match="sidecar"):
+        build_knowledge_index(db, *ids, A, index=index)
+    assert sidecar.read_bytes() == b"untouched"
+    sidecar.unlink()
+    sha = build_knowledge_index(db, *ids, A, index=index)["data"]["graph_sha256"]
+    build_knowledge_index(db, *ids, A, index=index, allow_write=True, expected_sha256=sha)
+    original = index.read_bytes()
+    sidecar.write_bytes(b"untouched")
+    with pytest.raises(SeoError, match="sidecars"):
+        search_knowledge_index(index, "page", expected_sha256=sha)
+    assert index.read_bytes() == original and sidecar.read_bytes() == b"untouched"

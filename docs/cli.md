@@ -581,6 +581,11 @@ See [labelled retrieval benchmark](guides/retrieval-benchmark.md) for
 
 ## Reports
 
+[Persistent knowledge index](guides/knowledge-index.md):
+`report knowledge-index` previews and explicitly creates a separate immutable FTS5 artifact;
+`report knowledge-search` searches it by exact graph hash with optional source verification.
+
+
 [Bounded review action plans](guides/action-plan.md):
 `report action-plan --previous-run 12 --current-run 13 --url URL --max-actions 10 --strict --json`
 builds typed review recommendations; `--proposal FILE` independently validates exact selections without execution.
