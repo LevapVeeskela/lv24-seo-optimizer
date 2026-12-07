@@ -403,9 +403,10 @@ sessions and key events. Join to GSC on the URL path, not on the query. Threshol
   50,000-URL protocol cap.
 * robots.txt patterns are matched linearly (glob segments, not a `.*` regex), so a hostile file
   cannot trigger exponential backtracking. Patterns are capped at 1,024 characters and paths at
-  4,096. A `429` is not treated as a page answer: the fetcher retries **once**, honouring
-  `Retry-After` (seconds or HTTP-date, clamped to 30 s, 1 s default). A `429` on `robots.txt`
-  itself defers the crawl instead of failing open.
+  4,096. The native fetcher retries a `429` at most **once**, honouring
+  `Retry-After` (seconds or HTTP-date, 1 s default) only if it fits a 30 s wait budget.
+  A terminal 429 stops further acquisition in that crawl; a Crawl-delay above 30 s
+  defers the crawl rather than shortening the advertised delay.
 * Redirect chains are flagged only above **two hops** (`len(chain) - 1 > 2`); a single redirect is
   normal housekeeping and is not reported. The issue detail carries `hops`.
 * Soft-404 needs two independent signals: a not-found *phrase* in the title (for example

@@ -416,3 +416,119 @@ def test_seed_with_userinfo_rejected_before_fetcher_creation(monkeypatch) -> Non
     p = _service().crawl_and_store(start_url="https://sample:placeholder@example.com/")
     assert not p["ok"] and p["error"]["code"] == "INVALID_INPUT"
     assert "placeholder" not in str(p)
+
+
+@pytest.mark.parametrize("stage", ["robots_delay", "sitemap", "page"])
+def test_crawl_defers_instead_of_waiting_or_retrying_early(stage):
+    requests = []
+    sleeps = []
+
+    def handler(req):
+        path = req.url.path
+        requests.append(path)
+        if path == "/robots.txt":
+            delay = "Crawl-delay: 999999999\n" if stage == "robots_delay" else ""
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n" + delay)
+        if path == "/sitemap.xml":
+            if stage == "sitemap":
+                return httpx.Response(429, headers={"Retry-After": "120"})
+            return httpx.Response(404, text="missing")
+        if path == "/":
+            return httpx.Response(
+                200,
+                headers={"Content-Type": "text/html"},
+                text='<a href="/one">One</a><a href="/two">Two</a>',
+            )
+        if path == "/one":
+            return httpx.Response(429, headers={"Retry-After": "120"})
+        return httpx.Response(200, text="unexpected")
+
+    with Fetcher(
+        transport=httpx.MockTransport(handler),
+        resolver=lambda _: ["93.184.215.14"],
+        sleep=sleeps.append,
+    ) as fetcher:
+        outcome = _service()._walk_site(fetcher, BASE, 10)
+    expected = {
+        "robots_delay": ["/robots.txt"],
+        "sitemap": ["/robots.txt", "/sitemap.xml"],
+        "page": ["/robots.txt", "/sitemap.xml", "/", "/one"],
+    }
+    assert requests == expected[stage]
+    assert not sleeps and outcome.truncated
+    assert outcome.deferred_reason == (
+        "crawl_delay_exceeds_budget" if stage == "robots_delay" else "rate_limit_deferred"
+    )
+    if stage == "page":
+        assert [(p.url, p.status) for p in outcome.pages] == [(BASE, 200), (BASE + "one", 429)]
+    else:
+        assert not outcome.pages
+    if stage == "sitemap":
+        assert outcome.sitemap_truncated
+
+
+def test_native_fetcher_stops_after_terminal_throttle():
+    calls = []
+    resolves = []
+
+    def resolver(host):
+        resolves.append(host)
+        return ["93.184.215.14"]
+
+    def handler(req):
+        calls.append(req.url.path)
+        return httpx.Response(429, headers={"Retry-After": "0"})
+
+    with Fetcher(
+        transport=httpx.MockTransport(handler), resolver=resolver, sleep=lambda _: None
+    ) as f:
+        assert f.fetch(BASE).status == 429
+        prior = list(resolves)
+        result = f.fetch(BASE + "next")
+        assert result.error == "rate_limit_deferred"
+        assert resolves == prior and calls == ["/", "/"]
+
+
+def test_deferred_crawl_persists_partial_evidence(tmp_path, monkeypatch):
+    import json
+
+    from lv24_seo.store import Store
+
+    calls = []
+
+    def handler(req):
+        calls.append(req.url.path)
+        return httpx.Response(200, text="User-agent: *\nCrawl-delay: 31\n")
+
+    fetcher = Fetcher(
+        transport=httpx.MockTransport(handler),
+        resolver=lambda _: ["93.184.215.14"],
+        sleep=lambda _: pytest.fail("unexpected delay"),
+    )
+    monkeypatch.setattr("lv24_seo.services.Fetcher", lambda **_: fetcher)
+    with Store(tmp_path / "seo.sqlite3") as store:
+        p = SeoService(_config(), store=store, secrets=SecretStore(env={})).crawl_and_store(
+            start_url=BASE, include_observations=True, include_finding_observations=True
+        )
+        assert p["ok"] and p["meta"]["truncated"]
+        assert p["meta"]["deferred_reason"] == "crawl_delay_exceeds_budget"
+        assert p["data"]["summary"]["deferred_reason"] == "crawl_delay_exceeds_budget"
+        assert p["data"]["observations"]["truncated"]
+        assert not p["data"]["finding_observations"]["scope_complete"]
+        row = store.conn.execute("SELECT status,stats_json FROM runs").fetchone()
+        assert row[0] == "partial"
+        assert json.loads(row[1])["deferred_reason"] == "crawl_delay_exceeds_budget"
+        assert store.conn.execute("SELECT count(*) FROM pages").fetchone()[0] == 0
+    assert calls == ["/robots.txt"]
+
+
+@pytest.mark.parametrize("delay", [31.0, float("nan"), float("inf"), -1.0])
+def test_direct_fetcher_refuses_invalid_or_excessive_pacing(delay):
+    with Fetcher(
+        transport=httpx.MockTransport(lambda _: pytest.fail("transport")),
+        resolver=lambda _: pytest.fail("DNS"),
+        sleep=lambda _: pytest.fail("sleep"),
+    ) as f:
+        f.politeness_delay = delay
+        assert f.fetch(BASE).error == "crawl_delay_exceeds_budget"
+        assert f.request_count == 0

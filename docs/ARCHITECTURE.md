@@ -274,8 +274,10 @@ query level (clicks/impressions) separately, and the report labels which engine 
   callers retain the structured error body within the same response bounds.
 * Retries: idempotent GET/HEAD plus explicitly opted-in safe *read* POSTs (GSC searchAnalytics,
   CrUX queryRecord) with `Retry-After` support, capped at 3 attempts. Write POSTs never retry. The
-  crawler separately retries a `429` **once**, honouring `Retry-After` (seconds or HTTP-date,
-  clamped to 30 s, 1 s default); a `429` on `robots.txt` defers the crawl instead of failing open.
+  crawler separately retries a `429` at most **once**, honouring `Retry-After` (seconds or HTTP-date,
+  1 s default). If the requested delay exceeds 30 s, or the retry still returns 429, the
+  native crawler stops acquisition and retains the actual 429 observation where applicable.
+  A robots Crawl-delay above 30 s defers the crawl rather than shortening the delay.
 * Partial failure is normal: a weekly report with failing sources still produces available sections
   plus `sources_failed` and `complete: false`; it never cancels the whole run for one engine's
   401/403/429/timeout. A total outage yields an explicit no-data report. `complete` is `true`

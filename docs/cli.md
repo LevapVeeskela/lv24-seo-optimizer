@@ -340,7 +340,7 @@ pages/issues in SQLite when a store is configured. A sitemap that fails to load 
 exception type in warnings and `limitations[]` — never the URL or query string, which can carry a
 token. Redirect chains are flagged only above two hops; a soft 404 needs a not-found phrase plus an
 empty body or an explicit `404`/`410` marker; robots patterns are matched linearly; a `429` is
-retried once with `Retry-After`; sitemap `<loc>` values outside the site are reported as
+retried at most once if `Retry-After` fits the wait budget; sitemap `<loc>` values outside the site are reported as
 `off_origin_loc`. Details in [data sources](data-sources.md#7-own-crawl-and-logs).
 
 `crawl` also returns `data.sitemap_coverage`: the sitemap (what the site advertises) compared
@@ -366,6 +366,17 @@ a retry that cannot fit does not sleep. An exhausted unfinished fetch is
 on the last allowed attempt is retained. The budget counts transport attempts,
 not TCP packets or bytes. Custom trusted fetch adapters without native budget
 support retain best-effort service checks; no hard limit is claimed for them.
+
+A native crawl defers on a robots Crawl-delay greater than 30 seconds or a
+terminal HTTP 429 (Retry-After above 30 seconds or a throttled retry).
+The server's requested wait is never shortened to send an early retry.
+After a terminal 429 the same native Fetcher issues no more requests, even
+during nested sitemap discovery. A page HTTP 429 is an observed status,
+not evidence of an unvisited URL. Deferral sets `deferred_reason` in
+summary/meta/run stats, marks coverage truncated, stores a partial run,
+and exits 5 with --strict. There is no cross-run persistent throttle timer;
+callers must respect the server's advertised delay before starting again.
+These are per-wait limits, not a whole-crawl wall-clock deadline.
 
 The native fetcher refuses non-global, reserved, multicast and IPv6 site-local,
 mapped, scoped and transition addresses, including mixed DNS answers containing

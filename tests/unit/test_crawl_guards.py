@@ -263,7 +263,7 @@ def test_fetcher_honours_retry_after_on_429() -> None:
     assert sleeps == [2.0]
 
 
-def test_fetcher_caps_retry_after_and_returns_the_throttle() -> None:
+def test_fetcher_defers_long_retry_after_and_returns_the_throttle() -> None:
     calls = 0
     sleeps: list[float] = []
 
@@ -284,8 +284,8 @@ def test_fetcher_caps_retry_after_and_returns_the_throttle() -> None:
 
     assert result.status == 429
     assert result.error is None
-    assert calls == 2
-    assert sleeps == [30.0]
+    assert calls == 1
+    assert sleeps == []
 
 
 def test_robots_429_defers_instead_of_fail_open() -> None:
