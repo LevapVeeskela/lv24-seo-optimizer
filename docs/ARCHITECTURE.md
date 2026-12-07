@@ -174,6 +174,12 @@ Legacy missing ledgers and gaps in known versions are still migrated. This is no
 cross-version process lock: stop all writers before upgrade, and restore an older backup
 into a separate workspace rather than downgrading an existing database in place.
 
+Report snapshots use a 32 MB decoded JSON cap and a compressed cap of 32 MB + 64 KiB.
+Reads check the stored SHA-256, canonical JSON form, and complete single gzip member before
+using a snapshot; oversized or inconsistent rows fail as STORE_UNAVAILABLE and are not
+changed. This detects accidental corruption, not authenticity against a writer who can
+change both the digest and payload. The cap is not a process-wide memory bound.
+
 There are no on-disk raw provider archives: snapshots are gzipped canonical JSON inside the
 `snapshots` table, and `raw_retention_days` is currently a reserved setting (pruning logs that it
 has no effect). `data/seo.sqlite3` is git-ignored. Schema changes ship as numbered migrations in

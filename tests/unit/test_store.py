@@ -468,3 +468,88 @@ def test_locked_write_is_typed_and_retryable(
 
     assert excinfo.value.code == STORE_LOCKED
     assert excinfo.value.retryable is True
+
+
+@pytest.mark.parametrize("damage", ["hash", "gzip", "json", "oversize", "wrong_type", "nonfinite"])
+def test_snapshot_integrity_failure_preserves_original_row(store, monkeypatch, damage):
+    from lv24_seo.store import repositories
+
+    store.save_snapshot("weekly", "p1", "2026-W45", {"clicks": 10})
+    raw = b'{"clicks":11}'
+    digest = hashlib.sha256(raw).hexdigest()
+    blob = gzip.compress(raw, mtime=0)
+    if damage == "hash":
+        digest = "0" * 64
+    elif damage == "gzip":
+        blob = blob[:-4]
+    elif damage == "json":
+        raw = b"not json"
+    elif damage == "oversize":
+        raw = b'{"x":"' + b"x" * 4096 + b'"}'
+        monkeypatch.setattr(repositories, "MAX_SNAPSHOT_BYTES", 1024)
+    elif damage == "wrong_type":
+        raw = b"[]"
+    elif damage == "nonfinite":
+        raw = b'{"x":NaN}'
+    if damage in ("json", "oversize", "wrong_type", "nonfinite"):
+        digest = hashlib.sha256(raw).hexdigest()
+        blob = gzip.compress(raw, mtime=0)
+    store.conn.execute("UPDATE snapshots SET content_hash=?,payload_gz=?", (digest, blob))
+    store.conn.commit()
+    with pytest.raises(StoreError) as exc:
+        store.load_snapshot("weekly", "p1", "2026-W45")
+    assert exc.value.code == "STORE_UNAVAILABLE"
+    assert not exc.value.retryable
+    row = store.conn.execute("SELECT content_hash,payload_gz FROM snapshots").fetchone()
+    assert tuple(row) == (digest, blob)
+
+
+def test_snapshot_oversize_save_does_not_replace_valid_snapshot(store, monkeypatch):
+    from lv24_seo.store import repositories
+
+    store.save_snapshot("weekly", "p1", "2026-W45", {"clicks": 10})
+    monkeypatch.setattr(repositories, "MAX_SNAPSHOT_BYTES", 128)
+    with pytest.raises(StoreError, match="byte budget"):
+        store.save_snapshot("weekly", "p1", "2026-W45", {"x": "x" * 1024})
+    assert store.load_snapshot("weekly", "p1", "2026-W45") == {"clicks": 10}
+
+
+@pytest.mark.parametrize(
+    "damage", ["duplicate", "noncanonical", "trailing", "oversize_wire", "metadata"]
+)
+def test_snapshot_strict_storage_contract(store, monkeypatch, damage):
+    from lv24_seo.store import repositories
+
+    store.save_snapshot("weekly", "p1", "period", {"x": 1})
+    raw = b'{"x":1}'
+    blob = gzip.compress(raw, mtime=0)
+    digest = hashlib.sha256(raw).hexdigest()
+    if damage == "duplicate":
+        raw = b'{"x":0,"x":1}'
+    elif damage == "noncanonical":
+        raw = b'{"x": 1}'
+    elif damage == "trailing":
+        blob += b"trailing"
+    elif damage == "oversize_wire":
+        monkeypatch.setattr(repositories, "MAX_SNAPSHOT_BYTES", 16)
+        blob = b"x" * 66000
+    elif damage == "metadata":
+        digest = "invalid"
+    if damage in ("duplicate", "noncanonical"):
+        blob = gzip.compress(raw, mtime=0)
+        digest = hashlib.sha256(raw).hexdigest()
+    store.conn.execute("UPDATE snapshots SET content_hash=?,payload_gz=?", (digest, blob))
+    store.conn.commit()
+    with pytest.raises(StoreError) as exc:
+        store.load_snapshot("weekly", "p1", "period")
+    assert exc.value.code == "STORE_UNAVAILABLE"
+
+
+def test_snapshot_exact_decoded_budget_is_valid(store, monkeypatch):
+    from lv24_seo.store import repositories
+
+    payload = {"x": "x" * 100}
+    cap = len(canonical_json(payload).encode("utf-8"))
+    monkeypatch.setattr(repositories, "MAX_SNAPSHOT_BYTES", cap)
+    store.save_snapshot("weekly", "p1", "period", payload)
+    assert store.load_snapshot("weekly", "p1", "period") == payload

@@ -131,9 +131,8 @@ jobs:
         run: diff -u schemas/tools.json /tmp/tools.json
 
   wheel-contract:
-    # QA-03: build the artefact PyPI ships and run the frozen CLI envelope contract
-    # (tests/contract) against the installed wheel, not the source tree. An envelope or
-    # exit-code change that would break the desktop after a release fails here.
+    # Preserve the existing required-check name. Qualify actual wheel/sdist and
+    # npm tarball, with locked runtime dependencies and isolated CLI/MCP processes.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -142,21 +141,15 @@ jobs:
         with:
           enable-cache: true
           python-version: "3.12"
-      - name: Build the wheel
-        run: uv build --wheel --out-dir /tmp/dist
-      - name: Install the wheel into a clean environment
-        # No dev extras and no editable install: only the published artefact and its
-        # declared dependencies, which is what the desktop bundles.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Locked development tools
+        run: uv sync --locked --extra dev
+      - name: Installed distribution contracts
         run: |
-          uv venv /tmp/contract-venv --python 3.12
-          uv pip install --python /tmp/contract-venv/bin/python /tmp/dist/*.whl
-      - name: CLI envelope contract (installed wheel)
-        # pytest comes from the locked dev environment; the CLI under test is the wheel.
-        env:
-          LV24_SEO_CONTRACT_CLI: /tmp/contract-venv/bin/lv24-seo
-        run: |
-          uv sync --locked --extra dev
-          uv run --locked pytest tests/contract -p no:cacheprovider
+          uv run --locked python scripts/qualify_distributions.py --output "$RUNNER_TEMP/lv24-dist-qualification"
+          cat "$RUNNER_TEMP/lv24-dist-qualification/qualification.json"
 
   npm:
     # The npm package is a thin launcher; this job proves it parses, its unit and

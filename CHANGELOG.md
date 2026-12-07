@@ -7,6 +7,8 @@ All notable changes to this project are documented here. Format follows
 
 * Refuse unsupported SQLite migration ledgers before WAL setup or schema bootstrap; preserve legacy initialization and avoid opening future-schema databases with an incompatible engine.
 
+* Enforce report snapshot byte budgets, gzip completion and canonical JSON SHA-256 verification before report comparison, without mutating corrupt rows or replacing valid snapshots with oversized payloads.
+
 * Bound native HTTP decompression before expansion; verify gzip/deflate completion and member limits; enforce cooperative per-fetch deadline across crawler redirects, pacing, retries and body acquisition.
 
 * Defer native crawls on excessive Crawl-delay or terminal HTTP 429; retain partial evidence and refuse further requests instead of shortening a server-mandated wait.

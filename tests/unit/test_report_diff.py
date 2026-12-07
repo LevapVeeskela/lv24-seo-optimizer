@@ -304,3 +304,27 @@ def test_markdown_escapes_opportunity_and_limitation_text() -> None:
     assert "*urgent*" not in markdown
     assert "\\[click\\]" in markdown
     assert "/a\\_b" in markdown
+
+
+def test_report_diff_rejects_tampered_snapshot_without_modification(tmp_path):
+    with Store(tmp_path / "seo.db") as store:
+        store.save_snapshot(
+            "weekly", PROPERTY, "2026-10-26..2026-11-01", _snapshot("2026-10-26", "2026-11-01")
+        )
+        store.save_snapshot(
+            "weekly", PROPERTY, "2026-11-02..2026-11-08", _snapshot("2026-11-02", "2026-11-08")
+        )
+        store.conn.execute(
+            "UPDATE snapshots SET content_hash=? WHERE period=?",
+            ("0" * 64, "2026-11-02..2026-11-08"),
+        )
+        store.conn.commit()
+        before = [tuple(r) for r in store.conn.execute("SELECT * FROM snapshots ORDER BY period")]
+        result = SeoService(
+            _config(tmp_path), store=store, secrets=SecretStore(env={})
+        ).report_diff()
+        assert not result["ok"] and result["error"]["code"] == "STORE_UNAVAILABLE"
+        assert "failed content hash verification" in result["error"]["message"]
+        assert [
+            tuple(r) for r in store.conn.execute("SELECT * FROM snapshots ORDER BY period")
+        ] == before

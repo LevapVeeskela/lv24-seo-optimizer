@@ -744,6 +744,10 @@ URL is descriptive evidence, not a population-wide statistical significance clai
 lv24-seo report diff [--base START..END] [--head START..END] [--markdown] [--strict] [--json]
 ```
 
+Stored snapshots are limited to 32 MB canonical decoded JSON. A malformed, oversized or
+hash-inconsistent snapshot fails explicitly with STORE_UNAVAILABLE; the command never
+repairs or silently skips the row. Preserve the workspace and restore verified data if needed.
+
 Diffs two **stored** weekly snapshots (default: the two newest periods) without calling any
 provider: headline metric changes, issue counts per severity, opportunities added/resolved and
 limitations added/lifted. A metric present in only one snapshot is listed as unknown (never

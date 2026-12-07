@@ -6,8 +6,8 @@ tests are necessary but not a release or deployment authorization.
 
 | Gate | Current evidence / remaining work |
 |---|---|
-| Locked build, CLI/MCP contract, CI platform matrix | Exact-head CI required for every code PR; verify wheel/sdist and npm contract against candidate release. |
-| SQLite migration and restore | Schema 13 additive migration tested; receipt history and idempotent replay survive isolated backup/restore. Real workspace backup/restore rehearsal remains required before deployment. |
+| Locked build, CLI/MCP contract, CI platform matrix | Exact-head CI required for every code PR; Automated wheel/sdist/npm gate now runs against installed artifacts; [Windows intermediate evidence](../research/2026-12-07-distribution-upgrade/README.md). Repeat on the actual release candidate. |
+| SQLite migration and restore | Schema 13 additive migration tested; receipt history and idempotent replay survive isolated backup/restore. Exact source-tag schema-12 -> 13 [synthetic upgrade/restore rehearsal](../research/2026-12-07-distribution-upgrade/README.md) preserved old row fingerprints. Real workspace backup/restore rehearsal remains required before deployment. |
 | Concurrent issue resolution | Two and four processes race the same confirmed plan; exactly one apply, others replay. |
 | Crash injection | Abrupt child-process exit after issue UPDATE, task UPDATE, receipt INSERT and COMMIT. Precommit rollback, postcommit durable receipt under normal process loss; integrity check and retry verified. Not power-loss/filesystem failure testing. |
 | Knowledge graph/FTS | Bounded synthetic graph diagnostic retained separately; source verification and cap omissions tested. No site-scale throughput claim. |
@@ -35,3 +35,34 @@ python -m pytest -q tests/unit/test_finding_resolution.py tests/unit/test_backup
 Record full suite, platform matrix and artifact smoke separately.
 Keep test evidence and any negative outcomes in the repository.
 Do not infer production readiness from a synthetic pass.
+
+## Installed distribution gate
+
+On a clean committed source tree, with Node and uv installed:
+
+```bash
+uv sync --locked --extra dev
+uv run --locked python scripts/qualify_distributions.py --output ../dist-qualification
+```
+
+Add `--offline` if the Python runtime and build dependencies are already cached.
+Use `--dist PATH` to qualify an existing wheel/sdist pair, as in release CI.
+The new output directory must be outside the checkout. The script installs
+each distribution separately with hash-checked runtime requirements exported
+from uv.lock, runs the frozen CLI contracts, tests packaged resources and
+SQLite, initializes a real isolated MCP stdio process, and checks tool names
+against the registry. It packs/installs npm locally and checks launcher version
+and error exit through the installed wheel. It records source SHA, versions,
+artifact hashes and observed results in qualification.json only after all
+checks pass. No provider calls, publication or workspace deployment.
+
+The wheel/sdist verified by release CI are the downloaded build artifacts.
+The npm publication job consumes the tested tarball rather than repacking.
+Python and npm publish jobs check the source SHA, tag version and artifact
+size/SHA-256 from the qualification report before publication. npm qualification
+stages only the expected tracked regular files and uses fresh npm configuration
+and cache with offline mode. This
+gate does not attest arbitrary externally supplied artifacts to a commit or
+promise reproducible bit-identical archives (build backend resolution is
+separate from the locked runtime set). Desktop and live-provider qualification
+remain independent gates.
