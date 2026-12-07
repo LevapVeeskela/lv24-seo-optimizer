@@ -1,0 +1,78 @@
+"""Fixed long-history diagnostic and fail-closed coverage tests."""
+
+from datetime import date, timedelta
+
+import pytest
+
+from lv24_seo.analysis.robust_anomalies import robust_daily_anomalies
+from lv24_seo.core.envelope import envelope_exit_code
+from lv24_seo.core.errors import SeoError
+from lv24_seo.store import Store
+from lv24_seo.store.collection_reads import read_collection_pair
+from lv24_seo.store.datasets import DatasetIdentity
+
+DAY = date(2026, 9, 1)
+
+
+def pair(tmp_path, *, volatile=False, missing=False, capped=False, days=56, low=False):
+    db = tmp_path / "seo.sqlite3"
+    identity = DatasetIdentity.gsc("sc-domain:example.com", ("date",))
+    rows = []
+    for i in range(days + 7):
+        clicks = 10 if low else 100
+        if volatile and i < days:
+            clicks = 50 if (i // 7) % 2 else 150
+        if i == days:
+            clicks = 0
+        rows.append(
+            {"date": (DAY + timedelta(days=i)).isoformat(), "clicks": clicks, "impressions": 1000}
+        )
+    old, new = rows[:days], rows[days:]
+    if missing:
+        old.pop(0)
+    with Store(db) as store:
+        ids = []
+        for offset, length, part in ((0, days, old), (days, 7, new)):
+            start = DAY + timedelta(days=offset)
+            ids.append(
+                store.record_gsc_collection(
+                    dataset_id=identity.fingerprint,
+                    identity=identity.to_dict(),
+                    start=start,
+                    end=start + timedelta(days=length - 1),
+                    rows=part,
+                    metadata={
+                        "fetched_at": "2026-12-01T00:00:00Z",
+                        "row_cap": 100,
+                        "observed_count": len(part),
+                        "truncated": capped,
+                        "response_aggregation": "byProperty",
+                    },
+                )
+            )
+    return read_collection_pair(db, *ids)
+
+
+def test_strong_effect_and_no_automatic_alerts(tmp_path):
+    p = robust_daily_anomalies(*pair(tmp_path), strict=True)
+    assert p["data"]["alerts"] == 1
+    assert p["data"]["scored_cells"] == 14
+    assert p["data"]["automatic_alerts_authorized"] is False
+    assert envelope_exit_code(p) == 0
+
+
+@pytest.mark.parametrize("kind", ["volatile", "missing", "capped", "low"])
+def test_abstention_unknown_and_low_volume(tmp_path, kind):
+    p = robust_daily_anomalies(*pair(tmp_path, **{kind: True}), strict=True)
+    assert p["data"]["alerts"] == 0
+    assert p["data"]["scored_cells"] < 14
+    assert envelope_exit_code(p) == 5
+    states = {r["state"] for r in p["data"]["observations"]}
+    assert (
+        "abstained" if kind == "volatile" else "low_volume" if kind == "low" else "unknown"
+    ) in states
+
+
+def test_wrong_history_rejected(tmp_path):
+    with pytest.raises(SeoError, match="56 training days"):
+        robust_daily_anomalies(*pair(tmp_path, days=28))

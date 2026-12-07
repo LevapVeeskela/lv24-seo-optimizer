@@ -3491,6 +3491,37 @@ def report_daily_anomalies(
     emit(payload, as_json=as_json, lines=lines)
 
 
+@report_app.command("robust-anomalies")
+def report_robust_anomalies(
+    previous: Annotated[str, typer.Option("--previous")],
+    current: Annotated[str, typer.Option("--current")],
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Experimental longer weekday baseline with explicit volatility abstention."""
+
+    def action() -> dict[str, Any]:
+        from lv24_seo.analysis.robust_anomalies import robust_daily_anomalies
+        from lv24_seo.composition import DB_FILENAME
+        from lv24_seo.store.collection_reads import read_collection_pair
+
+        db = data_dir_path(load_config(config_path)) / DB_FILENAME
+        old, new = read_collection_pair(db, previous, current)
+        return robust_daily_anomalies(old, new, strict=strict)
+
+    payload = run_envelope(action)
+    lines = []
+    if payload["ok"]:
+        lines = [
+            f"Alerts: {payload['data']['alerts']}",
+            f"Scored cells: {payload['data']['scored_cells']}/14",
+            *[f"{r['date']} {r['metric']}: {r['state']}" for r in payload["data"]["observations"]],
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
 @report_app.command("delivery-attempts")
 def report_delivery_attempts(
     include_resolved: Annotated[bool, typer.Option("--include-resolved")] = False,
