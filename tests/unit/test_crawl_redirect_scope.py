@@ -218,3 +218,96 @@ def test_sitemap_discovery_never_requests_another_origin() -> None:
     assert "https://evil.com/b" not in outcome.sitemap_urls
     assert any("off-origin sitemap skipped" in note for note in outcome.coverage_notes)
     assert outcome.sitemap_errors == []
+
+
+def test_sitemap_inventory_aggregate_cap_preserves_first_seen_order() -> None:
+    requested: list[str] = []
+    inventories = {"/one.xml": ["a", "b", "c"], "/two.xml": ["b", "d", "e", "f"]}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        requested.append(path)
+        if path == "/robots.txt":
+            return httpx.Response(
+                200,
+                text=(
+                    "User-agent: *\nDisallow:\n"
+                    "Sitemap: https://example.com/one.xml\n"
+                    "Sitemap: https://example.com/two.xml\n"
+                ),
+            )
+        if path in inventories:
+            entries = "".join(
+                f"<url><loc>https://example.com/{slug}</loc></url>" for slug in inventories[path]
+            )
+            return httpx.Response(200, text=f"<urlset>{entries}</urlset>")
+        if path == "/sitemap.xml":
+            raise AssertionError("inventory already reached its global cap")
+        return httpx.Response(200, text="<html><title>Page</title></html>")
+
+    with Fetcher(
+        transport=httpx.MockTransport(handler), resolver=lambda _: ["93.184.215.14"]
+    ) as fetcher:
+        outcome = _service()._walk_site(fetcher, BASE, 5)
+    assert outcome.sitemap_urls == [BASE + slug for slug in ("a", "b", "c", "d", "e")]
+    assert outcome.sitemap_truncated
+    assert len(outcome.pages) == 5
+    assert "/f" not in requested
+
+
+def test_sitemap_document_cap_shared_across_top_level_candidates() -> None:
+    requested: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        requested.append(path)
+        if path == "/robots.txt":
+            lines = "".join(f"Sitemap: https://example.com/s{i}.xml\n" for i in range(25))
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n" + lines)
+        if path.endswith(".xml"):
+            return httpx.Response(404, text="not found")
+        return httpx.Response(200, text="<html><title>Home</title></html>")
+
+    with Fetcher(
+        transport=httpx.MockTransport(handler), resolver=lambda _: ["93.184.215.14"]
+    ) as fetcher:
+        outcome = _service()._walk_site(fetcher, BASE, 100)
+    assert [p for p in requested if p.endswith(".xml")] == [f"/s{i}.xml" for i in range(20)]
+    assert outcome.sitemap_truncated
+    assert len(outcome.pages) == 1
+
+
+def test_sitemap_nested_documents_consume_shared_budget() -> None:
+    requested: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        requested.append(path)
+        if path == "/robots.txt":
+            return httpx.Response(
+                200,
+                text="User-agent: *\nDisallow:\n"
+                "Sitemap: https://example.com/index.xml\n"
+                "Sitemap: https://example.com/index.xml\n"
+                "Sitemap: https://example.com/next.xml\n",
+            )
+        if path == "/index.xml":
+            entries = "".join(
+                f"<sitemap><loc>https://example.com/child{i}.xml</loc></sitemap>" for i in range(18)
+            )
+            return httpx.Response(200, text=f"<sitemapindex>{entries}</sitemapindex>")
+        if path.endswith(".xml"):
+            return httpx.Response(404, text="not found")
+        return httpx.Response(200, text="<html><title>Home</title></html>")
+
+    with Fetcher(
+        transport=httpx.MockTransport(handler), resolver=lambda _: ["93.184.215.14"]
+    ) as fetcher:
+        outcome = _service()._walk_site(fetcher, BASE, 100)
+    assert [p for p in requested if p.endswith(".xml")] == [
+        "/index.xml",
+        *[f"/child{i}.xml" for i in range(18)],
+        "/next.xml",
+    ]
+    assert outcome.sitemap_truncated
+    assert len(outcome.pages) == 1
