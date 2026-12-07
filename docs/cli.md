@@ -97,6 +97,9 @@ For editorial hub/spoke link coverage from a supplied manifest, see
 candidates and observed competitor heading gaps, see [heading topic candidates](guides/topic-candidates.md)
 (`geo topics`).
 
+For static declared image dimensions, loading attributes and responsive markup, see
+[image inventory](guides/image-inventory.md) (`geo images --file page.html --strict --json`).
+
 For native crawl heading/link inventories, see [crawl observations](guides/crawl-observations.md).
 `geo orphans --observations observations.json --root https://example.com/ --strict --json`
 reads the native exported observation object and reports export-scoped link topology, orphan
