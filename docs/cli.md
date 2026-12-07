@@ -97,6 +97,9 @@ For editorial hub/spoke link coverage from a supplied manifest, see
 candidates and observed competitor heading gaps, see [heading topic candidates](guides/topic-candidates.md)
 (`geo topics`).
 
+For static declared image dimensions, loading attributes and responsive markup, see
+[image inventory](guides/image-inventory.md) (`geo images --file page.html --strict --json`).
+
 For offline canonical declarations, chains and cycles, see [canonical graph](guides/canonical-graph.md)
 (`geo canonicals --manifest snapshots.json --strict --json`).
 
