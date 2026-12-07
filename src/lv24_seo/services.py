@@ -31,13 +31,20 @@ import os
 from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlsplit
 
 from lv24_seo.analysis.coverage import sitemap_crawl_diff
 from lv24_seo.analysis.cwv import DEVICES as CWV_DEVICES
+from lv24_seo.analysis.cwv_cohorts import (
+    HISTORY_DAYS,
+    MIRROR_PREFIX,
+    PERIOD_ACCURACY,
+    collection_period,
+    select_stored_rows,
+)
 from lv24_seo.analysis.delta import DeltaThresholds, compute_delta
 from lv24_seo.analysis.delta import headline as delta_headline
 from lv24_seo.analysis.page_policy import FindingCollector, read_policy
@@ -3003,7 +3010,8 @@ class SeoService:
 
         CrUX is the field source of record: its p75 rows are written to
         ``metric_daily`` as ``source=crux``, ``scope=<device>`` and ``key=<url>``,
-        which is exactly what the weekly CWV section reads. PSI is lab data and is
+        which is exactly what the weekly CWV section reads. Explicit provider periods
+        are also retained in metric_windows for matched comparisons. PSI is lab data and is
         never persisted: the builder treats every stored p75 as field data, so
         writing a Lighthouse score there would pollute the field series.
 
@@ -3092,6 +3100,12 @@ class SeoService:
                         p75 = _float_or_none(row.get("p75"))
                         if p75 is None or not math.isfinite(p75) or p75 < 0:
                             continue
+                        period = collection_period(row.get("first_date"), row.get("last_date"))
+                        if period is not None and (
+                            period[1] > observed_on.isoformat()
+                            or "crux_url_normalized" in _result_limitations(result)
+                        ):
+                            period = None
                         field_rows.append(
                             {
                                 "url": url,
@@ -3100,6 +3114,11 @@ class SeoService:
                                 "p75": p75,
                                 "unit": "score" if metric == "CLS" else "ms",
                                 "source": SOURCE_CRUX,
+                                **(
+                                    {"first_date": period[0], "last_date": period[1]}
+                                    if period
+                                    else {}
+                                ),
                             }
                         )
 
@@ -3144,6 +3163,7 @@ class SeoService:
         if field_rows and self._store is not None:
             with self._store.atomic():
                 for row in field_rows:
+                    period = collection_period(row.get("first_date"), row.get("last_date"))
                     self._store.upsert_metric_daily(
                         property_id,
                         SOURCE_CRUX,
@@ -3152,8 +3172,19 @@ class SeoService:
                         key=row["url"],
                         metric=row["metric"],
                         value=row["p75"],
-                        accuracy=_CWV_ACCURACY,
+                        accuracy=MIRROR_PREFIX + ":".join(period) if period else _CWV_ACCURACY,
                     )
+                    if period:
+                        self._store.upsert_metric_window(
+                            property_id,
+                            SOURCE_CRUX,
+                            *period,
+                            scope=row["device"],
+                            key=row["url"],
+                            metric=row["metric"],
+                            value=row["p75"],
+                            accuracy=PERIOD_ACCURACY,
+                        )
 
         sources: dict[str, Any] = {}
         if source_name in {"crux", "both"}:
@@ -4272,7 +4303,7 @@ class SeoService:
             daily = store.get_metric_daily(property_id, source=SOURCE_CRUX, start=start, end=end)
             daily += store.get_metric_daily(property_id, source=SOURCE_PSI, start=start, end=end)
             windows = store.get_metric_windows(
-                property_id, source=SOURCE_CRUX, start=start, end=end
+                property_id, source=SOURCE_CRUX, start=start - timedelta(days=HISTORY_DAYS), end=end
             )
             windows += store.get_metric_windows(
                 property_id, source=SOURCE_PSI, start=start, end=end
@@ -4282,36 +4313,7 @@ class SeoService:
             limitations.append("cwv: stored metrics could not be read")
             return []
 
-        latest: dict[tuple[str, str, str], tuple[date, dict[str, Any]]] = {}
-        for row in [*daily, *windows]:
-            url = row.get("key")
-            device = str(row.get("scope") or "").strip().casefold()
-            metric = row.get("metric")
-            if not isinstance(url, str) or not url.strip():
-                continue
-            if device not in CWV_DEVICES:
-                continue
-            if not isinstance(metric, str) or not metric.strip():
-                continue
-            observed = _stored_day(row.get("date") or row.get("end"))
-            if observed is None:
-                continue
-            candidate_url = url.strip()
-            candidate_metric = metric.strip()
-            candidate: dict[str, Any] = {
-                "url": candidate_url,
-                "device": device,
-                "metric": candidate_metric,
-                "p75": row.get("value"),
-                "date": observed.isoformat(),
-            }
-            identity = (candidate_url, device, candidate_metric)
-            previous = latest.get(identity)
-            if previous is None or observed >= previous[0]:
-                latest[identity] = (observed, candidate)
-
-        rows = [candidate for _, candidate in latest.values()]
-        rows.sort(key=lambda item: (item["url"], item["device"], item["metric"]))
+        rows = select_stored_rows(daily, windows, start=start, end=end)
         if len(rows) > _CWV_ROW_LIMIT:
             limitations.append(
                 f"cwv: stored metric rows capped at {_CWV_ROW_LIMIT}; a template may be incomplete"

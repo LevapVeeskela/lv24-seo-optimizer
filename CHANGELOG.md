@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+* Preserve explicit CrUX collection periods and compare matched URL/device/metric cohorts across disjoint 28-day windows; expose unmatched counts and comparison dates without inventing legacy baselines.
+
 * Add opt-in exact-URL crawl page policies and persisted narrow finding observations (noindex/canonical) with read-only pairwise lifecycle projection. Partial evidence cannot resolve a finding; existing issue/task state is unchanged.
 
 * Add offline `geo hreflang` for explicitly scoped multilingual snapshots: reciprocity, locale conflicts, self references, x-default presence and observed canonical consistency.
