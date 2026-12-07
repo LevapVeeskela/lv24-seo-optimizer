@@ -576,6 +576,13 @@ not only the provider-lagged traffic window, so a collection is visible in the s
 
 ## Reports
 
+Experimental statistical reports: [statistical SEO](guides/statistical-seo.md).
+Use `report collections --profile query-page` or `--profile daily` to discover candidate IDs;
+`report query-statistics --previous TRAIN_SHA --current HOLDOUT_SHA --strict --json` compares
+CTR and observed page competition; `report daily-anomalies` compares a fixed weekday baseline.
+The existing weekly report remains unchanged.
+
+
 For opt-in per-run technical evidence and exact-URL intent, see
 [page policies and finding observations](guides/page-policies-and-findings.md).
 `crawl --finding-observations` or `crawl --page-policy policy.json` records bounded observations;

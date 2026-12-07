@@ -70,9 +70,14 @@ def read_collection_pair(
 
 
 def list_page_collection_metadata(
-    db_path: Path, *, limit: int = 100, offset: int = 0, strict: bool = False
+    db_path: Path,
+    *,
+    limit: int = 100,
+    offset: int = 0,
+    strict: bool = False,
+    profile: str = "page",
 ) -> dict[str, Any]:
-    """List stored page-only final GSC candidates, without loading metric rows.
+    """List stored final GSC candidates, without loading metric rows.
 
     Metadata is a discovery hint, not evidence validation. The comparison command
     independently checks full fingerprints, metrics, row caps and date windows.
@@ -84,19 +89,28 @@ def list_page_collection_metadata(
     if not db_path.is_file():
         raise SeoError(code=INVALID_INPUT, message="workspace evidence database unavailable")
 
+    profiles = {
+        "page": ('["page"]', "window", "byPage"),
+        "query-page": ('["page","query"]', "window", "byPage"),
+        "daily": ('["date"]', "day", "byProperty"),
+    }
+    if profile not in profiles:
+        raise SeoError(code=INVALID_INPUT, message="unknown collection catalog profile")
+    dimensions, granularity, aggregation = profiles[profile]
+    params = (dimensions, granularity, aggregation, aggregation)
     scope = """
         FROM gsc_collections c JOIN gsc_datasets d USING (dataset_id)
         WHERE json_extract(d.identity_json, '$.identity_version') = 1
           AND json_extract(d.identity_json, '$.provider') = 'gsc'
-          AND json_extract(d.identity_json, '$.dimensions') = '["page"]'
-          AND json_extract(d.identity_json, '$.granularity') = 'window'
+          AND json_extract(d.identity_json, '$.dimensions') = ?
+          AND json_extract(d.identity_json, '$.granularity') = ?
           AND json_extract(d.identity_json, '$.time_basis') = 'gsc_provider_reported'
           AND json_extract(d.identity_json, '$.data_state') = 'final'
-          AND json_extract(c.metadata_json, '$.response_aggregation') = 'byPage'
+          AND json_extract(c.metadata_json, '$.response_aggregation') = ?
           AND (json_type(c.metadata_json, '$.sampled') IS NULL
                OR json_type(c.metadata_json, '$.sampled') IN ('null', 'false'))
           AND (json_type(c.metadata_json, '$.responseAggregationType') IS NULL
-               OR json_extract(c.metadata_json, '$.responseAggregationType') = 'byPage')
+               OR json_extract(c.metadata_json, '$.responseAggregationType') = ?)
     """
     try:
         with closing(
@@ -105,7 +119,7 @@ def list_page_collection_metadata(
             conn.row_factory = sqlite3.Row
             conn.execute("PRAGMA query_only = ON")
             conn.execute("BEGIN")
-            total = int(conn.execute("SELECT count(*) " + scope).fetchone()[0])
+            total = int(conn.execute("SELECT count(*) " + scope, params).fetchone()[0])
             rows = conn.execute(
                 """
                 SELECT c.collection_id, c.dataset_id, c.start, c."end", c.fetched_at,
@@ -115,7 +129,7 @@ def list_page_collection_metadata(
                 """
                 + scope
                 + " ORDER BY c.fetched_at DESC, c.collection_id DESC LIMIT ? OFFSET ?",
-                (limit, offset),
+                (*params, limit, offset),
             ).fetchall()
             items = [dict(row) for row in rows]
             for item in items:
@@ -156,7 +170,7 @@ def list_page_collection_metadata(
             "Catalog lists stored metadata candidates across the configured workspace, "
             "not all provider observations.",
             "Eligibility is provisional; full collection fingerprints and pair compatibility "
-            "are checked by content-decay.",
+            "are checked by the selected analysis command.",
             "Provider-limited coverage and truncated collections do not establish "
             "complete search traffic.",
         ],
