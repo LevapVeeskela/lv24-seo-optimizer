@@ -3320,20 +3320,23 @@ def report_finding_lifecycle(
 
 @report_app.command("collections")
 def report_collections(
+    profile: Annotated[str, typer.Option("--profile", help="page, query-page, or daily.")] = "page",
     limit: Annotated[int, typer.Option("--limit", min=1, max=500)] = 100,
     offset: Annotated[int, typer.Option("--offset", min=0, max=1_000_000)] = 0,
     strict: Annotated[bool, typer.Option("--strict")] = False,
     config_path: Annotated[Path | None, typer.Option("--config")] = None,
     as_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
-    """List stored page-only GSC collection IDs without reading metrics or fetching providers."""
+    """List stored GSC collection IDs without reading metrics or fetching providers."""
 
     def action() -> dict[str, Any]:
         from lv24_seo.composition import DB_FILENAME
         from lv24_seo.store.collection_reads import list_page_collection_metadata
 
         db = data_dir_path(load_config(config_path)) / DB_FILENAME
-        return list_page_collection_metadata(db, limit=limit, offset=offset, strict=strict)
+        return list_page_collection_metadata(
+            db, limit=limit, offset=offset, strict=strict, profile=profile
+        )
 
     payload = run_envelope(action)
     lines = []
@@ -3393,6 +3396,67 @@ def report_content_decay(
                 f"{row['page']}: -{row['lost_clicks']} clicks ({row['click_drop_pct']}%)"
                 for row in data["declining_pages"]
             ],
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
+@report_app.command("query-statistics")
+def report_query_statistics(
+    previous: Annotated[str, typer.Option("--previous")],
+    current: Annotated[str, typer.Option("--current")],
+    limit: Annotated[int, typer.Option("--limit", min=1, max=500)] = 100,
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Experimental CTR evaluation and observed query/page competition, read-only."""
+
+    def action() -> dict[str, Any]:
+        from lv24_seo.analysis.statistical_reports import query_statistics
+        from lv24_seo.composition import DB_FILENAME
+        from lv24_seo.store.collection_reads import read_collection_pair
+
+        db = data_dir_path(load_config(config_path)) / DB_FILENAME
+        old, new = read_collection_pair(db, previous, current)
+        return query_statistics(old, new, limit=limit, strict=strict)
+
+    payload = run_envelope(action)
+    lines = []
+    if payload["ok"]:
+        lines = [
+            *[f"{k}: {v}" for k, v in payload["data"]["evaluation"].items()],
+            *[f"{k}: {v}" for k, v in payload["data"]["counts"].items()],
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
+@report_app.command("daily-anomalies")
+def report_daily_anomalies(
+    previous: Annotated[str, typer.Option("--previous")],
+    current: Annotated[str, typer.Option("--current")],
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Experimental 28-day weekday baseline and seven-day daily anomaly observations."""
+
+    def action() -> dict[str, Any]:
+        from lv24_seo.analysis.statistical_reports import daily_anomalies
+        from lv24_seo.composition import DB_FILENAME
+        from lv24_seo.store.collection_reads import read_collection_pair
+
+        db = data_dir_path(load_config(config_path)) / DB_FILENAME
+        old, new = read_collection_pair(db, previous, current)
+        return daily_anomalies(old, new, strict=strict)
+
+    payload = run_envelope(action)
+    lines = []
+    if payload["ok"]:
+        lines = [
+            f"Alerts: {payload['data']['alerts']}",
+            *[f"{r['date']} {r['metric']}: {r['state']}" for r in payload["data"]["observations"]],
             *payload["meta"]["limitations"],
         ]
     emit(payload, as_json=as_json, lines=lines)

@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+* Add read-only experimental GSC query statistics (monotone shrunk CTR, held-out static comparison, descriptive click gaps and observed page competition), fixed weekday MAD daily anomalies and metadata-only collection profiles. Default report models unchanged.
+
 * Preserve explicit CrUX collection periods and compare matched URL/device/metric cohorts across disjoint 28-day windows; expose unmatched counts and comparison dates without inventing legacy baselines.
 
 * Add opt-in exact-URL crawl page policies and persisted narrow finding observations (noindex/canonical) with read-only pairwise lifecycle projection. Partial evidence cannot resolve a finding; existing issue/task state is unchanged.
