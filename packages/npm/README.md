@@ -20,7 +20,7 @@ into the unpinned (`latest`) lookup.
 
 ## Status
 
-Beta. The source candidate `@lv24/seo 0.18.0` pins `lv24-seo 0.18.0` (not yet published). Engine 0.17.0 is published on PyPI. The launcher
+Beta. The source candidate `@lv24/seo 0.18.0` pins `lv24-seo 0.18.0` (not published). Engine 0.17.0 was published on 2026-12-06. The launcher
 ships 12 MCP tools (10 read-class: 7 pure read-only plus the 3 local-state
 writers annotated `readOnlyHint: false`), 3 resources, 3 prompts, 3 skills, the 25-command CLI,
 scheduler generators and a product-grade weekly email. Recent additions:
