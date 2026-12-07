@@ -3698,7 +3698,7 @@ class SeoService:
         notes: list[str],
     ) -> tuple[list[str], bool, list[str]]:
         """Seed the frontier with sitemap inventory (bounded; failures are notes)."""
-        candidates = list(robots.sitemaps)
+        candidates = list(dict.fromkeys(robots.sitemaps))
         standard = f"{site_url}/sitemap.xml"
         if standard not in candidates:
             candidates.append(standard)
@@ -3711,9 +3711,16 @@ class SeoService:
             target_parts = urlsplit(target)
             return (target_parts.scheme.lower(), target_parts.netloc.lower()) == site_origin
 
+        document_limit = 20
+        documents_requested = 0
+
         def _scoped_fetch(url: str) -> FetchResult:
+            nonlocal documents_requested
             if _host_of(url) != host or not _sitemap_in_scope(url):
                 return FetchResult(url=url, status=0, final_url=url, error="robots_blocked")
+            if documents_requested >= document_limit:
+                return FetchResult(url=url, status=0, final_url=url, error="sitemap_docs_cap")
+            documents_requested += 1
             kwargs: dict[str, Any] = {}
             if supports_allow_url:
                 kwargs["allow_url"] = _sitemap_in_scope
@@ -3721,20 +3728,25 @@ class SeoService:
                 kwargs["max_bytes"] = SITEMAP_MAX_BYTES
             return fetcher.fetch(url, **kwargs)
 
-        reader = SitemapReader(
-            _scoped_fetch,
-            allow_url=_sitemap_in_scope,
-            max_urls=max_urls,
-            max_depth=2,
-            max_docs=20,
-        )
         collected: list[str] = []
+        seen_collected: set[str] = set()
         truncated = False
         reader_errors: list[str] = []
         for candidate in candidates:
+            if documents_requested >= document_limit:
+                truncated = True
+                reader_errors.append("sitemap_docs_cap")
+                break
             if _host_of(candidate) != host or not _sitemap_in_scope(candidate):
                 notes.append(f"off-origin sitemap skipped: {candidate}")
                 continue
+            reader = SitemapReader(
+                _scoped_fetch,
+                allow_url=_sitemap_in_scope,
+                max_urls=max_urls,
+                max_depth=2,
+                max_docs=document_limit - documents_requested,
+            )
             try:
                 doc = reader.read(candidate)
             except Exception as exc:  # the reader is total, but the fetch may not be
@@ -3757,8 +3769,13 @@ class SeoService:
             for url in doc.urls:
                 if _host_of(url) != host:
                     continue
-                if url not in collected:
-                    collected.append(url)
+                if url in seen_collected:
+                    continue
+                if len(collected) >= max_urls:
+                    truncated = True
+                    break
+                seen_collected.add(url)
+                collected.append(url)
             if len(collected) >= max_urls:
                 truncated = True
                 break

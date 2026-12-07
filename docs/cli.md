@@ -353,6 +353,11 @@ to load, or URLs went unvisited. No sitemap means an empty diff that says "empty
 Lists are capped at 50 per bucket; `counts` are exact. Stored page text is capped at 20,000
 characters (`word_count` stays exact), and sitemap documents get a 50 MB body budget with the
 50,000-URL protocol cap.
+Across all sitemap candidates, discovery retains at most `max_urls` distinct
+raw inventory URLs in first-seen order and issues at most 20 document fetch
+calls, including nested and failed documents. Redirect hops and the bounded
+HTTP retry are separate from that document count; this is not a hard aggregate
+HTTP request quota. Omitted inventory is marked truncated.
 
 `yandex indexing` also persists provider-reported per-URL events when a workspace exists (schema v4,
 table `indexing_events`). A row is stored only when it carries an absolute URL, an event name and an
