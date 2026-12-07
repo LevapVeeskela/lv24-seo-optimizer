@@ -6,9 +6,14 @@ from typing import Annotated, Any
 import typer
 
 from lv24_seo.analysis.aeo import inspect_content_file, inspect_content_url
+from lv24_seo.analysis.canonical_graph import inspect_canonical_file
 from lv24_seo.analysis.clusters import inspect_cluster_file
 from lv24_seo.analysis.geo import inspect_geo
+from lv24_seo.analysis.hreflang_graph import inspect_hreflang_file
+from lv24_seo.analysis.image_inventory import inspect_image_file
+from lv24_seo.analysis.orphan_topology import inspect_orphan_file
 from lv24_seo.analysis.regression import FailOn, compare_html_files
+from lv24_seo.analysis.regression_ci import CIFormat, render_ci, validate_ci_options
 from lv24_seo.analysis.schema_regression import compare_schema_files
 from lv24_seo.analysis.topics import inspect_local_topics, inspect_topic_file
 from lv24_seo.cli import emit, run_envelope
@@ -74,9 +79,27 @@ def regression(
     candidate: Annotated[Path, typer.Option("--candidate", help="Candidate UTF-8 HTML file.")],
     fail_on: Annotated[FailOn, typer.Option("--fail-on")] = FailOn.MEDIUM,
     as_json: Annotated[bool, typer.Option("--json")] = False,
+    output_format: Annotated[CIFormat | None, typer.Option("--format")] = None,
+    artifact_uri: Annotated[str | None, typer.Option("--artifact-uri")] = None,
 ) -> None:
     """Fail CI on new or increased findings in a fixed local HTML rule profile."""
-    payload = run_envelope(lambda: compare_html_files(baseline, candidate, fail_on=fail_on))
+
+    def action() -> dict[str, Any]:
+        validate_ci_options(output_format, as_json, artifact_uri)
+        return compare_html_files(baseline, candidate, fail_on=fail_on)
+
+    payload = run_envelope(action)
+    if output_format is not None and not as_json:
+        # Invalid URI/options never reach the renderer as location metadata.
+        try:
+            uri = validate_ci_options(output_format, as_json, artifact_uri)
+        except SeoError:
+            uri = None
+        report, code = render_ci(
+            payload, output_format, profile="single_page_markup_v1", artifact_uri=uri
+        )
+        typer.echo(report)
+        raise typer.Exit(code=code)
     lines: list[str] = []
     exit_code: int | None = None
     if payload["ok"]:
@@ -97,9 +120,27 @@ def schema_regression(
     baseline: Annotated[Path, typer.Option("--baseline", help="Baseline UTF-8 HTML file.")],
     candidate: Annotated[Path, typer.Option("--candidate", help="Candidate UTF-8 HTML file.")],
     as_json: Annotated[bool, typer.Option("--json")] = False,
+    output_format: Annotated[CIFormat | None, typer.Option("--format")] = None,
+    artifact_uri: Annotated[str | None, typer.Option("--artifact-uri")] = None,
 ) -> None:
     """Compare literal JSON-LD declarations and existing LV24 rule findings."""
-    payload = run_envelope(lambda: compare_schema_files(baseline, candidate))
+
+    def action() -> dict[str, Any]:
+        validate_ci_options(output_format, as_json, artifact_uri)
+        return compare_schema_files(baseline, candidate)
+
+    payload = run_envelope(action)
+    if output_format is not None and not as_json:
+        # Invalid URI/options never reach the renderer as location metadata.
+        try:
+            uri = validate_ci_options(output_format, as_json, artifact_uri)
+        except SeoError:
+            uri = None
+        report, code = render_ci(
+            payload, output_format, profile="literal_jsonld_v1", artifact_uri=uri
+        )
+        typer.echo(report)
+        raise typer.Exit(code=code)
     lines: list[str] = []
     exit_code: int | None = None
     if payload["ok"]:
@@ -174,6 +215,87 @@ def topics(
             f"Pages: {data['counts']['pages']}",
             f"Cluster candidates: {data['counts']['cluster_candidates']}",
             f"Gap candidates: {data['counts']['gap_candidates']}",
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
+@geo_app.command("orphans")
+def orphans(
+    observations: Annotated[Path, typer.Option("--observations", help="Native crawl export JSON.")],
+    root: Annotated[str, typer.Option("--root", help="Explicit root URL.")],
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Inspect export-scoped orphan candidates and observed link topology offline."""
+    payload = run_envelope(lambda: inspect_orphan_file(observations, root, strict=strict))
+    lines = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"Pages: {data['counts']['pages']}",
+            f"Orphan candidates: {data['counts']['orphan_candidates']}",
+            f"Disconnected candidates: {data['counts']['disconnected_candidates']}",
+            f"Unknown: {data['counts']['unknown']}",
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
+@geo_app.command("images")
+def images(
+    file: Annotated[Path, typer.Option("--file", help="Local UTF-8 HTML snapshot.")],
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Observe static image declarations without fetching assets."""
+    payload = run_envelope(lambda: inspect_image_file(file, strict=strict))
+    lines = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"Image inventory: {data['state']}",
+            *[f"{key}: {value}" for key, value in (data["counts"] or {}).items()],
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
+@geo_app.command("canonicals")
+def canonicals(
+    manifest: Annotated[Path, typer.Option("--manifest", help="Local HTML snapshot manifest.")],
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Inspect canonical declarations and their observed graph offline."""
+    payload = run_envelope(lambda: inspect_canonical_file(manifest, strict=strict))
+    lines = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"Pages: {data['counts']['pages']}",
+            f"Cycles: {data['counts']['cycles']}",
+            f"Conflicts: {data['counts']['conflicting_declaration_pages']}",
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
+@geo_app.command("hreflang")
+def hreflang(
+    manifest: Annotated[Path, typer.Option("--manifest", help="Local multilingual HTML manifest.")],
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Inspect observed language-alternate declarations and reciprocal links offline."""
+    payload = run_envelope(lambda: inspect_hreflang_file(manifest, strict=strict))
+    lines = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"Pages: {data['counts']['pages']}",
+            f"Components: {data['counts']['components']}",
+            f"Unknown pages: {data['counts']['unknown_pages']}",
             *payload["meta"]["limitations"],
         ]
     emit(payload, as_json=as_json, lines=lines)

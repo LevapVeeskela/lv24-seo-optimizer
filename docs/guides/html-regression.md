@@ -45,6 +45,35 @@ baseline.html from version control, and invoke the command without credentials.
 Use shell exit status as the gate; archive the JSON evidence for review.
 Do not auto-update the baseline when the gate fails.
 
-This is the first offline regression slice of the evidence-first roadmap.
-Site-level crawl baselines, coverage-aware issue lifecycles, schema eligibility,
-SARIF/JUnit export and MCP/Desktop integration are separate future slices.
+## CI report formats
+
+Both `geo regression` and `geo schema-regression` support `--format sarif` (SARIF 2.1.0)
+and `--format junit` (JUnit XML) as opt-in stdout formats, mutually exclusive with `--json`.
+The default human and JSON output remain unchanged. Redirect stdout using your CI shell; the
+engine creates no report files and performs no upload.
+
+```bash
+lv24-seo geo regression --baseline baseline.html --candidate candidate.html --format sarif --artifact-uri site/page.html > regression.sarif
+lv24-seo geo schema-regression --baseline baseline.html --candidate candidate.html --format junit > schema-regression.xml
+```
+
+Both formats preserve exit status: 0 pass, 5 incomplete, 6 blocking regression, or a typed
+error code. SARIF shows below-threshold increases as warnings and blocking findings as errors.
+JUnit represents each observed rule/type as a testcase; incomplete or invalid evaluation
+is an error, not a skipped or passed test. Reports include gate state, exit code, profile,
+snapshot fingerprints when available and limitations. No HTML or local input paths appear.
+
+Optional `--artifact-uri` is a caller-supplied repository-relative artifact path for SARIF
+only. It does not read or verify the file or map generated HTML to templates. Absolute paths,
+traversal, URLs and non-ASCII characters are rejected; spaces are URI-encoded. Without this
+option, results have no physical location. No line numbers are invented.
+
+In GitHub Actions, archive the report even on nonzero exit using an artifact step with
+`if: always()`. Keep the original command exit status as the required CI gate.
+Optional code scanning ingestion can use the
+[GitHub SARIF upload instructions](https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/integrate-with-existing-tools/upload-sarif-file)
+where supported. No upload is performed by LV24; inline annotations and ingestion of
+location-free/page-aggregate findings are not guaranteed. No paid service is required.
+
+Site-level crawl baselines, coverage-aware issue lifecycles and schema eligibility
+remain separate future slices.

@@ -408,3 +408,53 @@ def test_weekly_report_reads_rows_written_by_cwv_collect(tmp_path) -> None:  # t
     assert metrics["cls"]["p75"] == 0.1
     assert metrics["cls"]["unit"] == "score"
     assert "cwv_p75_worst_page" in response["data"]["limitations"]
+
+
+def test_cwv_writer_preserves_provider_period_and_weekly_reads_pair(tmp_path, monkeypatch):
+    from datetime import date, timedelta
+
+    from lv24_seo.analysis.cwv import build_cwv
+    from lv24_seo.analysis.cwv_cohorts import MIRROR_PREFIX, PERIOD_ACCURACY
+
+    monkeypatch.setattr("lv24_seo.services.local_today", lambda _timezone: date(2026, 11, 2))
+
+    class PeriodCrux(_FakeCrux):
+        def url(self, url, form_factor=None):
+            result = super().url(url, form_factor=form_factor)
+            last = date(2026, 10, 28)
+            first = last - timedelta(days=27)
+            for row in result.rows:
+                row.update(first_date=first.isoformat(), last_date=last.isoformat())
+            return result
+
+    with Store(tmp_path / "period.db") as store:
+        service = SeoService(
+            _config(), store=store, secrets=_secrets(), clients={"crux": PeriodCrux()}
+        )
+        response = service.cwv_collect(urls=[URL])
+        assert response["ok"]
+        windows = store.get_metric_windows(PROPERTY, source="crux")
+        assert len(windows) == 2
+        assert {row["accuracy"] for row in windows} == {PERIOD_ACCURACY}
+        assert {row["start"] for row in windows} == {"2026-10-01"}
+        assert {row["end"] for row in windows} == {"2026-10-28"}
+        daily = store.get_metric_daily(PROPERTY, source="crux")
+        assert all(row["accuracy"] == MIRROR_PREFIX + "2026-10-01:2026-10-28" for row in daily)
+        store.upsert_metric_window(
+            PROPERTY,
+            "crux",
+            "2026-09-01",
+            "2026-09-28",
+            scope="phone",
+            key=URL,
+            metric="LCP",
+            value=1800,
+            accuracy=PERIOD_ACCURACY,
+        )
+        rows = service._stored_cwv_rows(
+            PROPERTY, start=date(2026, 10, 20), end=date(2026, 11, 5), limitations=[]
+        )
+        metric = next(m for m in build_cwv(rows).templates[0].metrics if m.metric == "lcp")
+        assert metric.previous_p75 == 1800
+        assert metric.compared == 1
+        assert metric.regressed

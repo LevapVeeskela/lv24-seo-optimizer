@@ -75,7 +75,9 @@ or Desktop command is exposed in this slice.
 
 For a deterministic offline CI gate over two HTML snapshots, see
 [local HTML regression gate](guides/html-regression.md). For structured data, see
-[literal JSON-LD regression gate](guides/schema-regression.md) (`geo schema-regression`). The new `geo regression`
+[literal JSON-LD regression gate](guides/schema-regression.md) (`geo schema-regression`). Both support opt-in
+`--format sarif|junit` and preserve the gate exit status; see
+[CI report formats](guides/html-regression.md#ci-report-formats). The new `geo regression`
 command has a command-specific exit `6` for observed blocking regressions; incomplete
 structural evidence exits `5`.
 
@@ -95,7 +97,20 @@ For editorial hub/spoke link coverage from a supplied manifest, see
 candidates and observed competitor heading gaps, see [heading topic candidates](guides/topic-candidates.md)
 (`geo topics`).
 
+For static declared image dimensions, loading attributes and responsive markup, see
+[image inventory](guides/image-inventory.md) (`geo images --file page.html --strict --json`).
+
+For language alternates and reciprocity across explicit origins, see
+[hreflang graph](guides/hreflang-graph.md) (`geo hreflang --manifest multilingual.json --strict --json`).
+
+For offline canonical declarations, chains and cycles, see [canonical graph](guides/canonical-graph.md)
+(`geo canonicals --manifest snapshots.json --strict --json`).
+
 For native crawl heading/link inventories, see [crawl observations](guides/crawl-observations.md).
+`geo orphans --observations observations.json --root https://example.com/ --strict --json`
+reads the native exported observation object and reports export-scoped link topology, orphan
+candidates and unknown reachability without a new crawl. See the same guide for extraction
+and coverage semantics.
 
 ## Authentication
 
@@ -561,6 +576,12 @@ not only the provider-lagged traffic window, so a collection is visible in the s
 
 ## Reports
 
+For opt-in per-run technical evidence and exact-URL intent, see
+[page policies and finding observations](guides/page-policies-and-findings.md).
+`crawl --finding-observations` or `crawl --page-policy policy.json` records bounded observations;
+`report finding-lifecycle --previous-run 12 --current-run 13 --strict --json` compares them read-only.
+
+
 For matched page-level traffic decline from two saved GSC collections, see
 [observed page traffic decline](guides/content-decay.md) (`report content-decay`).
 Use `report collections --limit 100 --offset 0 --strict --json` to discover stored candidate IDs
@@ -622,7 +643,16 @@ without a URL or a known device are not merged into a template; they are counted
 `cwv_p75_worst_page` limitation states that a template p75 is the worst page p75 in that group,
 not a site-wide average. Missing previous p75 yields `cwv_no_comparison` or
 `cwv_partial_comparison` instead of an invented delta. `report weekly` and `seo_weekly_report`
-share this section; no provider is called to build it.
+share this section; no provider is called to build it. CrUX collection snapshots with explicit, valid 28-day
+provider bounds are also stored in `metric_windows`; the daily compatibility row references that
+exact period in its accuracy marker. URL-normalized responses, missing dates and invalid periods
+cannot establish a comparison. Weekly reads retain up to 90 extra days of window history and
+compare identical URL/device/metric observations from non-overlapping 28-day periods only.
+For each template/device/metric, the largest matched period cohort wins (newest periods break ties).
+`comparison_period` identifies both windows and `overlap_days: 0`; `unmatched` counts current rows
+excluded from comparison. Fetch dates are never treated as actual rolling-window bounds.
+The current worst p75 remains independent of the matched-cohort comparison. A single matched
+URL is descriptive evidence, not a population-wide statistical significance claim.
 
 ```bash
 lv24-seo report diff [--base START..END] [--head START..END] [--markdown] [--strict] [--json]

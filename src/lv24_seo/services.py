@@ -31,14 +31,23 @@ import os
 from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
+from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlsplit
 
 from lv24_seo.analysis.coverage import sitemap_crawl_diff
 from lv24_seo.analysis.cwv import DEVICES as CWV_DEVICES
+from lv24_seo.analysis.cwv_cohorts import (
+    HISTORY_DAYS,
+    MIRROR_PREFIX,
+    PERIOD_ACCURACY,
+    collection_period,
+    select_stored_rows,
+)
 from lv24_seo.analysis.delta import DeltaThresholds, compute_delta
 from lv24_seo.analysis.delta import headline as delta_headline
+from lv24_seo.analysis.page_policy import FindingCollector, read_policy
 from lv24_seo.core.config import SeoConfig
 from lv24_seo.core.envelope import fail, ok
 from lv24_seo.core.errors import (
@@ -405,6 +414,8 @@ class _CrawlOutcome:
     request_count: int = 0
     request_budget: int = 0
     coverage_notes: list[str] = field(default_factory=list)
+    finding_observations: dict[str, Any] | None = None
+    finding_run_id: int | None = None
 
 
 class SeoService:
@@ -2999,7 +3010,8 @@ class SeoService:
 
         CrUX is the field source of record: its p75 rows are written to
         ``metric_daily`` as ``source=crux``, ``scope=<device>`` and ``key=<url>``,
-        which is exactly what the weekly CWV section reads. PSI is lab data and is
+        which is exactly what the weekly CWV section reads. Explicit provider periods
+        are also retained in metric_windows for matched comparisons. PSI is lab data and is
         never persisted: the builder treats every stored p75 as field data, so
         writing a Lighthouse score there would pollute the field series.
 
@@ -3088,6 +3100,12 @@ class SeoService:
                         p75 = _float_or_none(row.get("p75"))
                         if p75 is None or not math.isfinite(p75) or p75 < 0:
                             continue
+                        period = collection_period(row.get("first_date"), row.get("last_date"))
+                        if period is not None and (
+                            period[1] > observed_on.isoformat()
+                            or "crux_url_normalized" in _result_limitations(result)
+                        ):
+                            period = None
                         field_rows.append(
                             {
                                 "url": url,
@@ -3096,6 +3114,11 @@ class SeoService:
                                 "p75": p75,
                                 "unit": "score" if metric == "CLS" else "ms",
                                 "source": SOURCE_CRUX,
+                                **(
+                                    {"first_date": period[0], "last_date": period[1]}
+                                    if period
+                                    else {}
+                                ),
                             }
                         )
 
@@ -3140,6 +3163,7 @@ class SeoService:
         if field_rows and self._store is not None:
             with self._store.atomic():
                 for row in field_rows:
+                    period = collection_period(row.get("first_date"), row.get("last_date"))
                     self._store.upsert_metric_daily(
                         property_id,
                         SOURCE_CRUX,
@@ -3148,8 +3172,19 @@ class SeoService:
                         key=row["url"],
                         metric=row["metric"],
                         value=row["p75"],
-                        accuracy=_CWV_ACCURACY,
+                        accuracy=MIRROR_PREFIX + ":".join(period) if period else _CWV_ACCURACY,
                     )
+                    if period:
+                        self._store.upsert_metric_window(
+                            property_id,
+                            SOURCE_CRUX,
+                            *period,
+                            scope=row["device"],
+                            key=row["url"],
+                            metric=row["metric"],
+                            value=row["p75"],
+                            accuracy=PERIOD_ACCURACY,
+                        )
 
         sources: dict[str, Any] = {}
         if source_name in {"crux", "both"}:
@@ -3308,13 +3343,22 @@ class SeoService:
         start_url: str | None = None,
         max_urls: int | None = None,
         include_observations: bool = False,
+        page_policy: Path | None = None,
+        include_finding_observations: bool = False,
     ) -> dict[str, Any]:
         """Crawl one site within ``max_urls`` and persist pages and rule violations."""
         warnings: list[str] = []
         return self._respond(
             "crawl_and_store",
             warnings,
-            lambda: self._crawl_and_store(start_url, max_urls, warnings, include_observations),
+            lambda: self._crawl_and_store(
+                start_url,
+                max_urls,
+                warnings,
+                include_observations,
+                page_policy,
+                include_finding_observations,
+            ),
         )
 
     def _crawl_and_store(
@@ -3323,6 +3367,8 @@ class SeoService:
         max_urls: int | None,
         warnings: list[str],
         include_observations: bool = False,
+        page_policy: Path | None = None,
+        include_finding_observations: bool = False,
     ) -> dict[str, Any]:
         resolved_start = _start_url(start_url, self._config)
         limit = (
@@ -3331,10 +3377,20 @@ class SeoService:
             else _positive_int(max_urls, name="max_urls")
         )
         started_at = utc_now()
+        collector = (
+            FindingCollector(
+                resolved_start,
+                read_policy(page_policy) if page_policy else None,
+                user_agent=self._config.crawl.user_agent,
+                respect_robots=self._config.crawl.respect_robots,
+            )
+            if page_policy is not None or include_finding_observations
+            else None
+        )
 
         fetcher = Fetcher(user_agent=self._config.crawl.user_agent)
         try:
-            outcome = self._walk_site(fetcher, resolved_start, limit)
+            outcome = self._walk_site(fetcher, resolved_start, limit, collector=collector)
         finally:
             close = getattr(fetcher, "close", None)
             if callable(close):
@@ -3342,6 +3398,19 @@ class SeoService:
         finished_at = utc_now()
 
         property_id = self._crawl_property_id(resolved_start)
+        if collector is not None:
+            outcome.finding_observations, outcome.issues = collector.finish(
+                outcome.pages,
+                outcome.issues,
+                crawl_incomplete=bool(
+                    outcome.truncated
+                    or outcome.errors
+                    or outcome.blocked
+                    or outcome.sitemap_truncated
+                    or outcome.sitemap_errors
+                    or outcome.robots.deferred
+                ),
+            )
         stored_pages, stored_issues = self._persist_crawl(
             outcome, property_id, started_at, finished_at, warnings
         )
@@ -3417,6 +3486,23 @@ class SeoService:
             "started_at": started_at.isoformat(timespec="seconds"),
             "finished_at": finished_at.isoformat(timespec="seconds"),
         }
+        if outcome.finding_observations is not None:
+            evidence = outcome.finding_observations
+            data["finding_observations"] = evidence
+            meta["finding_run_id"] = outcome.finding_run_id
+            meta["limitations"] = [
+                "Opt-in observations cover only noindex-on-200 and canonical-mismatch.",
+                "Explicit successful same-identity HTML profile; no site-wide completeness.",
+                "Matching policies suppress new findings, never close existing issues or tasks.",
+                "URLs may contain query parameters; review before sharing evidence.",
+            ]
+            coverage = evidence["coverage"]
+            meta["truncated"] = bool(
+                meta["truncated"]
+                or not evidence["scope_complete"]
+                or coverage["unknown_observations"]
+                or coverage["unknown_policy_checks"]
+            )
         if include_observations:
             from lv24_seo.analysis.crawl_export import export_observations
 
@@ -3437,7 +3523,14 @@ class SeoService:
             meta["truncated"] = bool(meta["truncated"] or observation["truncated"])
         return ok(data, meta=meta, warnings=_unique(warnings))
 
-    def _walk_site(self, fetcher: Fetcher, start_url: str, max_urls: int) -> _CrawlOutcome:
+    def _walk_site(
+        self,
+        fetcher: Fetcher,
+        start_url: str,
+        max_urls: int,
+        *,
+        collector: FindingCollector | None = None,
+    ) -> _CrawlOutcome:
         parts = urlsplit(start_url)
         site_url = f"{parts.scheme}://{parts.netloc}"
         host = (parts.hostname or "").lower()
@@ -3537,6 +3630,8 @@ class SeoService:
                         pages.append(_blocked_page(url))
                         continue
                 pages.append(page)
+                if collector is not None:
+                    collector.capture(page, result)
                 if page.downgraded:
                     downgrades += 1
                 if result.error:
@@ -3720,7 +3815,7 @@ class SeoService:
                 )
 
             status = "partial" if outcome.errors else "ok"
-            store.record_run(
+            run_id = store.record_run(
                 "crawl",
                 property_id,
                 status,
@@ -3732,8 +3827,15 @@ class SeoService:
                     "blocked": len(outcome.blocked),
                     "issues": len(outcome.issues),
                     "truncated": outcome.truncated,
+                    **(
+                        {"finding_observations": outcome.finding_observations}
+                        if outcome.finding_observations is not None
+                        else {}
+                    ),
                 },
             )
+            if outcome.finding_observations is not None:
+                outcome.finding_run_id = run_id
         return len(outcome.pages), len(outcome.issues)
 
     # -- reports -----------------------------------------------------------------------------
@@ -4201,7 +4303,7 @@ class SeoService:
             daily = store.get_metric_daily(property_id, source=SOURCE_CRUX, start=start, end=end)
             daily += store.get_metric_daily(property_id, source=SOURCE_PSI, start=start, end=end)
             windows = store.get_metric_windows(
-                property_id, source=SOURCE_CRUX, start=start, end=end
+                property_id, source=SOURCE_CRUX, start=start - timedelta(days=HISTORY_DAYS), end=end
             )
             windows += store.get_metric_windows(
                 property_id, source=SOURCE_PSI, start=start, end=end
@@ -4211,36 +4313,7 @@ class SeoService:
             limitations.append("cwv: stored metrics could not be read")
             return []
 
-        latest: dict[tuple[str, str, str], tuple[date, dict[str, Any]]] = {}
-        for row in [*daily, *windows]:
-            url = row.get("key")
-            device = str(row.get("scope") or "").strip().casefold()
-            metric = row.get("metric")
-            if not isinstance(url, str) or not url.strip():
-                continue
-            if device not in CWV_DEVICES:
-                continue
-            if not isinstance(metric, str) or not metric.strip():
-                continue
-            observed = _stored_day(row.get("date") or row.get("end"))
-            if observed is None:
-                continue
-            candidate_url = url.strip()
-            candidate_metric = metric.strip()
-            candidate: dict[str, Any] = {
-                "url": candidate_url,
-                "device": device,
-                "metric": candidate_metric,
-                "p75": row.get("value"),
-                "date": observed.isoformat(),
-            }
-            identity = (candidate_url, device, candidate_metric)
-            previous = latest.get(identity)
-            if previous is None or observed >= previous[0]:
-                latest[identity] = (observed, candidate)
-
-        rows = [candidate for _, candidate in latest.values()]
-        rows.sort(key=lambda item: (item["url"], item["device"], item["metric"]))
+        rows = select_stored_rows(daily, windows, start=start, end=end)
         if len(rows) > _CWV_ROW_LIMIT:
             limitations.append(
                 f"cwv: stored metric rows capped at {_CWV_ROW_LIMIT}; a template may be incomplete"

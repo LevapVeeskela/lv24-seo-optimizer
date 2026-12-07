@@ -5,6 +5,20 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+* Preserve explicit CrUX collection periods and compare matched URL/device/metric cohorts across disjoint 28-day windows; expose unmatched counts and comparison dates without inventing legacy baselines.
+
+* Add opt-in exact-URL crawl page policies and persisted narrow finding observations (noindex/canonical) with read-only pairwise lifecycle projection. Partial evidence cannot resolve a finding; existing issue/task state is unchanged.
+
+* Add offline `geo hreflang` for explicitly scoped multilingual snapshots: reciprocity, locale conflicts, self references, x-default presence and observed canonical consistency.
+
+* Add offline `geo canonicals` over bounded HTML snapshot manifests: duplicate/conflicting canonical declarations, observed chains and cycles, explicit unresolved targets and snapshot fingerprints. No search-engine canonical selection inferred.
+
+* Add offline `geo images` for bounded static image declarations, dimensions, format hints, responsive markup presence and loading conflicts. Actual asset measurements remain unknown.
+
+* Add offline `geo orphans` over fingerprint-checked native crawl observations, with explicit-root reachability, distinct inbound sources, and export-scoped orphan/disconnected candidates; partial coverage remains unknown.
+
+* Add opt-in SARIF 2.1.0 and JUnit XML stdout projections for both offline regression gates, preserving gate exit codes and unknown evidence. Optional caller-supplied repository-relative artifact URI; no invented source lines or uploads.
+
 * Add read-only paginated `report collections` for discovering stored page-only final GSC metadata candidates before content decay comparison. No provider requests, schema migration or metric-row reads.
 
 ## [0.17.0] - Unreleased
