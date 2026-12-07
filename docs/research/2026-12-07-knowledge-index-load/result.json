@@ -1,0 +1,80 @@
+{
+  "limitations": "One synthetic hub per size, no receipts, timed under tracemalloc and concurrent test activity. Python allocations only, not RSS. Not a crawler benchmark or performance acceptance.",
+  "os": "Windows",
+  "python": "3.12.10",
+  "repetitions": 5,
+  "results": [
+    {
+      "create_ms": 60.892499999681604,
+      "edges": 20,
+      "exact_repeat": true,
+      "index_bytes": 40960,
+      "match_count": 1,
+      "nodes": 17,
+      "pages": 1,
+      "preview_ms": 8.033000000068569,
+      "python_heap_peak_bytes": 151687,
+      "returned_hits": 1,
+      "search_ms": [
+        3.5017000009247568,
+        3.1393000008392846,
+        3.1544999983452726,
+        3.0310000001918525,
+        3.0619000008300645
+      ],
+      "search_truncated": false,
+      "search_verify_ms": 7.698499999605701,
+      "source_and_artifact_unchanged": true,
+      "workspace_bytes": 335872
+    },
+    {
+      "create_ms": 53.863400000409456,
+      "edges": 200,
+      "exact_repeat": true,
+      "index_bytes": 151552,
+      "match_count": 10,
+      "nodes": 152,
+      "pages": 10,
+      "preview_ms": 35.63439999925322,
+      "python_heap_peak_bytes": 944603,
+      "returned_hits": 10,
+      "search_ms": [
+        17.990700000154902,
+        18.62269999946875,
+        19.64880000014091,
+        21.046300000307383,
+        16.851299998961622
+      ],
+      "search_truncated": false,
+      "search_verify_ms": 39.73960000075749,
+      "source_and_artifact_unchanged": true,
+      "workspace_bytes": 385024
+    },
+    {
+      "create_ms": 227.27500000110012,
+      "edges": 600,
+      "exact_repeat": true,
+      "index_bytes": 417792,
+      "match_count": 30,
+      "nodes": 452,
+      "pages": 30,
+      "preview_ms": 150.18849999978556,
+      "python_heap_peak_bytes": 2601937,
+      "returned_hits": 20,
+      "search_ms": [
+        81.41369999975723,
+        59.62159999944561,
+        53.140300000450225,
+        59.63000000156171,
+        57.73620000036317
+      ],
+      "search_truncated": true,
+      "search_verify_ms": 146.28110000012384,
+      "source_and_artifact_unchanged": true,
+      "workspace_bytes": 471040
+    }
+  ],
+  "script_sha256": "ad481481e7029ac4bcab6330a185d39c0d8e2006e2517bdfb809e508914ffaa7",
+  "source_commit": "a76df03ea0345ea8557ca1354011e04608238659",
+  "sqlite": "3.49.1"
+}

@@ -255,3 +255,170 @@ def test_large_payload_and_corrupt_receipt_are_rejected(tmp_path):
         store.conn.commit()
     with pytest.raises(SeoError, match="read limit"):
         resolution_history(db, issue)
+
+
+@pytest.mark.parametrize("workers", [2, 4])
+def test_concurrent_process_apply_exactly_once(tmp_path, workers):
+    import os
+    import subprocess
+    import sys
+    import time
+    from pathlib import Path
+
+    db, a, b, issue, task = fixture(tmp_path)
+    sha = resolve_finding(db, a, b, issue, task_id=task)["data"]["plan_sha256"]
+    gate = tmp_path / "go"
+    program = """
+import json,sys,time
+from pathlib import Path
+from lv24_seo.store.finding_resolution import resolve_finding
+db,a,b,issue,task,sha,gate,ready=sys.argv[1:]
+Path(ready).touch()
+deadline=time.monotonic()+15
+while not Path(gate).exists():
+    if time.monotonic()>=deadline:
+        raise RuntimeError("gate timeout")
+    time.sleep(.01)
+p=resolve_finding(Path(db),int(a),int(b),int(issue),task_id=int(task),
+                  allow_write=True,expected_sha256=sha)["data"]
+print(json.dumps({k:p[k] for k in ("applied","replayed","plan_sha256","applied_at")}),flush=True)
+"""
+    env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "src")}
+    procs = []
+    try:
+        for i in range(workers):
+            ready = tmp_path / f"ready-{i}"
+            procs.append(
+                subprocess.Popen(
+                    [
+                        sys.executable,
+                        "-c",
+                        program,
+                        str(db),
+                        str(a),
+                        str(b),
+                        str(issue),
+                        str(task),
+                        sha,
+                        str(gate),
+                        str(ready),
+                    ],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    env=env,
+                )
+            )
+        deadline = time.monotonic() + 15
+        while not all((tmp_path / f"ready-{i}").is_file() for i in range(workers)):
+            assert all(p.poll() is None for p in procs), "worker exited before gate"
+            assert time.monotonic() < deadline, "workers did not reach gate"
+            time.sleep(0.01)
+        gate.touch()
+        results = []
+        for proc in procs:
+            out, err = proc.communicate(timeout=15)
+            assert proc.returncode == 0, err
+            results.append(json.loads(out))
+        assert sum(r["applied"] for r in results) == 1
+        assert sum(r["replayed"] for r in results) == workers - 1
+        assert all(r["plan_sha256"] == sha for r in results)
+        assert len({r["applied_at"] for r in results}) == 1
+        assert states(db, issue, task) == ("fixed", "verified", 1)
+    finally:
+        for proc in procs:
+            if proc.poll() is None:
+                proc.kill()
+            proc.communicate(timeout=5)
+
+
+@pytest.mark.parametrize("phase", ["after_issue", "after_task", "after_receipt", "after_commit"])
+def test_crash_injection_real_process_recovery(tmp_path, phase):
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    db, a, b, issue, task = fixture(tmp_path)
+    sha = resolve_finding(db, a, b, issue, task_id=task)["data"]["plan_sha256"]
+    # Instrument the actual SQLite connection in a disposable child. os._exit
+    # bypasses finally blocks and normal connection closing, unlike exceptions.
+    program = """
+import os,sqlite3,sys
+from pathlib import Path
+from lv24_seo.store.finding_resolution import resolve_finding
+db,a,b,issue,task,sha,phase=sys.argv[1:]
+original=sqlite3.connect
+class CrashConnection(sqlite3.Connection):
+    def execute(self,sql,parameters=()):
+        cursor=super().execute(sql,parameters)
+        if ((phase=="after_issue" and sql.startswith("UPDATE issues SET state='fixed'")) or
+            (phase=="after_task" and sql.startswith("UPDATE tasks SET state='verified'")) or
+            (phase=="after_receipt" and sql.startswith("INSERT INTO finding_resolution_events"))):
+            os._exit(73)
+        return cursor
+    def commit(self):
+        super().commit()
+        if phase=="after_commit":
+            os._exit(73)
+def connect(*args,**kwargs):
+    return original(*args,**kwargs,factory=CrashConnection)
+sqlite3.connect=connect
+resolve_finding(Path(db),int(a),int(b),int(issue),task_id=int(task),
+                allow_write=True,expected_sha256=sha)
+raise RuntimeError("injection point not reached")
+"""
+    env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "src")}
+    result = subprocess.run(
+        [sys.executable, "-c", program, str(db), str(a), str(b), str(issue), str(task), sha, phase],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=20,
+    )
+    assert result.returncode == 73, result.stderr
+    committed = phase == "after_commit"
+    assert states(db, issue, task) == (
+        ("fixed", "verified", 1) if committed else ("open", "in_progress", 0)
+    )
+    with Store(db) as store:
+        assert store.conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    # Same confirmed plan after process loss either applies once or replays the
+    # durable receipt, without creating a duplicate transition.
+    p = resolve_finding(db, a, b, issue, task_id=task, allow_write=True, expected_sha256=sha)[
+        "data"
+    ]
+    assert p["applied"] is (not committed) and p["replayed"] is committed
+    assert states(db, issue, task) == ("fixed", "verified", 1)
+
+
+def test_schema13_backup_restore_preserves_receipt_and_replay(tmp_path, monkeypatch):
+    from lv24_seo.core.backup import create_backup, restore_to_directory
+
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    db, a, b, issue, task = fixture(workspace)
+    sha = resolve_finding(db, a, b, issue, task_id=task)["data"]["plan_sha256"]
+    resolve_finding(db, a, b, issue, task_id=task, allow_write=True, expected_sha256=sha)
+    expected = resolution_history(db, issue)["data"]
+    config = workspace / "seo.toml"
+    config.write_text('[storage]\ndata_dir = "."\n', encoding="utf-8")
+    # Keep config discovery and environment fully isolated.
+    monkeypatch.chdir(workspace)
+    source = db.read_bytes()
+    archived = create_backup(out_dir=tmp_path, config_path=config, env={}, now=DAY)
+    restored = restore_to_directory(
+        archive_path=archived.archive_path, directory=tmp_path / "restored"
+    )
+    assert restored.schema_version == 13
+    assert restored.quick_check == "ok"
+    target = restored.database_path
+    assert target is not None
+    assert resolution_history(target, issue)["data"] == expected
+    assert states(target, issue, task) == ("fixed", "verified", 1)
+    replay = resolve_finding(
+        target, a, b, issue, task_id=task, allow_write=True, expected_sha256=sha
+    )["data"]
+    assert replay["replayed"] and not replay["applied"]
+    assert states(target, issue, task) == ("fixed", "verified", 1)
+    assert db.read_bytes() == source
