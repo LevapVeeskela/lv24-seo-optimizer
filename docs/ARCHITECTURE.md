@@ -168,6 +168,12 @@ dismissed until an explicit update, and a repeated observation without a payload
 and writes happen in one `BEGIN IMMEDIATE` transaction, so concurrent crawls cannot duplicate a
 task or race a triage decision.
 
+The writable Store connection and direct schema initialization/migration refuse unknown
+migration versions or an invalid ledger before schema bootstrap (STORE_UNAVAILABLE).
+Legacy missing ledgers and gaps in known versions are still migrated. This is not a
+cross-version process lock: stop all writers before upgrade, and restore an older backup
+into a separate workspace rather than downgrading an existing database in place.
+
 Report snapshots use a 32 MB decoded JSON cap and a compressed cap of 32 MB + 64 KiB.
 Reads check the stored SHA-256, canonical JSON form, and complete single gzip member before
 using a snapshot; oversized or inconsistent rows fail as STORE_UNAVAILABLE and are not
