@@ -1,0 +1,74 @@
+"""Fixed paired sitemap discovery diagnostic on prebuilt synthetic XML."""
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+from collections import deque
+from pathlib import Path
+
+SIZES=(1000,10000,50000)
+SOURCES=(
+    ("baseline","fbe0b6bf0a13efb09c2433457995df88c3371e98","main"),
+    ("candidate","006b121dff7f044cfc6ee2af522f3da0b5b5ec88","wt-sitemap-bounds-20261207"),
+)
+ROOT="https://example.invalid"
+
+def run(n):
+    from lv24_seo.core.config import CrawlConfig, ProjectConfig, ProvidersConfig, SeoConfig, StorageConfig
+    from lv24_seo.core.secrets import SecretStore
+    from lv24_seo.crawl.fetcher import RobotsPolicy
+    from lv24_seo.crawl.models import FetchResult
+    from lv24_seo.services import SeoService
+    urls=[ROOT+"/p/"+str(i) for i in range(n)]
+    def doc(rows):
+        return ("<urlset>"+"".join("<url><loc>"+u+"</loc></url>" for u in rows)+"</urlset>").encode()
+    bodies={ROOT+"/one.xml":doc(urls[:n//2]),ROOT+"/two.xml":doc(urls[n//2:])}
+    calls=[]
+    class MockFetcher:
+        def fetch(self,url,*,allow_url=None,max_bytes=None):
+            calls.append(url)
+            if url not in bodies:
+                return FetchResult(url,404,url)
+            return FetchResult(url,200,url,body=bodies[url])
+    config=SeoConfig(project=ProjectConfig(name="Synthetic",base_url=ROOT,default_property="sc-domain:example.invalid"),
+        providers=ProvidersConfig(),crawl=CrawlConfig(max_urls=n+1),storage=StorageConfig(data_dir="unused"))
+    service=SeoService(config,secrets=SecretStore(env={}))
+    robots=RobotsPolicy(disallow=[],allow=[],sitemaps=list(bodies))
+    seen={ROOT+"/"}
+    queue=deque([ROOT+"/"])
+    notes=[]
+    t=time.perf_counter()
+    collected,truncated,errors=service._discover_sitemap_urls(MockFetcher(),ROOT,"example.invalid",robots,n+1,seen,queue,notes)
+    elapsed=time.perf_counter()-t
+    assert collected==urls and list(queue)==[ROOT+"/"]+urls and len(seen)==n+1
+    assert not truncated and not errors and len(calls)==3
+    return dict(urls=n,seconds=elapsed,fetch_calls=len(calls),
+                inventory_sha256=hashlib.sha256(json.dumps(collected).encode()).hexdigest(),
+                exact_order=True,truncated=False)
+
+if __name__=="__main__":
+    if len(sys.argv)>1:
+        print(json.dumps(run(int(sys.argv[1]))),flush=True)
+    else:
+        root=Path(__file__).resolve().parent
+        results=[]
+        out=Path(__file__).with_suffix(".json")
+        assert not out.exists()
+        for n in SIZES:
+            for label,sha,folder in SOURCES:
+                cwd=root/folder
+                actual=subprocess.check_output(["git","rev-parse","HEAD"],cwd=cwd,text=True).strip()
+                assert actual==sha,(actual,sha)
+                env={**os.environ,"PYTHONPATH":str(cwd/"src")}
+                p=subprocess.run([sys.executable,__file__,str(n)],cwd=cwd,env=env,capture_output=True,text=True,timeout=90,check=True)
+                row=dict(method=label,source_commit=sha,**json.loads(p.stdout))
+                results.append(row)
+                print(json.dumps(row),flush=True)
+            assert results[-2]["inventory_sha256"]==results[-1]["inventory_sha256"]
+        result=dict(script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+            results=results,limitations="One run per method/size, real sitemap parse and frontier merge, mock fetch, prebuilt XML, concurrent test activity; not a full crawler or network benchmark.")
+        with out.open("x",encoding="utf-8",newline="\n") as f:
+            json.dump(result,f,indent=2,sort_keys=True)
+            f.write("\n")

@@ -1,0 +1,66 @@
+{
+  "limitations": "One run per method/size, real sitemap parse and frontier merge, mock fetch, prebuilt XML, concurrent test activity; not a full crawler or network benchmark.",
+  "results": [
+    {
+      "exact_order": true,
+      "fetch_calls": 3,
+      "inventory_sha256": "b565195dcbb9995d74555b05981521c353b311fae867f8182012836c5738db32",
+      "method": "baseline",
+      "seconds": 0.025313899997854605,
+      "source_commit": "fbe0b6bf0a13efb09c2433457995df88c3371e98",
+      "truncated": false,
+      "urls": 1000
+    },
+    {
+      "exact_order": true,
+      "fetch_calls": 3,
+      "inventory_sha256": "b565195dcbb9995d74555b05981521c353b311fae867f8182012836c5738db32",
+      "method": "candidate",
+      "seconds": 0.018543100002716528,
+      "source_commit": "006b121dff7f044cfc6ee2af522f3da0b5b5ec88",
+      "truncated": false,
+      "urls": 1000
+    },
+    {
+      "exact_order": true,
+      "fetch_calls": 3,
+      "inventory_sha256": "466f0caf79164a83c2b8d8cddfbe9170680f271e17384da6149f00d46e900deb",
+      "method": "baseline",
+      "seconds": 0.7237581000008504,
+      "source_commit": "fbe0b6bf0a13efb09c2433457995df88c3371e98",
+      "truncated": false,
+      "urls": 10000
+    },
+    {
+      "exact_order": true,
+      "fetch_calls": 3,
+      "inventory_sha256": "466f0caf79164a83c2b8d8cddfbe9170680f271e17384da6149f00d46e900deb",
+      "method": "candidate",
+      "seconds": 0.2741071999989799,
+      "source_commit": "006b121dff7f044cfc6ee2af522f3da0b5b5ec88",
+      "truncated": false,
+      "urls": 10000
+    },
+    {
+      "exact_order": true,
+      "fetch_calls": 3,
+      "inventory_sha256": "727c4ab2df4739b41b56f235e3fae0b535c14da742e1996cca7a2d97cae31792",
+      "method": "baseline",
+      "seconds": 13.719455900001776,
+      "source_commit": "fbe0b6bf0a13efb09c2433457995df88c3371e98",
+      "truncated": false,
+      "urls": 50000
+    },
+    {
+      "exact_order": true,
+      "fetch_calls": 3,
+      "inventory_sha256": "727c4ab2df4739b41b56f235e3fae0b535c14da742e1996cca7a2d97cae31792",
+      "method": "candidate",
+      "seconds": 2.0448070999991614,
+      "source_commit": "006b121dff7f044cfc6ee2af522f3da0b5b5ec88",
+      "truncated": false,
+      "urls": 50000
+    }
+  ],
+  "script_sha256": "4110612130f8d9ce3eea7104339d0bfbed9dd054732e18480f101ae72efe1e48"
+}

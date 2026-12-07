@@ -1,0 +1,71 @@
+{
+  "limits": "one run per size; 180s per child; no real sockets, DNS, pacing or cancellation latency; not live throughput",
+  "os": "Windows",
+  "python": "3.12.10",
+  "results": [
+    {
+      "coverage": 1.0,
+      "db_bytes": 540672,
+      "graph_edges": 99,
+      "graph_nodes": 100,
+      "integrity": "ok",
+      "issues": 400,
+      "pages": 100,
+      "peak_rss_bytes": 57159680,
+      "requests": 102,
+      "requests_per_second": 871.9767199182802,
+      "seconds": 0.11697560000175145,
+      "status": "complete",
+      "truncated": false
+    },
+    {
+      "coverage": 1.0,
+      "db_bytes": 2269184,
+      "graph_edges": 999,
+      "graph_nodes": 1000,
+      "integrity": "ok",
+      "issues": 4000,
+      "pages": 1000,
+      "peak_rss_bytes": 65740800,
+      "requests": 1002,
+      "requests_per_second": 1048.2935883255902,
+      "seconds": 0.9558390999991389,
+      "status": "complete",
+      "truncated": false
+    },
+    {
+      "coverage": 1.0,
+      "db_bytes": 19755008,
+      "graph_edges": 9999,
+      "graph_nodes": 10000,
+      "integrity": "ok",
+      "issues": 40000,
+      "pages": 10000,
+      "peak_rss_bytes": 130981888,
+      "requests": 10002,
+      "requests_per_second": 958.8315024752495,
+      "seconds": 10.431446999999025,
+      "status": "complete",
+      "truncated": false
+    },
+    {
+      "coverage": 1.0,
+      "db_bytes": 198111232,
+      "graph_edges": 99999,
+      "graph_nodes": 100000,
+      "integrity": "ok",
+      "issues": 400000,
+      "pages": 100000,
+      "peak_rss_bytes": 777916416,
+      "requests": 100002,
+      "requests_per_second": 1015.4975618888973,
+      "seconds": 98.47586419999789,
+      "status": "complete",
+      "truncated": false
+    }
+  ],
+  "script_sha256": "7eb20f1021decf9a9230a69a68497f9c5323fec79fa1663fea11ef3ef181f71f",
+  "source_commit": "fbe0b6bf0a13efb09c2433457995df88c3371e98",
+  "sqlite": "3.49.1",
+  "workload": "binary tree HTML, real Fetcher mock transport, no sitemap, all rules, SQLite persistence"
+}
