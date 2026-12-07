@@ -109,7 +109,9 @@ def artifacts(tmp_path):
 
 
 @pytest.mark.parametrize("kind", ["Python", "npm"])
-@pytest.mark.parametrize("damage", ["none", "sha", "commit", "tag", "extra"])
+@pytest.mark.parametrize(
+    "damage", ["none", "sha", "commit", "tag", "extra", "missing", "size", "bad_report"]
+)
 def test_workflow_publish_gate_refuses_unqualified_artifacts(tmp_path, artifacts, kind, damage):
     wheel, _, npm = artifacts
     env = {**os.environ, "GITHUB_SHA": "a" * 40, "GITHUB_REF_NAME": "v0.18.0"}
@@ -122,6 +124,12 @@ def test_workflow_publish_gate_refuses_unqualified_artifacts(tmp_path, artifacts
         env["GITHUB_SHA"] = "b" * 40
     elif damage == "tag":
         env["GITHUB_REF_NAME"] = "v0.19.0"
+    elif damage == "missing":
+        path.unlink()
+    elif damage == "size":
+        path.write_bytes(path.read_bytes() + b"x")
+    elif damage == "bad_report":
+        (tmp_path / "qualified-release/qualification.json").write_text("{", encoding="utf-8")
     elif damage == "extra":
         (path.parent / ("extra.whl" if kind == "Python" else "extra.tgz")).write_bytes(b"extra")
     name = (
@@ -131,6 +139,47 @@ def test_workflow_publish_gate_refuses_unqualified_artifacts(tmp_path, artifacts
     )
     result = subprocess.run(
         [sys.executable, "-c", _workflow_gate(name)],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        timeout=15,
+        check=False,
+    )
+    assert (result.returncode == 0) is (damage == "none"), result.stderr
+
+
+@pytest.mark.parametrize("damage", ["none", "tag", "npm", "registry", "empty_registry", "init"])
+def test_candidate_metadata_gate(tmp_path, damage):
+    import shutil
+
+    for name in (
+        "pyproject.toml",
+        "server.json",
+        "packages/npm/package.json",
+        "src/lv24_seo/__init__.py",
+    ):
+        target = tmp_path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / name, target)
+    env = {**os.environ, "GITHUB_REF": "refs/heads/candidate"}
+    if damage == "tag":
+        env["GITHUB_REF"] = "refs/tags/v9.9.9"
+    elif damage in {"npm", "registry", "empty_registry"}:
+        path = tmp_path / ("packages/npm/package.json" if damage == "npm" else "server.json")
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if damage == "npm":
+            data["version"] = "9.9.9"
+        elif damage == "registry":
+            data["packages"].append({**data["packages"][0], "version": "9.9.9"})
+        else:
+            data["packages"] = []
+        path.write_text(json.dumps(data), encoding="utf-8")
+    elif damage == "init":
+        (tmp_path / "src/lv24_seo/__init__.py").write_text(
+            '__version__ = "9.9.9"', encoding="utf-8"
+        )
+    result = subprocess.run(
+        [sys.executable, "-c", _workflow_gate("Check candidate metadata and optional tag")],
         cwd=tmp_path,
         env=env,
         capture_output=True,

@@ -1,6 +1,6 @@
 # Quickstart
 
-Verified against the 0.17.0 source candidate CLI (`lv24-seo <command> --help` is the authority when in doubt); the
+Verified against the 0.18.0 source candidate CLI (`lv24-seo <command> --help` is the authority when in doubt); the
 list has 26 top-level commands (19 groups + 7 commands). `0.15.4` is the latest published engine,
 and desktop `0.9.9` bundles engine `0.15.3`.
 

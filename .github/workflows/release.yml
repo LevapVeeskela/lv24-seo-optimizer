@@ -47,49 +47,51 @@ jobs:
           enable-cache: true
           python-version: "3.13"
 
-      - name: Check tag, pyproject, __version__ and server.json agree
+      - name: Check candidate metadata and optional tag
         # A release must never publish a tag that disagrees with the package metadata.
-        if: startsWith(github.ref, 'refs/tags/v')
         run: |
-          python3 - "${GITHUB_REF_NAME#v}" <<'PY'
+          python3 - <<'PY'
           import json
+          import os
           import pathlib
           import re
           import sys
           import tomllib
 
-          tag = sys.argv[1]
           pyproject = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))
           server = json.loads(pathlib.Path("server.json").read_text(encoding="utf-8"))
           npm = json.loads(pathlib.Path("packages/npm/package.json").read_text(encoding="utf-8"))
           init_source = pathlib.Path("src/lv24_seo/__init__.py").read_text(encoding="utf-8")
           init_version = re.search(r'^__version__\s*=\s*"([^"]+)"', init_source, re.MULTILINE)
           versions = {
-              "tag": tag,
               "pyproject.toml": pyproject["project"]["version"],
               "src/lv24_seo/__init__.py": init_version.group(1) if init_version else "missing",
               "server.json": server["version"],
-              "server.json packages[0]": server["packages"][0]["version"],
+              **{f"server.json packages[{i}]": p["version"] for i, p in enumerate(server["packages"])},
               "packages/npm/package.json": npm["version"],
           }
+          if not server["packages"]:
+              raise SystemExit("registry package inventory is empty")
+          ref = os.environ.get("GITHUB_REF", "")
+          if ref.startswith("refs/tags/"):
+              versions["tag"] = ref.removeprefix("refs/tags/v")
           if len(set(versions.values())) != 1:
               print("::error::version mismatch: " + ", ".join(f"{key}={value}" for key, value in versions.items()))
               raise SystemExit(1)
-          print(f"versions aligned at {tag}")
+          print(f"versions aligned at {versions['pyproject.toml']}")
           PY
 
       - name: Require release notes for the tag
         # QA-10: a tag must ship notes. Either docs/releases/<version>.md exists and is
         # not empty, or CHANGELOG.md has a heading for the version. The gate runs before
         # the build so a tag without notes fails fast instead of after publishing.
-        if: startsWith(github.ref, 'refs/tags/v')
         run: |
-          python3 - "${GITHUB_REF_NAME#v}" <<'PY'
+          python3 - <<'PY'
           import pathlib
           import re
-          import sys
+          import tomllib
 
-          version = sys.argv[1]
+          version = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
           notes = pathlib.Path("docs/releases") / f"{version}.md"
           if notes.is_file() and notes.read_text(encoding="utf-8").strip():
               print(f"release notes: {notes}")
@@ -110,7 +112,9 @@ jobs:
           PY
 
       - name: Require the committed lockfile
-        run: git ls-files --error-unmatch uv.lock
+        run: |
+          git ls-files --error-unmatch uv.lock
+          uv lock --check
 
       - name: Build sdist and wheel
         # hatchling is the build backend declared in pyproject.toml.
@@ -266,8 +270,8 @@ jobs:
 
   publish-npm:
     name: publish @lv24/seo to npm
-    needs: [build, verify]
-    # A manual dispatch is a build-only dry run unless it targets a v* tag.
+    needs: [build, verify, publish-pypi]
+    # The pinned launcher must not be published before its engine is available.
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 10
