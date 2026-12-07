@@ -47,8 +47,11 @@ def test_declarations_not_measurements():
     assert c["format_hint"] == "webp"
     assert c["height"]["state"] == "absent"
     assert data["picture_sources"][0]["type_hint"] == "image/avif"
-    assert all(row[k] is None for row in data["images"]
-               for k in ("actual_width", "actual_height", "asset_bytes"))
+    assert all(
+        row[k] is None
+        for row in data["images"]
+        for k in ("actual_width", "actual_height", "asset_bytes")
+    )
     output = json.dumps(p)
     for secret in ("secret.JPG", "secret alt", "PRIVATE", "token=private", "private.avif"):
         assert secret not in output
@@ -90,3 +93,19 @@ def test_cli_read_only(tmp_path):
     assert json.loads(result.stdout)["data"]["profile"] == "static_image_inventory_v1"
     assert file.read_bytes() == raw
     assert list(tmp_path.iterdir()) == [file]
+
+
+def test_exact_inventory_cap_and_unknown_tokens():
+    payload = inspect_images(html("<img>" * MAX_ITEMS), strict=True)
+    assert envelope_exit_code(payload) == 0
+    assert payload["data"]["counts"]["images"] == MAX_ITEMS
+    data = inspect_images(
+        html('<img loading="unknown" fetchpriority="urgent" srcset="" sizes=" ">'),
+        strict=True,
+    )["data"]
+    row = data["images"][0]
+    assert row["loading"] == "invalid"
+    assert row["fetchpriority"] == "invalid"
+    assert row["srcset"] == "empty"
+    assert row["sizes"] == "empty"
+    assert row["loading_conflict"] is False
