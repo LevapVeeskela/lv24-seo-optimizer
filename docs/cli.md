@@ -580,7 +580,8 @@ Experimental statistical reports: [statistical SEO](guides/statistical-seo.md).
 Use `report collections --profile query-page` or `--profile daily` to discover candidate IDs;
 `report query-statistics --previous TRAIN_SHA --current HOLDOUT_SHA --strict --json` compares
 CTR and observed page competition; `report daily-anomalies` compares a fixed weekday baseline.
-The existing weekly report remains unchanged.
+Use `report ctr-evaluation --collection SHA1 --collection SHA2 ...` with 5..13 consecutive
+collection IDs for the fixed chronological screening protocol. The existing weekly report remains unchanged.
 
 
 For opt-in per-run technical evidence and exact-URL intent, see

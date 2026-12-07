@@ -3432,6 +3432,35 @@ def report_query_statistics(
     emit(payload, as_json=as_json, lines=lines)
 
 
+@report_app.command("ctr-evaluation")
+def report_ctr_evaluation(
+    collections: Annotated[
+        list[str], typer.Option("--collection", help="5..13 adjacent IDs, oldest first; repeat.")
+    ],
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Screen the experimental CTR reference over consecutive held-out windows."""
+
+    def action() -> dict[str, Any]:
+        from lv24_seo.analysis.ctr_evaluation import ctr_walk_forward
+        from lv24_seo.composition import DB_FILENAME
+        from lv24_seo.store.collection_reads import read_collection_series
+
+        db = data_dir_path(load_config(config_path)) / DB_FILENAME
+        return ctr_walk_forward(read_collection_series(db, collections), strict=strict)
+
+    payload = run_envelope(action)
+    lines = []
+    if payload["ok"]:
+        lines = [
+            *[f"{k}: {v}" for k, v in payload["data"]["evaluation"].items()],
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
 @report_app.command("daily-anomalies")
 def report_daily_anomalies(
     previous: Annotated[str, typer.Option("--previous")],
