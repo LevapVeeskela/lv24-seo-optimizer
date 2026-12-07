@@ -1,0 +1,66 @@
+# Persistent knowledge index (development)
+
+A derived, separate SQLite FTS5 artifact for one explicitly selected typed
+crawl evidence graph. This is not a new workspace schema, multi-site
+index or vector database. Source data is read-only throughout.
+
+## Preview and create
+
+```bash
+lv24-seo report knowledge-index --previous-run 12 --current-run 13 --url https://example.com/a --depth 2 --index knowledge.sqlite3 --strict --json
+```
+
+Preview validates the selected graph and returns its SHA-256 without
+creating any file. Review the graph and choose a new destination in an
+existing trusted directory. Confirm the exact graph fingerprint:
+
+```bash
+lv24-seo report knowledge-index --previous-run 12 --current-run 13 --url https://example.com/a --depth 2 --index knowledge.sqlite3 --strict --allow-write --graph-sha256 GRAPH_SHA --json
+```
+
+The same commands work in PowerShell. A changed graph invalidates the
+confirmation. Strict mode blocks creation from truncated evidence.
+A non-strict artifact preserves the graph's incompleteness flag.
+The destination and its SQLite sidecars must not exist; the workspace
+database and its sidecar paths are forbidden. The graph hash confirms
+content, not a destination path or user identity. The caller chooses
+the explicit path on each invocation.
+
+Build in a private temporary directory on the destination filesystem,
+commit and quick-check the staged database, then publish using a
+no-overwrite hard link. Unsupported filesystems fail rather than
+falling back to a potentially overwriting copy. Unix file mode 0600;
+on Windows choose a directory with appropriately restricted ACLs.
+No crash-durability guarantee for directory metadata. Do not edit
+or concurrently replace the artifact. Use a new filename to refresh.
+
+## Search
+
+```bash
+lv24-seo report knowledge-search --index knowledge.sqlite3 --graph-sha256 GRAPH_SHA --query "noindex canonical" --verify-source --limit 10 --strict --json
+```
+
+Supply the graph hash from the trusted preview/creation receipt.
+The artifact is opened immutable, query-only, with trusted_schema off.
+The canonical snapshot bytes and stored FTS document text are checked.
+Use only trusted locally generated SQLite files: this does not authenticate
+the file, attest internal FTS postings or defend against arbitrary malicious
+database binaries. --verify-source rebuilds the exact selected graph from
+the configured workspace and fails if its fingerprint differs. Otherwise
+source_state is unverified. A match verifies selected evidence at read time,
+not live site state or latest crawl. No writes or external calls.
+
+Fixed indexed fields: node type, URL, rule ID, pairwise/current state and
+task kind. FTS5 unicode61 BM25 OR over normalized word tokens and Han
+bigrams. Match syntax is generated from quoted tokens, not raw user
+expressions. Rank ties use node ID. Each hit returns its typed node and up
+to 20 incident edges with provenance. This is lexical retrieval, not
+embedding similarity or causal evidence. No raw HTML or task payloads
+are stored, but URLs may contain sensitive query parameters.
+
+Bounds: 4 MB canonical snapshot, 32 MB index file, 1024 nodes, 4096 edges,
+400 query characters, 20 hits. Existing graph depth/page bounds apply.
+Strict exit 5 indicates incomplete source scope or omitted matches/edges.
+Unverified source status is reported separately from truncation.
+Keep artifact and hash together; independently manage retention and
+deletion. No automatic refresh, cleanup, cross-graph joins or model calls.
