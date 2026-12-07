@@ -253,10 +253,7 @@ def images(
         data = payload["data"]
         lines = [
             f"Image inventory: {data['state']}",
-            *[
-                f"{key}: {value}"
-                for key, value in (data["counts"] or {}).items()
-            ],
+            *[f"{key}: {value}" for key, value in (data["counts"] or {}).items()],
             *payload["meta"]["limitations"],
         ]
     emit(payload, as_json=as_json, lines=lines)
