@@ -416,6 +416,12 @@ are not yet complete.
 
 ## 0.19 — Statistical SEO intelligence
 
+Development update (unreleased): CrUX matched disjoint provider periods; read-only GSC
+query/page CTR and observed page competition, fixed weekday MAD diagnostics and multi-window
+CTR screening. Static default retained. The [synthetic MAD diagnostic](../research/2026-12-07-weekday-mad-diagnostic/README.md)
+exposes unacceptable volatility behavior; no automated alerting or adaptive model promotion.
+Actual multi-period site evaluation, calibration and further statistical models remain open.
+
 - Scope: R7 matched-cohort CWV comparison, R9 adaptive CTR, anomaly detection, cannibalization,
   internal-link scores, opportunity ranking with uncertainty.
 - Dependencies: 0.16 identity/provenance; several weeks of same-context history; walk-forward

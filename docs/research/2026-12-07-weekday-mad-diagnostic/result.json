@@ -1,0 +1,93 @@
+{
+  "limitations": "Uniform jitter, fixed weekday means and single-cell injection; not real traffic or significance. No tuning.",
+  "profile": "synthetic_weekday_mad_diagnostic_v1",
+  "scenarios": [
+    {
+      "false_alert_rate": 0.0,
+      "fn": 0,
+      "fp": 0,
+      "injected_click_effect": 0.0,
+      "jitter_fraction": 0.1,
+      "precision": null,
+      "recall": null,
+      "replicates": 200,
+      "scenario": "stable_null",
+      "tn": 2800,
+      "tp": 0,
+      "unknown": 0
+    },
+    {
+      "false_alert_rate": 0.09214285714285714,
+      "fn": 0,
+      "fp": 258,
+      "injected_click_effect": 0.0,
+      "jitter_fraction": 0.4,
+      "precision": 0.0,
+      "recall": null,
+      "replicates": 200,
+      "scenario": "volatile_null",
+      "tn": 2542,
+      "tp": 0,
+      "unknown": 0
+    },
+    {
+      "false_alert_rate": 0.0,
+      "fn": 0,
+      "fp": 0,
+      "injected_click_effect": -0.6,
+      "jitter_fraction": 0.1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "replicates": 200,
+      "scenario": "stable_drop60",
+      "tn": 2600,
+      "tp": 200,
+      "unknown": 0
+    },
+    {
+      "false_alert_rate": 0.0,
+      "fn": 194,
+      "fp": 0,
+      "injected_click_effect": -0.2,
+      "jitter_fraction": 0.1,
+      "precision": 1.0,
+      "recall": 0.03,
+      "replicates": 200,
+      "scenario": "stable_drop20",
+      "tn": 2600,
+      "tp": 6,
+      "unknown": 0
+    },
+    {
+      "false_alert_rate": 0.0,
+      "fn": 0,
+      "fp": 0,
+      "injected_click_effect": 0.6,
+      "jitter_fraction": 0.1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "replicates": 200,
+      "scenario": "stable_spike60",
+      "tn": 2600,
+      "tp": 200,
+      "unknown": 0
+    },
+    {
+      "false_alert_rate": 0.08538461538461538,
+      "fn": 116,
+      "fp": 222,
+      "injected_click_effect": -0.6,
+      "jitter_fraction": 0.4,
+      "precision": 0.27450980392156865,
+      "recall": 0.42,
+      "replicates": 200,
+      "scenario": "volatile_drop60",
+      "tn": 2378,
+      "tp": 84,
+      "unknown": 0
+    }
+  ],
+  "script_sha256": "202eaa2a85ccf2ddfd60261f33fff02aed7e2ea1a2e28836e25035e7658ad7e0",
+  "seed": 20261207,
+  "source_commit": "0c9fbb084ee5e9e0cb9ea4767edecc482985817f"
+}
