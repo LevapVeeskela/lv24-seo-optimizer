@@ -1,0 +1,310 @@
+{
+  "version": 1,
+  "documents": [
+    {
+      "id": "canonical",
+      "text": "Canonical URL declarations consolidate duplicate page variants. Specify the preferred address consistently in HTML and sitemaps."
+    },
+    {
+      "id": "robots",
+      "text": "Robots.txt disallow directives restrict crawler access. They do not guarantee exclusion from the search index."
+    },
+    {
+      "id": "noindex",
+      "text": "Meta robots noindex tells search engines not to retain a page in the index. The crawler must be able to read the directive."
+    },
+    {
+      "id": "redirect",
+      "text": "HTTP 301 permanent redirects move requests to replacement addresses. Avoid chains and loops."
+    },
+    {
+      "id": "sitemap",
+      "text": "XML sitemaps list preferred indexable URLs and accurate last modification dates for discovery."
+    },
+    {
+      "id": "hreflang",
+      "text": "Hreflang annotations associate localized language and region alternatives. Reciprocal references and x-default matter."
+    },
+    {
+      "id": "cwv",
+      "text": "Core Web Vitals measure loading and interaction performance. LCP, INP and CLS use field data from CrUX."
+    },
+    {
+      "id": "images",
+      "text": "Responsive images use srcset and sizes, explicit width and height, and modern WebP or AVIF compression."
+    },
+    {
+      "id": "schema",
+      "text": "Product JSON-LD structured data describes price, availability and offers. Validate the markup against observed page content."
+    },
+    {
+      "id": "ctr",
+      "text": "Search Console click-through rate divides clicks by impressions. Position-specific comparisons require matched query context."
+    },
+    {
+      "id": "decay",
+      "text": "Content decay identifies declining traffic across comparable periods. Missing or capped Search Console observations remain unknown."
+    },
+    {
+      "id": "experiments",
+      "text": "A matched treatment and control experiment estimates difference-in-differences. Check pretrend and confounders before interpreting effects."
+    },
+    {
+      "id": "clusters",
+      "text": "Topic clusters connect a hub to related spoke pages using editorial internal links. Orphans lack observed incoming links."
+    },
+    {
+      "id": "regression",
+      "text": "CI regression checks compare baseline and candidate HTML or schema findings. SARIF and JUnit carry results to review workflows."
+    },
+    {
+      "id": "receipt",
+      "text": "Evidence-bound resolution requires a verified fail-to-pass observation and an atomic historical receipt. Replay does not close a recurring issue."
+    },
+    {
+      "id": "backup",
+      "text": "SQLite backup and restore checks preserve schema, checksums and data integrity before upgrading a workspace."
+    },
+    {
+      "id": "ru-canonical",
+      "text": "Канонический адрес страницы объединяет дубли. Необходимо проверять согласованность canonical и карты сайта."
+    },
+    {
+      "id": "ru-robots",
+      "text": "Правила robots.txt ограничивают обход сайта поисковыми роботами, но не гарантируют исключение страницы из индекса."
+    },
+    {
+      "id": "ru-ctr",
+      "text": "Кликабельность поискового результата определяется отношением кликов к показам. Сравнение требует одинакового контекста запросов."
+    },
+    {
+      "id": "ru-orphan",
+      "text": "Страницы-сироты не имеют наблюдаемых входящих внутренних ссылок. Проверка зависит от полноты обхода."
+    },
+    {
+      "id": "zh-vitals",
+      "text": "核心网页指标衡量加载速度、交互响应和布局稳定性。使用真实用户数据进行评估。"
+    },
+    {
+      "id": "zh-index",
+      "text": "禁止索引指令要求搜索引擎不保留网页。爬虫必须能够读取网页上的指令。"
+    },
+    {
+      "id": "de-local",
+      "text": "Hreflang verbindet Sprachvarianten und regionale Alternativen. Gegenseitige Verweise sind erforderlich."
+    },
+    {
+      "id": "de-backup",
+      "text": "Datensicherung und Wiederherstellung einer SQLite-Datenbank vor dem Upgrade prüfen Integrität und Prüfsummen."
+    }
+  ],
+  "queries": [
+    {
+      "id": "q01",
+      "text": "canonical URL duplicate variants",
+      "group": "exact",
+      "relevance": {
+        "canonical": 2,
+        "ru-canonical": 1
+      }
+    },
+    {
+      "id": "q02",
+      "text": "robots.txt disallow crawler",
+      "group": "exact",
+      "relevance": {
+        "robots": 2,
+        "ru-robots": 1
+      }
+    },
+    {
+      "id": "q03",
+      "text": "LCP INP CLS CrUX",
+      "group": "exact",
+      "relevance": {
+        "cwv": 2,
+        "zh-vitals": 1
+      }
+    },
+    {
+      "id": "q04",
+      "text": "srcset AVIF width height",
+      "group": "exact",
+      "relevance": {
+        "images": 2
+      }
+    },
+    {
+      "id": "q05",
+      "text": "JSON-LD product offers price",
+      "group": "exact",
+      "relevance": {
+        "schema": 2
+      }
+    },
+    {
+      "id": "q06",
+      "text": "SARIF JUnit regression",
+      "group": "exact",
+      "relevance": {
+        "regression": 2
+      }
+    },
+    {
+      "id": "q07",
+      "text": "hreflang reciprocal language alternatives",
+      "group": "exact",
+      "relevance": {
+        "hreflang": 2,
+        "de-local": 2
+      }
+    },
+    {
+      "id": "q08",
+      "text": "SQLite backup restore checksums",
+      "group": "exact",
+      "relevance": {
+        "backup": 2,
+        "de-backup": 2
+      }
+    },
+    {
+      "id": "q09",
+      "text": "prevent a document from appearing in results while allowing bots to visit",
+      "group": "paraphrase",
+      "relevance": {
+        "noindex": 2,
+        "zh-index": 1,
+        "robots": 1
+      }
+    },
+    {
+      "id": "q10",
+      "text": "permanently send visitors from retired routes to their replacements",
+      "group": "paraphrase",
+      "relevance": {
+        "redirect": 2
+      }
+    },
+    {
+      "id": "q11",
+      "text": "find articles losing organic visits over time",
+      "group": "paraphrase",
+      "relevance": {
+        "decay": 2
+      }
+    },
+    {
+      "id": "q12",
+      "text": "ratio of selections to appearances in search results",
+      "group": "paraphrase",
+      "relevance": {
+        "ctr": 2,
+        "ru-ctr": 1
+      }
+    },
+    {
+      "id": "q13",
+      "text": "isolated content with no references from other articles",
+      "group": "paraphrase",
+      "relevance": {
+        "clusters": 2,
+        "ru-orphan": 2
+      }
+    },
+    {
+      "id": "q14",
+      "text": "compare edited pages against unchanged peers before and after intervention",
+      "group": "paraphrase",
+      "relevance": {
+        "experiments": 2
+      }
+    },
+    {
+      "id": "q15",
+      "text": "prove a repair was observed and prevent retry from closing a new recurrence",
+      "group": "paraphrase",
+      "relevance": {
+        "receipt": 2
+      }
+    },
+    {
+      "id": "q16",
+      "text": "catalog of discoverable preferred addresses with last update times",
+      "group": "paraphrase",
+      "relevance": {
+        "sitemap": 2
+      }
+    },
+    {
+      "id": "q17",
+      "text": "как убрать документ из поисковой выдачи не запрещая обход",
+      "group": "multilingual",
+      "relevance": {
+        "noindex": 2,
+        "zh-index": 1,
+        "ru-robots": 1
+      }
+    },
+    {
+      "id": "q18",
+      "text": "скорость загрузки и стабильность макета сайта",
+      "group": "multilingual",
+      "relevance": {
+        "cwv": 2,
+        "zh-vitals": 2
+      }
+    },
+    {
+      "id": "q19",
+      "text": "搜索结果点击率和展示次数",
+      "group": "multilingual",
+      "relevance": {
+        "ctr": 2,
+        "ru-ctr": 2
+      }
+    },
+    {
+      "id": "q20",
+      "text": "重复网页的首选网址",
+      "group": "multilingual",
+      "relevance": {
+        "canonical": 2,
+        "ru-canonical": 2
+      }
+    },
+    {
+      "id": "q21",
+      "text": "Weiterleitung auf eine neue Adresse dauerhaft",
+      "group": "multilingual",
+      "relevance": {
+        "redirect": 2
+      }
+    },
+    {
+      "id": "q22",
+      "text": "如何发现没有内部链接的孤立网页",
+      "group": "multilingual",
+      "relevance": {
+        "clusters": 2,
+        "ru-orphan": 2
+      }
+    },
+    {
+      "id": "q23",
+      "text": "доказательство исправления и защита от повторного закрытия",
+      "group": "multilingual",
+      "relevance": {
+        "receipt": 2
+      }
+    },
+    {
+      "id": "q24",
+      "text": "структурированные данные о товарах и стоимости",
+      "group": "multilingual",
+      "relevance": {
+        "schema": 2
+      }
+    }
+  ]
+}
