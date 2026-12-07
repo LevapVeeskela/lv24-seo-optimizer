@@ -402,7 +402,15 @@ class Fetcher:
                 address = ipaddress.ip_address(raw.strip())
             except ValueError:
                 return None
-            if not address.is_global or address.is_multicast:
+            if not address.is_global or address.is_multicast or address.is_reserved:
+                return None
+            if isinstance(address, ipaddress.IPv6Address) and (
+                address.is_site_local
+                or address.ipv4_mapped is not None
+                or address.sixtofour is not None
+                or address.teredo is not None
+                or address.scope_id is not None
+            ):
                 return None
             approved.append(address)
         # Prefer IPv4 for the default IPv4-bound transport.
@@ -474,6 +482,9 @@ def is_allowed(policy: RobotsPolicy, path: str) -> bool:
     if policy.deferred:
         return False
     target = _rule_path(path)
+    # An overlong target cannot be evaluated exactly within the matcher budget.
+    if len(target) > _MAX_ROBOTS_PATH_LENGTH:
+        return not any(policy.disallow)
     best_length = -1
     allowed = True
 
@@ -483,7 +494,7 @@ def is_allowed(policy: RobotsPolicy, path: str) -> bool:
             allowed = False
 
     for pattern in policy.allow:
-        if not pattern or not _matches(pattern, target):
+        if not pattern or not _matches(pattern, target, allow=True):
             continue
         length = len(pattern)
         if length > best_length or (length == best_length and not allowed):
@@ -585,23 +596,25 @@ def _rule_path(raw: str) -> str:
     return candidate
 
 
-def _matches(pattern: str, path: str) -> bool:
-    body, anchored = _robots_pattern(pattern)
-    return _glob_match(body, path[:_MAX_ROBOTS_PATH_LENGTH], anchored=anchored)
+def _matches(pattern: str, path: str, *, allow: bool = False) -> bool:
+    body, anchored, truncated = _robots_pattern(pattern)
+    if allow and truncated:
+        return False
+    return _glob_match(body, path, anchored=anchored)
 
 
 @lru_cache(maxsize=512)
-def _robots_pattern(pattern: str) -> tuple[str, bool]:
-    """Normalise a robots pattern for the linear matcher; ``(body, anchored)``.
+def _robots_pattern(pattern: str) -> tuple[str, bool, bool]:
+    """Normalize wildcard runs; truncated disallows become conservative prefixes.
 
-    ``$`` anchors the end. Consecutive ``*`` are equivalent in glob semantics and collapse to
-    one, and the body is truncated to :data:`_MAX_ROBOTS_PATTERN_LENGTH`: both cuts can only
-    broaden a prefix rule, so an oversized hostile pattern cannot fail open.
+    An oversized Allow cannot prove an exemption. An oversized Disallow loses
+    its end anchor so truncation does not narrow the matching prefix.
     """
     end_anchor = pattern.endswith("$")
     body = pattern[:-1] if end_anchor else pattern
     collapsed = re.sub(r"\*+", "*", body)
-    return collapsed[:_MAX_ROBOTS_PATTERN_LENGTH], end_anchor
+    truncated = len(collapsed) > _MAX_ROBOTS_PATTERN_LENGTH
+    return collapsed[:_MAX_ROBOTS_PATTERN_LENGTH], end_anchor and not truncated, truncated
 
 
 def _glob_match(pattern: str, text: str, *, anchored: bool) -> bool:
@@ -664,7 +677,7 @@ def _http_url(url: str) -> httpx.URL | None:
         parsed = httpx.URL(url)
     except (httpx.InvalidURL, TypeError, ValueError):
         return None
-    if parsed.scheme not in _ALLOWED_SCHEMES or not parsed.host:
+    if parsed.scheme not in _ALLOWED_SCHEMES or not parsed.host or parsed.userinfo:
         return None
     return parsed
 
@@ -677,7 +690,7 @@ def _resolve_redirect(current: str, location: str) -> httpx.URL | None:
         target = base.join(location)
     except (httpx.InvalidURL, TypeError, ValueError):
         return None
-    if target.scheme not in _ALLOWED_SCHEMES or not target.host:
+    if target.scheme not in _ALLOWED_SCHEMES or not target.host or target.userinfo:
         return None
     return target
 

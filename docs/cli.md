@@ -367,6 +367,17 @@ on the last allowed attempt is retained. The budget counts transport attempts,
 not TCP packets or bytes. Custom trusted fetch adapters without native budget
 support retain best-effort service checks; no hard limit is claimed for them.
 
+The native fetcher refuses non-global, reserved, multicast and IPv6 site-local,
+mapped, scoped and transition addresses, including mixed DNS answers containing
+one refused address. URL userinfo is rejected on seeds and redirects. This is
+a network admission policy, not a guarantee of redaction of arbitrary URLs in
+page evidence. The `robots-blocked` rule uses the same bounded matcher as
+the fetcher. Overlong Allow patterns cannot establish exemptions; truncated
+Disallow patterns are conservative prefixes, and paths over 4096 characters
+are denied when a Disallow exists. These safety decisions may overblock
+oversized inputs rather than claim exact RFC matching. Custom transports
+remain trusted adapters; this is not a network sandbox.
+
 Use `crawl --cooperative-cancel --json` to opt in to graceful Ctrl+C.
 SIGINT requests a stop rather than immediately aborting the transaction.
 Completed observations are analyzed and persisted atomically; an interrupted

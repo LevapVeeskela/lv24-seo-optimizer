@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from lv24_seo.crawl.fetcher import RobotsPolicy, is_allowed
 from lv24_seo.crawl.models import PageData, RuleContext
 from lv24_seo.crawl.rules.rule_canonical_mismatch import RULE as CANONICAL_MISMATCH
 from lv24_seo.crawl.rules.rule_canonical_missing import RULE as CANONICAL_MISSING
@@ -403,3 +404,18 @@ def test_sitemap_url_noindex_ignores_indexable_and_uncrawled_urls() -> None:
     )
 
     assert SITEMAP_URL_NOINDEX.run(ctx) == []
+
+
+def test_robots_rule_matches_fetch_policy_without_regex_backtracking() -> None:
+    patterns = [
+        (["/*" + "a*" * 200 + "b"], [], "/" + "a" * 4000),
+        (["/"], ["/" + "a" * 5000 + "$"], "/" + "a" * 1023),
+        (["/" + "a" * 5000 + "$"], [], "/" + "a" * 1024),
+        (["/"], ["/public"], "/public/test"),
+        (["/"], ["/" + "a" * 4095 + "$"], "/" + "a" * 4096),
+    ]
+    for disallow, allow, path in patterns:
+        policy = RobotsPolicy(disallow=disallow, allow=allow, sitemaps=[])
+        page = _page("https://example.com" + path)
+        issues = ROBOTS_BLOCKED.run(_ctx(page, robots_disallow=disallow, robots_allow=allow))
+        assert bool(issues) is (not is_allowed(policy, path))

@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+* Harden native crawler address policy (reserved/site-local/transitional IPv6 and mixed DNS answers), reject URL userinfo, and share bounded conservative robots matching with the robots-blocked rule.
+
 * Add opt-in cooperative crawl cancellation (CLI SIGINT or Python stop token), interruptible native pacing/retry waits and atomic persistence of completed partial evidence without overwriting interrupted page state.
 
 * Enforce the native crawl's aggregate HTTP attempt budget before every request, including robots, sitemap documents, redirect hops and retry; report explicit incomplete evidence instead of sending an over-budget request.

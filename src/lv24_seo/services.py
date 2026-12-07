@@ -5625,11 +5625,15 @@ def _start_url(start_url: str | None, config: SeoConfig) -> str:
             next_action="pass --start https://example.com/ or set project.base_url",
         )
     candidate = raw.strip()
-    parts = urlsplit(candidate)
-    if parts.scheme not in _HTTP_SCHEMES or not parts.hostname:
+    try:
+        parts = urlsplit(candidate)
+        valid = parts.scheme in _HTTP_SCHEMES and parts.hostname and "@" not in parts.netloc
+    except ValueError:
+        valid = False
+    if not valid:
         raise SeoError(
             code=INVALID_INPUT,
-            message="start_url must be an absolute http(s) URL",
+            message="start_url must be an absolute http(s) URL without userinfo",
             next_action="pass a URL such as https://example.com/",
         )
     return candidate
