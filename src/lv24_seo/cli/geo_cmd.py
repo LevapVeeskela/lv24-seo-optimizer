@@ -6,6 +6,7 @@ from typing import Annotated, Any
 import typer
 
 from lv24_seo.analysis.aeo import inspect_content_file, inspect_content_url
+from lv24_seo.analysis.canonical_graph import inspect_canonical_file
 from lv24_seo.analysis.clusters import inspect_cluster_file
 from lv24_seo.analysis.geo import inspect_geo
 from lv24_seo.analysis.orphan_topology import inspect_orphan_file
@@ -234,6 +235,26 @@ def orphans(
             f"Orphan candidates: {data['counts']['orphan_candidates']}",
             f"Disconnected candidates: {data['counts']['disconnected_candidates']}",
             f"Unknown: {data['counts']['unknown']}",
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
+@geo_app.command("canonicals")
+def canonicals(
+    manifest: Annotated[Path, typer.Option("--manifest", help="Local HTML snapshot manifest.")],
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Inspect canonical declarations and their observed graph offline."""
+    payload = run_envelope(lambda: inspect_canonical_file(manifest, strict=strict))
+    lines = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"Pages: {data['counts']['pages']}",
+            f"Cycles: {data['counts']['cycles']}",
+            f"Conflicts: {data['counts']['conflicting_declaration_pages']}",
             *payload["meta"]["limitations"],
         ]
     emit(payload, as_json=as_json, lines=lines)
