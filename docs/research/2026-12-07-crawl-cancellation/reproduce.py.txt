@@ -1,0 +1,48 @@
+"""Fixed mock transport cancellation diagnostic (no live network)."""
+import hashlib,json,platform,statistics,threading,time
+from pathlib import Path
+import httpx
+from lv24_seo.crawl.cancellation import CrawlCancellation
+from lv24_seo.crawl.fetcher import Fetcher
+SOURCE="222325033716cc711b161296942676b0c28c3815"
+def measure(stage):
+    token=CrawlCancellation()
+    ready=threading.Event()
+    requested=[]
+    stamped=[]
+    def handler(req):
+        requested.append(req.url.path)
+        if stage=="retry":
+            ready.set()
+            return httpx.Response(429,headers={"Retry-After":"30"})
+        return httpx.Response(200,text="ok")
+    with Fetcher(transport=httpx.MockTransport(handler),resolver=lambda _:["93.184.215.14"]) as f:
+        f.set_cancellation(token)
+        if stage=="pace":
+            assert f.fetch("https://example.invalid/").status==200
+            f.politeness_delay=30
+            ready.set()
+        def stop():
+            assert ready.wait(2)
+            time.sleep(.075)
+            stamped.append(time.perf_counter())
+            token.cancel()
+        t=threading.Thread(target=stop)
+        t.start()
+        p=f.fetch("https://example.invalid/next")
+        finished=time.perf_counter()
+        t.join(timeout=2)
+        assert p.error=="cancelled" and len(requested)==1 and stamped
+        return (finished-stamped[0])*1000
+if __name__=="__main__":
+    results={}
+    for stage in ("retry","pace"):
+        values=[measure(stage) for _ in range(10)]
+        results[stage]={"ms":values,"median_ms":statistics.median(values),"max_ms":max(values)}
+    obj={"source_commit":SOURCE,"script_sha256":hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+         "python":platform.python_version(),"platform":platform.system(),"samples_per_stage":10,"results":results,
+         "limitations":"Mock transport, 30s waits, stop 75ms after gate. Measures token request to fetch return, not graph/rule/commit time, DNS or socket blocking."}
+    with Path(__file__).with_suffix(".json").open("x",encoding="utf-8",newline="\n") as f:
+        json.dump(obj,f,indent=2,sort_keys=True)
+        f.write("\n")
+    print(json.dumps(obj))
