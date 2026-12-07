@@ -86,9 +86,7 @@ def test_cli_read_only(tmp_path):
     file = tmp_path / "page.html"
     raw = html('<img width="80" height="40" alt="">')
     file.write_bytes(raw)
-    result = CliRunner().invoke(
-        app, ["geo", "images", "--file", str(file), "--strict", "--json"]
-    )
+    result = CliRunner().invoke(app, ["geo", "images", "--file", str(file), "--strict", "--json"])
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout)["data"]["profile"] == "static_image_inventory_v1"
     assert file.read_bytes() == raw
