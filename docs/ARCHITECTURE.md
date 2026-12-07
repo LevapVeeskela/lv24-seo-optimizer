@@ -168,6 +168,12 @@ dismissed until an explicit update, and a repeated observation without a payload
 and writes happen in one `BEGIN IMMEDIATE` transaction, so concurrent crawls cannot duplicate a
 task or race a triage decision.
 
+Report snapshots use a 32 MB decoded JSON cap and a compressed cap of 32 MB + 64 KiB.
+Reads check the stored SHA-256, canonical JSON form, and complete single gzip member before
+using a snapshot; oversized or inconsistent rows fail as STORE_UNAVAILABLE and are not
+changed. This detects accidental corruption, not authenticity against a writer who can
+change both the digest and payload. The cap is not a process-wide memory bound.
+
 There are no on-disk raw provider archives: snapshots are gzipped canonical JSON inside the
 `snapshots` table, and `raw_retention_days` is currently a reserved setting (pruning logs that it
 has no effect). `data/seo.sqlite3` is git-ignored. Schema changes ship as numbered migrations in
