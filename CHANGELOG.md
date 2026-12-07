@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+* Add schema 13 local evidence-bound resolution receipts, explicit single-issue/task plan/apply and read-only history. Exact current evidence and plan confirmation required; no automatic closures.
+
 * Add read-only fixed paired SEO experiment protocol and three-window descriptive DiD, with pretrend, missing evidence, confounder and nominal bootstrap interval screens. No automatic actions or causal claims.
 
 * Add experimental eight-week weekday MAD diagnostics with explicit volatility abstention and retain the failed independent synthetic screen. Automatic alerts remain disabled.
