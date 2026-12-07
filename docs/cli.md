@@ -378,6 +378,15 @@ are denied when a Disallow exists. These safety decisions may overblock
 oversized inputs rather than claim exact RFC matching. Custom transports
 remain trusted adapters; this is not a network sandbox.
 
+Use `crawl --cooperative-cancel --json` to opt in to graceful Ctrl+C.
+SIGINT requests a stop rather than immediately aborting the transaction.
+Completed observations are analyzed and persisted atomically; an interrupted
+page is not persisted as an error or allowed to overwrite its prior state.
+Cancellation during acquisition returns `cancelled=true`, `truncated=true`,
+a partial stored run and exit 5 (even without --strict). Optional evidence
+exports are incomplete. Without the flag the original Ctrl+C behavior remains.
+See [cooperative cancellation](guides/crawl-cancellation.md) for boundaries.
+
 `yandex indexing` also persists provider-reported per-URL events when a workspace exists (schema v4,
 table `indexing_events`). A row is stored only when it carries an absolute URL, an event name and an
 event date; the identity is `(provider, property_id, url, event, event_date)`, so replaying a sync
