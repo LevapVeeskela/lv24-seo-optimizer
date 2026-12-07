@@ -356,8 +356,16 @@ characters (`word_count` stays exact), and sitemap documents get a 50 MB body bu
 Across all sitemap candidates, discovery retains at most `max_urls` distinct
 raw inventory URLs in first-seen order and issues at most 20 document fetch
 calls, including nested and failed documents. Redirect hops and the bounded
-HTTP retry are separate from that document count; this is not a hard aggregate
-HTTP request quota. Omitted inventory is marked truncated.
+HTTP retry are separate from that document count. Omitted inventory is marked
+truncated. The native synchronous Fetcher additionally enforces an aggregate
+HTTP attempt budget of `1 + max_urls * (max_redirects + 1)` across the entire
+crawl, including robots, sitemap discovery, redirect hops and 429 retry.
+The limit is installed before robots discovery and checked before every attempt;
+a retry that cannot fit does not sleep. An exhausted unfinished fetch is
+`request_budget_exhausted`, not a confirmed broken link. A successful response
+on the last allowed attempt is retained. The budget counts transport attempts,
+not TCP packets or bytes. Custom trusted fetch adapters without native budget
+support retain best-effort service checks; no hard limit is claimed for them.
 
 `yandex indexing` also persists provider-reported per-URL events when a workspace exists (schema v4,
 table `indexing_events`). A row is stored only when it carries an absolute URL, an event name and an

@@ -134,6 +134,7 @@ class Fetcher:
         self._resolver = resolver or _resolve_host
         self._sleep = sleep
         self._request_count = 0
+        self._request_budget: int | None = None
         self._last_end: float | None = None
         self.politeness_delay: float = 0.0
         self._pin_addresses = transport is None
@@ -158,6 +159,19 @@ class Fetcher:
     def request_count(self) -> int:
         """HTTP requests issued so far (page fetches, robots.txt, redirect hops)."""
         return self._request_count
+
+    def limit_requests(self, budget: int) -> int:
+        """Tighten the lifetime HTTP attempt budget of this synchronous fetcher."""
+        if type(budget) is not int or budget <= 0:
+            raise SeoError(code=INVALID_INPUT, message="request budget must be a positive integer")
+        if self._request_budget is None:
+            self._request_budget = budget
+        else:
+            self._request_budget = min(self._request_budget, budget)
+        return self._request_budget
+
+    def _budget_exhausted(self) -> bool:
+        return self._request_budget is not None and self._request_count >= self._request_budget
 
     @property
     def max_redirects(self) -> int:
@@ -189,6 +203,8 @@ class Fetcher:
             return self._failure(url, current, chain, "invalid_url", started)
         if allow_url is not None and not allow_url(str(initial)):
             return self._failure(url, current, chain, "robots_blocked", started)
+        if self._budget_exhausted():
+            return self._failure(url, current, chain, "request_budget_exhausted", started)
         address = self._outbound_address(initial)
         if address is None:
             return self._failure(url, current, chain, "blocked_private", started)
@@ -196,6 +212,8 @@ class Fetcher:
 
         try:
             while True:
+                if self._budget_exhausted():
+                    return self._failure(url, current, chain, "request_budget_exhausted", started)
                 self._pace()
                 self._request_count += 1
                 target_url = httpx.URL(current)
@@ -210,6 +228,10 @@ class Fetcher:
                     if response.status_code == 429 and rate_limit_retries < _MAX_RATE_LIMIT_RETRIES:
                         # Honour Retry-After instead of treating a throttle as a page answer.
                         # The response is closed by the context manager; the retry re-enters.
+                        if self._budget_exhausted():
+                            return self._failure(
+                                url, current, chain, "request_budget_exhausted", started
+                            )
                         rate_limit_retries += 1
                         self._last_end = time.perf_counter()
                         self._sleep(_retry_after_seconds(response.headers.get("Retry-After")))
@@ -221,6 +243,14 @@ class Fetcher:
                         if allow_url is not None and not allow_url(str(target)):
                             return self._failure(
                                 url, str(target), [*chain, str(target)], "robots_blocked", started
+                            )
+                        if self._budget_exhausted():
+                            return self._failure(
+                                url,
+                                str(target),
+                                [*chain, str(target)],
+                                "request_budget_exhausted",
+                                started,
                             )
                         address = self._outbound_address(target)
                         if address is None:

@@ -17,6 +17,7 @@ status.
 from __future__ import annotations
 
 import httpx
+import pytest
 
 from lv24_seo.core.config import (
     CrawlConfig,
@@ -311,3 +312,100 @@ def test_sitemap_nested_documents_consume_shared_budget() -> None:
     ]
     assert outcome.sitemap_truncated
     assert len(outcome.pages) == 1
+
+
+@pytest.mark.parametrize("final_response", ["redirect", "retry", "success"])
+def test_crawl_http_budget_is_enforced_inside_fetch(final_response: str) -> None:
+    requested: list[str] = []
+    pauses: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        requested.append(path)
+        if path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        if path == "/sitemap.xml":
+            return httpx.Response(404, text="not found")
+        if path == "/":
+            return httpx.Response(302, headers={"Location": "/r1"})
+        if path in {"/r1", "/r2", "/r3"}:
+            return httpx.Response(302, headers={"Location": f"/r{int(path[2:]) + 1}"})
+        if path == "/r4":
+            if final_response == "redirect":
+                return httpx.Response(302, headers={"Location": "/r5"})
+            if final_response == "retry":
+                return httpx.Response(429, headers={"Retry-After": "30"})
+            return httpx.Response(200, text="<html><title>Home</title></html>")
+        if path == "/r5":
+            return httpx.Response(200, text="<html><title>Late</title></html>")
+        raise AssertionError(path)
+
+    with Fetcher(
+        transport=httpx.MockTransport(handler),
+        resolver=lambda _: ["93.184.215.14"],
+        sleep=pauses.append,
+    ) as fetcher:
+        outcome = _service()._walk_site(fetcher, BASE, 1)
+    assert requested == ["/robots.txt", "/sitemap.xml", "/", "/r1", "/r2", "/r3", "/r4"]
+    assert outcome.request_count == outcome.request_budget == 7
+    assert not pauses
+    assert len(outcome.pages) == 1
+    if final_response == "success":
+        assert not outcome.truncated
+        assert outcome.pages[0].status == 200 and not outcome.errors
+    else:
+        assert outcome.truncated
+        assert outcome.pages[0].error == "request_budget_exhausted"
+        assert any("request_budget_exhausted" in e for e in outcome.errors)
+
+
+def test_crawl_http_budget_includes_sitemap_discovery() -> None:
+    requested: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        requested.append(path)
+        if path == "/robots.txt":
+            lines = "".join(f"Sitemap: https://example.com/s{i}.xml\n" for i in range(25))
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n" + lines)
+        if path.endswith(".xml"):
+            return httpx.Response(404, text="not found")
+        raise AssertionError("no page budget remains")
+
+    with Fetcher(
+        transport=httpx.MockTransport(handler), resolver=lambda _: ["93.184.215.14"]
+    ) as fetcher:
+        outcome = _service()._walk_site(fetcher, BASE, 1)
+    assert requested == ["/robots.txt", *[f"/s{i}.xml" for i in range(6)]]
+    assert outcome.request_count == outcome.request_budget == 7
+    assert outcome.sitemap_truncated and outcome.truncated
+    assert not outcome.pages
+
+
+def test_robots_redirect_retry_consumes_global_http_budget() -> None:
+    requested: list[str] = []
+    pauses: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        requested.append(path)
+        if path == "/robots.txt":
+            if len(requested) == 1:
+                return httpx.Response(429, headers={"Retry-After": "1"})
+            return httpx.Response(302, headers={"Location": "/robots1"})
+        if path in {"/robots1", "/robots2", "/robots3", "/robots4"}:
+            return httpx.Response(302, headers={"Location": f"/robots{int(path[7:]) + 1}"})
+        if path == "/robots5":
+            return httpx.Response(503, text="unavailable")
+        raise AssertionError("no budget remains")
+
+    with Fetcher(
+        transport=httpx.MockTransport(handler),
+        resolver=lambda _: ["93.184.215.14"],
+        sleep=pauses.append,
+    ) as fetcher:
+        outcome = _service()._walk_site(fetcher, BASE, 1)
+    assert requested == ["/robots.txt", "/robots.txt", *[f"/robots{i}" for i in range(1, 6)]]
+    assert outcome.request_count == outcome.request_budget == 7
+    assert outcome.truncated and outcome.robots.deferred and not outcome.pages
+    assert pauses == [1.0]
