@@ -9,10 +9,10 @@ a disallowed path is a finding, not a clean page.
 
 from __future__ import annotations
 
-import re
 from typing import Any
 from urllib.parse import urlsplit
 
+from lv24_seo.crawl.fetcher import RobotsPolicy, is_allowed
 from lv24_seo.crawl.models import Issue, RuleContext, Severity
 from lv24_seo.crawl.rules.base import Rule
 
@@ -33,36 +33,11 @@ def _target(url: str) -> str:
     return f"{path}?{parsed.query}" if parsed.query else path
 
 
-def _compile(pattern: str) -> re.Pattern[str]:
-    """Translate one robots.txt path pattern into a regex (``*`` wildcard, ``$`` end anchor)."""
-    anchored = pattern.endswith("$")
-    body = pattern[:-1] if anchored else pattern
-    if not body.startswith("/"):
-        body = f"/{body}"
-    body = ".*".join(re.escape(part) for part in body.split("*"))
-    return re.compile(body + ("$" if anchored else ""))
-
-
-def _longest_match(patterns: list[str], target: str) -> int:
-    """Longest pattern length that matches ``target`` (RFC 9309 longest-match), or -1."""
-    best = -1
-    for pattern in patterns:
-        candidate = pattern.strip()
-        if not candidate:
-            continue
-        try:
-            regex = _compile(candidate)
-        except re.error:
-            continue
-        if regex.match(target) and len(candidate) > best:
-            best = len(candidate)
-    return best
-
-
 def _check(ctx: RuleContext) -> list[Issue]:
     allow = list(getattr(ctx, "robots_allow", []) or [])
     if not ctx.robots_disallow and not allow:
         return []
+    policy = RobotsPolicy(disallow=ctx.robots_disallow, allow=allow, sitemaps=[])
     issues: list[Issue] = []
     for page in ctx.pages:
         if page.status != 200:
@@ -71,11 +46,7 @@ def _check(ctx: RuleContext) -> list[Issue]:
             if not candidate:
                 continue
             target = _target(candidate)
-            disallow_hit = _longest_match(ctx.robots_disallow, target)
-            if disallow_hit < 0:
-                continue
-            # ``Allow`` wins ties and longer allows exempt the path.
-            if _longest_match(allow, target) >= disallow_hit:
+            if is_allowed(policy, target):
                 continue
             issues.append(_issue(page.url, {"pattern": target, "final_url": page.final_url}))
             break

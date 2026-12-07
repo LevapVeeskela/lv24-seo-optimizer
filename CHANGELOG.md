@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+* Harden native crawler address policy (reserved/site-local/transitional IPv6 and mixed DNS answers), reject URL userinfo, and share bounded conservative robots matching with the robots-blocked rule.
+
 * Enforce the native crawl's aggregate HTTP attempt budget before every request, including robots, sitemap documents, redirect hops and retry; report explicit incomplete evidence instead of sending an over-budget request.
 
 * Bound aggregate crawl sitemap inventory and share the 20-document discovery budget across top-level and nested sitemaps; use stable set-based deduplication.

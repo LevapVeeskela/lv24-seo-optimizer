@@ -367,6 +367,17 @@ on the last allowed attempt is retained. The budget counts transport attempts,
 not TCP packets or bytes. Custom trusted fetch adapters without native budget
 support retain best-effort service checks; no hard limit is claimed for them.
 
+The native fetcher refuses non-global, reserved, multicast and IPv6 site-local,
+mapped, scoped and transition addresses, including mixed DNS answers containing
+one refused address. URL userinfo is rejected on seeds and redirects. This is
+a network admission policy, not a guarantee of redaction of arbitrary URLs in
+page evidence. The `robots-blocked` rule uses the same bounded matcher as
+the fetcher. Overlong Allow patterns cannot establish exemptions; truncated
+Disallow patterns are conservative prefixes, and paths over 4096 characters
+are denied when a Disallow exists. These safety decisions may overblock
+oversized inputs rather than claim exact RFC matching. Custom transports
+remain trusted adapters; this is not a network sandbox.
+
 `yandex indexing` also persists provider-reported per-URL events when a workspace exists (schema v4,
 table `indexing_events`). A row is stored only when it carries an absolute URL, an event name and an
 event date; the identity is `(provider, property_id, url, event, event_date)`, so replaying a sync

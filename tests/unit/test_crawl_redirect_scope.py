@@ -409,3 +409,10 @@ def test_robots_redirect_retry_consumes_global_http_budget() -> None:
     assert outcome.request_count == outcome.request_budget == 7
     assert outcome.truncated and outcome.robots.deferred and not outcome.pages
     assert pauses == [1.0]
+
+
+def test_seed_with_userinfo_rejected_before_fetcher_creation(monkeypatch) -> None:
+    monkeypatch.setattr("lv24_seo.services.Fetcher", lambda **_: pytest.fail("unexpected fetcher"))
+    p = _service().crawl_and_store(start_url="https://sample:placeholder@example.com/")
+    assert not p["ok"] and p["error"]["code"] == "INVALID_INPUT"
+    assert "placeholder" not in str(p)

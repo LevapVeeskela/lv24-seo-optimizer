@@ -10,6 +10,7 @@ from __future__ import annotations
 import time
 
 import httpx
+import pytest
 
 from lv24_seo.crawl.fetcher import Fetcher, RobotsPolicy, is_allowed, parse_robots
 from lv24_seo.crawl.graph import build_graph
@@ -308,3 +309,60 @@ def test_robots_429_defers_instead_of_fail_open() -> None:
     assert calls == 2  # one bounded retry, then the throttle is honoured
     assert policy.deferred is True
     assert is_allowed(policy, "/") is False
+
+
+@pytest.mark.parametrize("special", ["fec0::1", "4000::1", "64:ff9b::7f00:1", "::ffff:8.8.8.8"])
+def test_non_public_ipv6_and_mixed_dns_answers_are_rejected(special):
+    for answers in ([special], ["93.184.215.14", special]):
+        with Fetcher(
+            transport=httpx.MockTransport(lambda _: pytest.fail("unexpected HTTP attempt")),
+            resolver=lambda _, answers=answers: answers,
+        ) as f:
+            assert f.fetch("https://example.com/").error == "blocked_private"
+            assert f.request_count == 0
+
+
+def test_url_credentials_refused_before_dns_and_redirect():
+    calls = []
+    resolutions = []
+
+    def resolver(host):
+        resolutions.append(host)
+        return ["93.184.215.14"]
+
+    def handler(req):
+        calls.append(req.url.path)
+        return httpx.Response(
+            302, headers={"Location": "https://sample:placeholder@example.com/end"}
+        )
+
+    with Fetcher(transport=httpx.MockTransport(handler), resolver=resolver) as f:
+        assert f.fetch("https://sample:placeholder@example.com/").error == "invalid_url"
+        assert not calls and not resolutions
+        assert f.fetch("https://example.com/").error == "invalid_url"
+        assert calls == ["/"] and resolutions == ["example.com"]
+        assert f.request_count == 1
+
+
+def test_oversized_robots_allow_never_overrides_disallow_by_truncation():
+    policy = parse_robots("User-agent: *\nDisallow: /\nAllow: /" + "a" * 5000 + "$\n")
+    assert not is_allowed(policy, "/" + "a" * 1023)
+
+
+def test_oversized_anchored_disallow_is_conservative():
+    policy = parse_robots("User-agent: *\nDisallow: /" + "a" * 5000 + "$\n")
+    assert not is_allowed(policy, "/" + "a" * 1024)
+
+
+def test_global_ipv6_allowed_in_trusted_mock_transport():
+    with Fetcher(
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, text="ok")),
+        resolver=lambda _: ["2001:4860:4860::8888"],
+    ) as f:
+        assert f.fetch("https://example.com/").status == 200
+        assert f.request_count == 1
+
+
+def test_overlong_robots_path_does_not_create_false_exemption():
+    policy = parse_robots("User-agent: *\nDisallow: /\nAllow: /" + "a" * 4095 + "$\n")
+    assert not is_allowed(policy, "/" + "a" * 4096)
