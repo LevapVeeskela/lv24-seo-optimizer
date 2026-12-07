@@ -3230,21 +3230,30 @@ def crawl(
         Path | None, typer.Option("--config", help="Config file to use.")
     ] = None,
     observations: Annotated[bool, typer.Option("--observations")] = False,
+    page_policy: Annotated[Path | None, typer.Option("--page-policy")] = None,
+    finding_observations: Annotated[bool, typer.Option("--finding-observations")] = False,
     as_json: Annotated[
         bool, typer.Option("--json", help="Machine-readable envelope output.")
     ] = False,
 ) -> None:
     """Crawl one site within the URL budget and store pages and issues."""
-    payload = _run(
-        config_path,
-        lambda service, config: service.crawl_and_store(
-            start_url=start,
-            max_urls=max_urls,
-            **({"include_observations": True} if observations else {}),
-        ),
-        persist=True,
-        strict=strict,
-    )
+
+    def action(service: SeoService, config: SeoConfig) -> dict[str, Any]:
+        if page_policy is not None or finding_observations:
+            return service.crawl_and_store(
+                start_url=start,
+                max_urls=max_urls,
+                include_observations=observations,
+                page_policy=page_policy,
+                include_finding_observations=finding_observations,
+            )
+        if observations:
+            return service.crawl_and_store(
+                start_url=start, max_urls=max_urls, include_observations=True
+            )
+        return service.crawl_and_store(start_url=start, max_urls=max_urls)
+
+    payload = _run(config_path, action, persist=True, strict=strict)
     emit(payload, as_json=as_json, lines=_crawl_lines(payload))
 
 
@@ -3280,6 +3289,33 @@ def report_weekly(
         strict=strict,
     )
     emit(payload, as_json=as_json, lines=_report_lines(payload))
+
+
+@report_app.command("finding-lifecycle")
+def report_finding_lifecycle(
+    previous_run: Annotated[int, typer.Option("--previous-run", min=1)],
+    current_run: Annotated[int, typer.Option("--current-run", min=1)],
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Compare explicit observations in two stored crawl runs without changing findings."""
+
+    def action() -> dict[str, Any]:
+        from lv24_seo.analysis.finding_lifecycle import compare_finding_runs
+        from lv24_seo.composition import DB_FILENAME
+
+        db = data_dir_path(load_config(config_path)) / DB_FILENAME
+        return compare_finding_runs(db, previous_run, current_run, strict=strict)
+
+    payload = run_envelope(action)
+    lines = []
+    if payload["ok"]:
+        lines = [
+            *[f"{key}: {value}" for key, value in payload["data"]["counts"].items()],
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
 
 
 @report_app.command("collections")
@@ -5118,6 +5154,19 @@ def _crawl_lines(payload: Mapping[str, Any]) -> list[str]:
                 f"sitemap coverage ({coverage.get('sitemap_urls', 0)} advertised, "
                 f"complete: {_yes_no(coverage.get('complete'))}): {parts}"
             )
+    evidence = data.get("finding_observations")
+    if isinstance(evidence, Mapping):
+        meta = payload.get("meta") or {}
+        lines.append(
+            f"finding run: {meta.get('finding_run_id')}  "
+            f"scope complete: {_yes_no(evidence.get('scope_complete'))}"
+        )
+        finding_coverage = evidence.get("coverage") or {}
+        lines.append(
+            f"policy violations: {finding_coverage.get('policy_violations', 0)}; "
+            f"suppressed observations: {finding_coverage.get('suppressed_observations', 0)}"
+        )
+        lines.extend(str(item) for item in meta.get("limitations") or [])
     issues = [issue for issue in data.get("issues") or [] if isinstance(issue, Mapping)]
     if issues:
         lines.append("issues:")

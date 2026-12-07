@@ -32,6 +32,7 @@ from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlsplit
 
@@ -39,6 +40,7 @@ from lv24_seo.analysis.coverage import sitemap_crawl_diff
 from lv24_seo.analysis.cwv import DEVICES as CWV_DEVICES
 from lv24_seo.analysis.delta import DeltaThresholds, compute_delta
 from lv24_seo.analysis.delta import headline as delta_headline
+from lv24_seo.analysis.page_policy import FindingCollector, read_policy
 from lv24_seo.core.config import SeoConfig
 from lv24_seo.core.envelope import fail, ok
 from lv24_seo.core.errors import (
@@ -405,6 +407,8 @@ class _CrawlOutcome:
     request_count: int = 0
     request_budget: int = 0
     coverage_notes: list[str] = field(default_factory=list)
+    finding_observations: dict[str, Any] | None = None
+    finding_run_id: int | None = None
 
 
 class SeoService:
@@ -3308,13 +3312,22 @@ class SeoService:
         start_url: str | None = None,
         max_urls: int | None = None,
         include_observations: bool = False,
+        page_policy: Path | None = None,
+        include_finding_observations: bool = False,
     ) -> dict[str, Any]:
         """Crawl one site within ``max_urls`` and persist pages and rule violations."""
         warnings: list[str] = []
         return self._respond(
             "crawl_and_store",
             warnings,
-            lambda: self._crawl_and_store(start_url, max_urls, warnings, include_observations),
+            lambda: self._crawl_and_store(
+                start_url,
+                max_urls,
+                warnings,
+                include_observations,
+                page_policy,
+                include_finding_observations,
+            ),
         )
 
     def _crawl_and_store(
@@ -3323,6 +3336,8 @@ class SeoService:
         max_urls: int | None,
         warnings: list[str],
         include_observations: bool = False,
+        page_policy: Path | None = None,
+        include_finding_observations: bool = False,
     ) -> dict[str, Any]:
         resolved_start = _start_url(start_url, self._config)
         limit = (
@@ -3331,10 +3346,20 @@ class SeoService:
             else _positive_int(max_urls, name="max_urls")
         )
         started_at = utc_now()
+        collector = (
+            FindingCollector(
+                resolved_start,
+                read_policy(page_policy) if page_policy else None,
+                user_agent=self._config.crawl.user_agent,
+                respect_robots=self._config.crawl.respect_robots,
+            )
+            if page_policy is not None or include_finding_observations
+            else None
+        )
 
         fetcher = Fetcher(user_agent=self._config.crawl.user_agent)
         try:
-            outcome = self._walk_site(fetcher, resolved_start, limit)
+            outcome = self._walk_site(fetcher, resolved_start, limit, collector=collector)
         finally:
             close = getattr(fetcher, "close", None)
             if callable(close):
@@ -3342,6 +3367,19 @@ class SeoService:
         finished_at = utc_now()
 
         property_id = self._crawl_property_id(resolved_start)
+        if collector is not None:
+            outcome.finding_observations, outcome.issues = collector.finish(
+                outcome.pages,
+                outcome.issues,
+                crawl_incomplete=bool(
+                    outcome.truncated
+                    or outcome.errors
+                    or outcome.blocked
+                    or outcome.sitemap_truncated
+                    or outcome.sitemap_errors
+                    or outcome.robots.deferred
+                ),
+            )
         stored_pages, stored_issues = self._persist_crawl(
             outcome, property_id, started_at, finished_at, warnings
         )
@@ -3417,6 +3455,23 @@ class SeoService:
             "started_at": started_at.isoformat(timespec="seconds"),
             "finished_at": finished_at.isoformat(timespec="seconds"),
         }
+        if outcome.finding_observations is not None:
+            evidence = outcome.finding_observations
+            data["finding_observations"] = evidence
+            meta["finding_run_id"] = outcome.finding_run_id
+            meta["limitations"] = [
+                "Opt-in observations cover only noindex-on-200 and canonical-mismatch.",
+                "Explicit successful same-identity HTML profile; no site-wide completeness.",
+                "Matching policies suppress new findings, never close existing issues or tasks.",
+                "URLs may contain query parameters; review before sharing evidence.",
+            ]
+            coverage = evidence["coverage"]
+            meta["truncated"] = bool(
+                meta["truncated"]
+                or not evidence["scope_complete"]
+                or coverage["unknown_observations"]
+                or coverage["unknown_policy_checks"]
+            )
         if include_observations:
             from lv24_seo.analysis.crawl_export import export_observations
 
@@ -3437,7 +3492,14 @@ class SeoService:
             meta["truncated"] = bool(meta["truncated"] or observation["truncated"])
         return ok(data, meta=meta, warnings=_unique(warnings))
 
-    def _walk_site(self, fetcher: Fetcher, start_url: str, max_urls: int) -> _CrawlOutcome:
+    def _walk_site(
+        self,
+        fetcher: Fetcher,
+        start_url: str,
+        max_urls: int,
+        *,
+        collector: FindingCollector | None = None,
+    ) -> _CrawlOutcome:
         parts = urlsplit(start_url)
         site_url = f"{parts.scheme}://{parts.netloc}"
         host = (parts.hostname or "").lower()
@@ -3537,6 +3599,8 @@ class SeoService:
                         pages.append(_blocked_page(url))
                         continue
                 pages.append(page)
+                if collector is not None:
+                    collector.capture(page, result)
                 if page.downgraded:
                     downgrades += 1
                 if result.error:
@@ -3720,7 +3784,7 @@ class SeoService:
                 )
 
             status = "partial" if outcome.errors else "ok"
-            store.record_run(
+            run_id = store.record_run(
                 "crawl",
                 property_id,
                 status,
@@ -3732,8 +3796,15 @@ class SeoService:
                     "blocked": len(outcome.blocked),
                     "issues": len(outcome.issues),
                     "truncated": outcome.truncated,
+                    **(
+                        {"finding_observations": outcome.finding_observations}
+                        if outcome.finding_observations is not None
+                        else {}
+                    ),
                 },
             )
+            if outcome.finding_observations is not None:
+                outcome.finding_run_id = run_id
         return len(outcome.pages), len(outcome.issues)
 
     # -- reports -----------------------------------------------------------------------------
