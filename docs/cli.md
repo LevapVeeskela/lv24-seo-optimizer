@@ -98,6 +98,10 @@ candidates and observed competitor heading gaps, see [heading topic candidates](
 (`geo topics`).
 
 For native crawl heading/link inventories, see [crawl observations](guides/crawl-observations.md).
+`geo orphans --observations observations.json --root https://example.com/ --strict --json`
+reads the native exported observation object and reports export-scoped link topology, orphan
+candidates and unknown reachability without a new crawl. See the same guide for extraction
+and coverage semantics.
 
 ## Authentication
 
