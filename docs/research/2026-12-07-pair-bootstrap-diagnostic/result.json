@@ -1,0 +1,52 @@
+{
+  "limitations": "Gaussian pair effects; illustrative shared shock only. Interval behavior, not full experiment verdict or real site calibration.",
+  "pairs": 20,
+  "seed": 20261210,
+  "source_commit": "7e8b0335909d6b602acca57c93a0ead3db06b91b",
+  "summary": [
+    {
+      "above_practical_threshold": 0,
+      "below_practical_threshold": 184,
+      "coverage": 0.9533333333333334,
+      "covered": 286,
+      "mean_interval_width": 3.391456091875376,
+      "replicates": 300,
+      "scenario": "independent_null",
+      "shared_shock_sd": 0.0,
+      "true_effect": 0.0
+    },
+    {
+      "above_practical_threshold": 284,
+      "below_practical_threshold": 0,
+      "coverage": 0.9433333333333334,
+      "covered": 283,
+      "mean_interval_width": 3.3491150589998036,
+      "replicates": 300,
+      "scenario": "independent_gain",
+      "shared_shock_sd": 0.0,
+      "true_effect": 5.0
+    },
+    {
+      "above_practical_threshold": 33,
+      "below_practical_threshold": 166,
+      "coverage": 0.4166666666666667,
+      "covered": 125,
+      "mean_interval_width": 3.3642471123806996,
+      "replicates": 300,
+      "scenario": "shared_shock_null",
+      "shared_shock_sd": 3.0,
+      "true_effect": 0.0
+    },
+    {
+      "above_practical_threshold": 206,
+      "below_practical_threshold": 15,
+      "coverage": 0.4033333333333333,
+      "covered": 121,
+      "mean_interval_width": 3.352286303996812,
+      "replicates": 300,
+      "scenario": "shared_shock_gain",
+      "shared_shock_sd": 3.0,
+      "true_effect": 5.0
+    }
+  ]
+}

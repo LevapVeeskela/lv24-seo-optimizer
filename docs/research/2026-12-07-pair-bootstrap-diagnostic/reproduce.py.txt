@@ -1,0 +1,41 @@
+"""Diagnostic of nominal matched-pair bootstrap coverage, not calibration."""
+import json
+import random
+from pathlib import Path
+from lv24_seo.analysis.experiments import _interval
+
+SEED=20261210
+REPEATS=300
+PAIRS=20
+# Fixed true mean: zero or five clicks/page/day. Unit noise SD 4;
+# shared post-window shock SD 3 under dependent scenarios.
+SCENARIOS=[("independent_null",0.,0.),("independent_gain",5.,0.),
+           ("shared_shock_null",0.,3.),("shared_shock_gain",5.,3.)]
+
+def run():
+    rng=random.Random(SEED)
+    summary=[]
+    for name,effect,shock_sd in SCENARIOS:
+        covered=above=below=0
+        widths=[]
+        for _ in range(REPEATS):
+            shock=rng.gauss(0,shock_sd) if shock_sd else 0
+            values=[effect+shock+rng.gauss(0,4.) for _ in range(PAIRS)]
+            lo,hi=_interval(values)
+            covered+=lo<=effect<=hi
+            above+=lo>=2
+            below+=hi<2
+            widths.append(hi-lo)
+        summary.append({"scenario":name,"true_effect":effect,"shared_shock_sd":shock_sd,
+                        "covered":covered,"replicates":REPEATS,"coverage":covered/REPEATS,
+                        "above_practical_threshold":above,"below_practical_threshold":below,
+                        "mean_interval_width":sum(widths)/REPEATS})
+    return {"seed":SEED,"pairs":PAIRS,"summary":summary,
+            "source_commit":"7e8b0335909d6b602acca57c93a0ead3db06b91b",
+            "limitations":"Gaussian pair effects; illustrative shared shock only. Interval behavior, not full experiment verdict or real site calibration."}
+if __name__=="__main__":
+    result=run()
+    with Path(__file__).with_suffix(".json").open("x",encoding="utf-8",newline="\n") as f:
+        json.dump(result,f,indent=2,sort_keys=True)
+        f.write("\n")
+    print(json.dumps(result,sort_keys=True))

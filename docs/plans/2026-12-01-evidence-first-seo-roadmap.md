@@ -447,6 +447,11 @@ Actual multi-period site evaluation, calibration and further statistical models 
 
 ## 0.20 — Experimentation and verification
 
+Development update (unreleased): fixed matched-pair three-window descriptive experiment,
+protocol hash, pretrend/volume/confounder screens and nominal bootstrap. Synthetic dependence
+diagnostic exposes serious coverage loss under shared shocks. Persistent preregistration,
+cluster/time-aware inference, power and real-site validation remain open. No automatic action.
+
 - Scope: experiment protocol (hypothesis, scope, cohorts, primary metric, MDE, window, stopping
   rule), interrupted time series and matched cohorts/difference-in-differences with pretrend checks.
 - Dependencies: 0.19 statistics; 0.16 provenance for clean baselines.

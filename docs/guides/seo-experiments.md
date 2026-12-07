@@ -75,3 +75,9 @@ No network or database writes/migration; URLs may contain sensitive query
 parameters, review output before sharing. Real calibration, persistent
 preregistration/attestation, interrupted time series, and power analysis
 remain future work.
+
+The [synthetic dependence diagnostic](../research/2026-12-07-pair-bootstrap-diagnostic/README.md)
+found nominal coverage near 94–95% for independent Gaussian pairs but only
+40–42% with shared shocks. This is not a calibrated confidence interval for
+a site-level causal effect. Even a favorable descriptive verdict cannot
+authorize deployment or a claim of statistically established uplift.
