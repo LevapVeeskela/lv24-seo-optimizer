@@ -154,23 +154,21 @@ def test_429_retry_after_seconds_is_honoured_then_succeeds() -> None:
     assert sleeps == [1.0]
 
 
-def test_retry_after_http_date_is_capped_at_30_seconds() -> None:
+def test_retry_after_http_date_over_wait_cap_defers_instead_of_retrying() -> None:
     calls = 0
-    sleeps: list[float] = []
+    sleeps = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request):
         nonlocal calls
         calls += 1
-        if calls == 1:
-            retry_at = formatdate(time.time() + 120, usegmt=True)
-            return httpx.Response(429, headers={"Retry-After": retry_at})
-        return httpx.Response(200, json={"ok": True})
+        return httpx.Response(
+            429, headers={"Retry-After": formatdate(time.time() + 120, usegmt=True)}
+        )
 
-    with _client(handler, sleep=sleeps.append) as client:
-        assert client.get_json("https://api.example.com/v1/data") == {"ok": True}
-
-    assert calls == 2
-    assert sleeps == [30.0]
+    with _client(handler, sleep=sleeps.append) as client, pytest.raises(SeoError) as exc:
+        client.get_json("https://api.example.com/v1/data")
+    assert exc.value.code == QUOTA_EXCEEDED
+    assert calls == 1 and not sleeps
 
 
 def test_429_exhaustion_maps_to_quota_exceeded() -> None:
@@ -343,3 +341,169 @@ def test_context_manager_closes_client() -> None:
     with HttpClient(transport=transport) as client:
         assert client._client.is_closed is False
     assert client._client.is_closed is True
+
+
+@pytest.mark.parametrize("timeout", [float("nan"), float("inf")])
+def test_nonfinite_timeout_rejected(timeout):
+    with pytest.raises(ValueError):
+        HttpClient(timeout=timeout)
+
+
+def test_quota_wait_is_bounded_before_transport():
+    from lv24_seo.core.ratelimit import BucketSpec, Limiter
+
+    sleeps = []
+    limiter = Limiter({"test": BucketSpec(0.001, 1)}, clock=lambda: 0.0, sleep=sleeps.append)
+    assert limiter.try_acquire("test")
+    with (
+        HttpClient(
+            transport=httpx.MockTransport(lambda _: pytest.fail("unexpected request")),
+            limiter=limiter,
+        ) as client,
+        pytest.raises(SeoError) as exc,
+    ):
+        client.get_json("https://example.com/", rate_limit_key="test")
+    assert exc.value.code == QUOTA_EXCEEDED and not sleeps
+
+
+def test_response_budget_closes_stream_without_retry():
+    closed = []
+    calls = []
+
+    class Body(httpx.SyncByteStream):
+        def __iter__(self):
+            yield b"x" * 8
+            yield b"x" * 8
+            pytest.fail("read beyond cap")
+
+        def close(self):
+            closed.append(True)
+
+    def handler(req):
+        calls.append(req)
+        return httpx.Response(200, stream=Body())
+
+    with (
+        HttpClient(transport=httpx.MockTransport(handler), max_response_bytes=12) as client,
+        pytest.raises(SeoError) as exc,
+    ):
+        client.get_json("https://example.com/?key=REDACT_ME")
+    assert exc.value.code == UPSTREAM_UNAVAILABLE
+    assert "REDACT_ME" not in str(exc.value)
+    assert len(calls) == len(closed) == 1
+
+
+def test_deadline_stops_stream_and_no_retry():
+    now = [0.0]
+    calls = []
+
+    class Body(httpx.SyncByteStream):
+        def __iter__(self):
+            yield b"x"
+            now[0] = 10.0
+            yield b"y"
+            pytest.fail("read after deadline")
+
+    def handler(req):
+        calls.append(req)
+        return httpx.Response(200, stream=Body())
+
+    with (
+        HttpClient(
+            transport=httpx.MockTransport(handler), max_elapsed_seconds=5, clock=lambda: now[0]
+        ) as client,
+        pytest.raises(SeoError) as exc,
+    ):
+        client.get_json("https://example.com/")
+    assert exc.value.code == UPSTREAM_UNAVAILABLE
+    assert len(calls) == 1
+
+
+def test_retry_delay_cannot_cross_deadline():
+    sleeps = []
+    calls = []
+
+    def handler(req):
+        calls.append(req)
+        return httpx.Response(429, headers={"Retry-After": "10"})
+
+    with (
+        HttpClient(
+            transport=httpx.MockTransport(handler), max_elapsed_seconds=5, sleep=sleeps.append
+        ) as client,
+        pytest.raises(SeoError) as exc,
+    ):
+        client.get_json("https://example.com/")
+    assert exc.value.code == QUOTA_EXCEEDED
+    assert len(calls) == 1 and not sleeps
+
+
+@pytest.mark.parametrize("max_bytes", [8, 128])
+def test_compressed_response_budget_counts_decoded_bytes(max_bytes):
+    import gzip
+
+    raw = b'{"message":"compressed payload"}'
+    packed = gzip.compress(raw)
+
+    def handler(req):
+        return httpx.Response(
+            200, headers={"Content-Encoding": "gzip"}, stream=httpx.ByteStream(packed)
+        )
+
+    with HttpClient(transport=httpx.MockTransport(handler), max_response_bytes=max_bytes) as client:
+        if max_bytes < len(raw):
+            with pytest.raises(SeoError, match="byte budget"):
+                client.get_json("https://example.com/")
+        else:
+            assert client.get_json("https://example.com/") == json.loads(raw)
+
+
+def test_quota_token_charged_for_each_retry():
+    from lv24_seo.core.ratelimit import BucketSpec, Limiter
+
+    limiter = Limiter(
+        {"test": BucketSpec(0.001, 2)}, clock=lambda: 0.0, sleep=lambda _: pytest.fail("quota wait")
+    )
+    calls = []
+
+    def handler(req):
+        calls.append(req)
+        return httpx.Response(503)
+
+    with (
+        HttpClient(
+            transport=httpx.MockTransport(handler), limiter=limiter, sleep=lambda _: None
+        ) as client,
+        pytest.raises(SeoError) as exc,
+    ):
+        client.get_json("https://example.com/", rate_limit_key="test")
+    assert exc.value.code == QUOTA_EXCEEDED
+    assert len(calls) == 2 and limiter.bucket("test").tokens == 0
+
+
+def test_long_retry_after_preserves_structured_error_response():
+    calls = []
+
+    def handler(req):
+        calls.append(req)
+        return httpx.Response(429, headers={"Retry-After": "120"}, json={"ErrorCode": "Quota"})
+
+    with _client(handler, sleep=lambda _: pytest.fail("early retry")) as client:
+        p = client.request("GET", "https://example.com/", raise_for_status=False)
+    assert p.status_code == 429 and p.json() == {"ErrorCode": "Quota"}
+    assert p.headers["Retry-After"] == "120" and len(calls) == 1
+
+
+def test_oversized_write_response_never_retries():
+    calls = []
+
+    def handler(req):
+        calls.append(req)
+        return httpx.Response(200, content=b"0123456789")
+
+    with (
+        HttpClient(transport=httpx.MockTransport(handler), max_response_bytes=4) as client,
+        pytest.raises(SeoError),
+    ):
+        client.post_json("https://example.com/", json={})
+    assert len(calls) == 1

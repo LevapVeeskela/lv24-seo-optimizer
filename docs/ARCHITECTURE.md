@@ -262,6 +262,16 @@ query level (clicks/impressions) separately, and the report labels which engine 
 * Synchronous provider clients share a process-local token-bucket limiter keyed by provider/method.
   Every retry acquires capacity. This limits request frequency, not persistent daily or cross-process
   quotas. The crawler separately pins validated destination IPs while retaining the original Host/SNI.
+  Native provider HTTP calls now wait at most 30 seconds for a quota token per attempt and
+  use a cooperative 120-second elapsed budget across token waits, attempts and retry sleeps.
+  The default per-I/O timeout remains 30 seconds; default attempt timeout is reduced to
+  remaining budget. The body accumulator is capped at 32 MB decoded bytes. Responses that
+  exceed either budget fail as UPSTREAM_UNAVAILABLE without an additional retry. The bound
+  is not a hard OS deadline or a peak-memory limit: socket/DNS calls and decoder/JSON-parser
+  allocations can overrun it; trusted custom request timeout overrides remain supported.
+  Retry-After greater than 30 seconds or the remaining budget is not shortened: the
+  original HTTP failure is returned/mapped without another attempt. Direct raw response
+  callers retain the structured error body within the same response bounds.
 * Retries: idempotent GET/HEAD plus explicitly opted-in safe *read* POSTs (GSC searchAnalytics,
   CrUX queryRecord) with `Retry-After` support, capped at 3 attempts. Write POSTs never retry. The
   crawler separately retries a `429` at most **once**, honouring `Retry-After` (seconds or HTTP-date,

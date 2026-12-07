@@ -7,6 +7,8 @@ All notable changes to this project are documented here. Format follows
 
 * Defer native crawls on excessive Crawl-delay or terminal HTTP 429; retain partial evidence and refuse further requests instead of shortening a server-mandated wait.
 
+* Bound provider quota wait and per-request elapsed/decoded response budgets, reject nonfinite timeouts, and defer long Retry-After instead of retrying early. Preserve single-attempt writes and structured error responses.
+
 * Harden native crawler address policy (reserved/site-local/transitional IPv6 and mixed DNS answers), reject URL userinfo, and share bounded conservative robots matching with the robots-blocked rule.
 
 * Add opt-in cooperative crawl cancellation (CLI SIGINT or Python stop token), interruptible native pacing/retry waits and atomic persistence of completed partial evidence without overwriting interrupted page state.
