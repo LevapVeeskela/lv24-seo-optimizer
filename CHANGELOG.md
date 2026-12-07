@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+* Add deterministic bounded review action catalogue and independently validated agent selections over typed crawl evidence. No model calls, execution or writes.
+
 * Add bounded labelled FTS5 BM25 retrieval benchmark with optional explicit local embedding comparison and per-group Recall/MRR/nDCG. No persistent index, provider requests or automatic model promotion.
 
 * Add read-only bounded typed crawl evidence graph over two explicit runs: same-origin canonical neighborhoods, observations, current local issues/tasks and matching historical resolution receipts. No new schema or model.
