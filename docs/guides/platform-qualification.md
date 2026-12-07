@@ -35,3 +35,30 @@ python -m pytest -q tests/unit/test_finding_resolution.py tests/unit/test_backup
 Record full suite, platform matrix and artifact smoke separately.
 Keep test evidence and any negative outcomes in the repository.
 Do not infer production readiness from a synthetic pass.
+
+## Installed distribution gate
+
+On a clean committed source tree, with Node and uv installed:
+
+```bash
+uv sync --locked --extra dev
+uv run --locked python scripts/qualify_distributions.py --output ../dist-qualification
+```
+
+Add `--offline` if the Python runtime and build dependencies are already cached.
+Use `--dist PATH` to qualify an existing wheel/sdist pair, as in release CI.
+The new output directory must be outside the checkout. The script installs
+each distribution separately with hash-checked runtime requirements exported
+from uv.lock, runs the frozen CLI contracts, tests packaged resources and
+SQLite, initializes a real isolated MCP stdio process, and checks tool names
+against the registry. It packs/installs npm locally and checks launcher version
+and error exit through the installed wheel. It records source SHA, versions,
+artifact hashes and observed results in qualification.json only after all
+checks pass. No provider calls, publication or workspace deployment.
+
+The wheel/sdist verified by release CI are the downloaded build artifacts.
+The npm publication job still packs the same source independently. This
+gate does not attest arbitrary externally supplied artifacts to a commit or
+promise reproducible bit-identical archives (build backend resolution is
+separate from the locked runtime set). Desktop and live-provider qualification
+remain independent gates.
