@@ -80,6 +80,44 @@ def runtime_env(home: Path) -> dict[str, str]:
     return env
 
 
+_NPM_TRACKED = {
+    "packages/npm/package.json",
+    "packages/npm/README.md",
+    "packages/npm/bin/lv24-seo.js",
+    "packages/npm/test/launcher.test.js",
+    "LICENSE",
+}
+
+
+def stage_npm(root: Path, destination: Path) -> Path:
+    """Copy only expected committed regular files, never ignored local configuration."""
+    tracked = set(run(["git", "ls-files", "--", "packages/npm", "LICENSE"], root).splitlines())
+    require(tracked == _NPM_TRACKED, "npm source inventory drift")
+    for name in sorted(tracked):
+        source = root / name
+        require(source.is_file() and not source.is_symlink(), "invalid npm source file")
+        target = destination / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+    return destination / "packages/npm"
+
+
+def npm_env(home: Path) -> dict[str, str]:
+    env = runtime_env(home)
+    for name in ("user.npmrc", "global.npmrc"):
+        (home / name).write_text("", encoding="utf-8")
+    env.update(
+        NPM_CONFIG_USERCONFIG=str(home / "user.npmrc"),
+        NPM_CONFIG_GLOBALCONFIG=str(home / "global.npmrc"),
+        NPM_CONFIG_CACHE=str(home / "npm-cache"),
+        NPM_CONFIG_OFFLINE="true",
+        NPM_CONFIG_AUDIT="false",
+        NPM_CONFIG_FUND="false",
+        NPM_CONFIG_UPDATE_NOTIFIER="false",
+    )
+    return env
+
+
 def one(directory: Path, pattern: str) -> Path:
     paths = sorted(directory.glob(pattern))
     require(len(paths) == 1, f"expected exactly one {pattern} artifact")
@@ -264,17 +302,15 @@ def qualify(output: Path, dist: Path | None, offline: bool) -> None:
     node = shutil.which("node")
     require(npm is not None and node is not None, "Node and npm are required")
     assert npm is not None and node is not None
-    npm_root = output / "npm-source"
-    npm_source = npm_root / "packages/npm"
-    shutil.copytree(
-        ROOT / "packages/npm",
-        npm_source,
-        ignore=shutil.ignore_patterns("node_modules", "package-lock.json", "LICENSE"),
-    )
-    shutil.copy2(ROOT / "LICENSE", npm_root / "LICENSE")
-    launcher = run([node, "--test", "test/launcher.test.js"], npm_source)
+    npm_source = stage_npm(ROOT, output / "npm-source")
+    npm_isolated = npm_env(output / "npm-build-home")
+    launcher = run([node, "--test", "test/launcher.test.js"], npm_source, env=npm_isolated)
     packed = json.loads(
-        run([npm, "pack", "--offline", "--json", "--pack-destination", str(output)], npm_source)
+        run(
+            [npm, "pack", "--offline", "--json", "--pack-destination", str(output)],
+            npm_source,
+            env=npm_isolated,
+        )
     )
     require(len(packed) == 1 and packed[0]["version"] == version, "unexpected npm package")
     require(
@@ -297,6 +333,7 @@ def qualify(output: Path, dist: Path | None, offline: bool) -> None:
             str(tarball),
         ],
         target,
+        env=npm_isolated,
     )
     env = runtime_env(output / "npm-home")
     env["LV24_SEO_BIN"] = str(cli_wheel)

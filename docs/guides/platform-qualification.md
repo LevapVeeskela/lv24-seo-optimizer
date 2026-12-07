@@ -57,7 +57,11 @@ artifact hashes and observed results in qualification.json only after all
 checks pass. No provider calls, publication or workspace deployment.
 
 The wheel/sdist verified by release CI are the downloaded build artifacts.
-The npm publication job still packs the same source independently. This
+The npm publication job consumes the tested tarball rather than repacking.
+Python and npm publish jobs check the source SHA, tag version and artifact
+size/SHA-256 from the qualification report before publication. npm qualification
+stages only the expected tracked regular files and uses fresh npm configuration
+and cache with offline mode. This
 gate does not attest arbitrary externally supplied artifacts to a commit or
 promise reproducible bit-identical archives (build backend resolution is
 separate from the locked runtime set). Desktop and live-provider qualification
