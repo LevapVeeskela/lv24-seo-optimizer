@@ -112,6 +112,7 @@ class CwvMetric:
     sample: int
     compared: int
     comparison_p75: float | None = None
+    comparison_period: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -126,6 +127,8 @@ class CwvMetric:
             "regressed": self.regressed,
             "sample": self.sample,
             "compared": self.compared,
+            "unmatched": self.sample - self.compared,
+            **({"comparison_period": self.comparison_period} if self.comparison_period else {}),
         }
 
 
@@ -198,11 +201,18 @@ class _MetricRows:
     current: float | None = None
     previous: float | None = None
     comparison_current: float | None = None
+    comparison_period: dict[str, Any] | None = None
 
-    def add(self, current: float, previous: float | None) -> None:
+    def add(
+        self, current: float, previous: float | None, period: dict[str, Any] | None = None
+    ) -> None:
         self.sample += 1
         self.current = current if self.current is None else max(self.current, current)
         if previous is not None:
+            if self.compared == 0:
+                self.comparison_period = period
+            elif self.comparison_period != period:
+                self.comparison_period = None
             self.compared += 1
             self.previous = previous if self.previous is None else max(self.previous, previous)
             self.comparison_current = (
@@ -295,7 +305,9 @@ def build_cwv(
             groups[(template, device)] = group
         group.urls.add(url)
         group.sample += 1
-        group.metrics.setdefault(metric, _MetricRows()).add(p75, previous)
+        raw_period = row.get("comparison_period")
+        period = dict(raw_period) if isinstance(raw_period, Mapping) else None
+        group.metrics.setdefault(metric, _MetricRows()).add(p75, previous, period)
         if observed is not None:
             group.dates.append(observed)
 
@@ -396,6 +408,7 @@ def _build_template(group: _Group) -> CwvTemplate | None:
                 status=_status(metric, aggregate.current),
                 previous_p75=previous,
                 comparison_p75=matched,
+                comparison_period=aggregate.comparison_period,
                 delta=delta,
                 delta_pct=delta_pct,
                 regressed=_is_regression(metric, delta, delta_pct),

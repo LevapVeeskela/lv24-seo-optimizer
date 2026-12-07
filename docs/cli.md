@@ -643,7 +643,16 @@ without a URL or a known device are not merged into a template; they are counted
 `cwv_p75_worst_page` limitation states that a template p75 is the worst page p75 in that group,
 not a site-wide average. Missing previous p75 yields `cwv_no_comparison` or
 `cwv_partial_comparison` instead of an invented delta. `report weekly` and `seo_weekly_report`
-share this section; no provider is called to build it.
+share this section; no provider is called to build it. CrUX collection snapshots with explicit, valid 28-day
+provider bounds are also stored in `metric_windows`; the daily compatibility row references that
+exact period in its accuracy marker. URL-normalized responses, missing dates and invalid periods
+cannot establish a comparison. Weekly reads retain up to 90 extra days of window history and
+compare identical URL/device/metric observations from non-overlapping 28-day periods only.
+For each template/device/metric, the largest matched period cohort wins (newest periods break ties).
+`comparison_period` identifies both windows and `overlap_days: 0`; `unmatched` counts current rows
+excluded from comparison. Fetch dates are never treated as actual rolling-window bounds.
+The current worst p75 remains independent of the matched-cohort comparison. A single matched
+URL is descriptive evidence, not a population-wide statistical significance claim.
 
 ```bash
 lv24-seo report diff [--base START..END] [--head START..END] [--markdown] [--strict] [--json]
