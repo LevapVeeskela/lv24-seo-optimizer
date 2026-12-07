@@ -1,0 +1,117 @@
+"""Fixed bounded knowledge-index diagnostic, not a crawler or acceptance benchmark."""
+import hashlib
+import json
+import platform
+import sqlite3
+import tempfile
+import time
+import tracemalloc
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from lv24_seo.analysis.knowledge_index import build_knowledge_index, search_knowledge_index
+from lv24_seo.analysis.page_policy import FindingCollector
+from lv24_seo.crawl.html import parse_html
+from lv24_seo.crawl.models import FetchResult, RuleContext
+from lv24_seo.crawl.rules.rule_canonical_mismatch import RULE as CANONICAL
+from lv24_seo.crawl.rules.rule_noindex_on_200 import RULE as NOINDEX
+from lv24_seo.store import Store
+
+SIZES = (1, 10, 30)
+REPEATS = 5
+SITE = "https://example.invalid"
+ROOT = SITE + "/page/0"
+STAMP = datetime(2026, 12, 1, tzinfo=UTC)
+RULES = ("noindex-on-200", "canonical-mismatch")
+SOURCE = "a76df03ea0345ea8557ca1354011e04608238659"
+
+
+def evidence(n, previous):
+    collector = FindingCollector(ROOT, user_agent="benchmark", respect_robots=True)
+    pages = []
+    headers = {"Content-Type": "text/html; charset=utf-8"}
+    for i in range(n):
+        url = SITE + "/page/" + str(i)
+        robots = '<meta name="robots" content="noindex">' if previous else ""
+        body = (f'<html><head><link rel="canonical" href="{ROOT}">{robots}'
+                '</head><body></body></html>').encode()
+        page = parse_html(url, body, status=200, final_url=url, headers=headers)
+        collector.capture(page, FetchResult(url, 200, url, headers=headers, body=body))
+        pages.append(page)
+    ctx = RuleContext(pages=pages, site_url=SITE)
+    result, _ = collector.finish(pages, [*NOINDEX.run(ctx), *CANONICAL.run(ctx)],
+                                 crawl_incomplete=False)
+    return result
+
+
+def run(n, directory):
+    db = directory / "seo.sqlite3"
+    index = directory / "knowledge.sqlite3"
+    with Store(db) as store:
+        ids = []
+        for i in range(2):
+            when = STAMP + timedelta(seconds=i*10)
+            ids.append(store.record_run("crawl","synthetic","ok",started_at=when,
+                finished_at=when+timedelta(seconds=1),stats={
+                    "errors":0,"blocked":0,"truncated":False,
+                    "finding_observations":evidence(n, i==0),
+                }))
+        for i in range(n):
+            url = SITE + "/page/" + str(i)
+            for rule in RULES:
+                store.upsert_issue(rule,"high","synthetic",url,seen_at=STAMP+timedelta(seconds=1))
+                for task in range(5):
+                    store.upsert_task(f"review{task}","synthetic",url,rule,
+                                      seen_at=STAMP+timedelta(seconds=2))
+    before = db.read_bytes()
+    tracemalloc.start()
+    t = time.perf_counter()
+    preview = build_knowledge_index(db,*ids,ROOT,index=index,depth=1,strict=True)
+    preview_ms = (time.perf_counter()-t)*1000
+    sha=preview["data"]["graph_sha256"]
+    t=time.perf_counter()
+    created=build_knowledge_index(db,*ids,ROOT,index=index,depth=1,strict=True,
+                                  allow_write=True,expected_sha256=sha)
+    create_ms=(time.perf_counter()-t)*1000
+    artifact=index.read_bytes()
+    timings=[]
+    reference=None
+    for _ in range(REPEATS):
+        t=time.perf_counter()
+        p=search_knowledge_index(index,"noindex",expected_sha256=sha,limit=20)
+        timings.append((time.perf_counter()-t)*1000)
+        if reference is None:
+            reference=p
+        else:
+            assert p==reference
+    t=time.perf_counter()
+    checked=search_knowledge_index(index,"noindex",expected_sha256=sha,limit=20,source_db=db)
+    verify_ms=(time.perf_counter()-t)*1000
+    _,peak=tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    assert checked["data"]["source_state"]=="matched"
+    assert db.read_bytes()==before and index.read_bytes()==artifact
+    assert created["data"]["created"] and not created["meta"]["truncated"]
+    return dict(pages=n,nodes=created["data"]["node_count"],edges=created["data"]["edge_count"],
+                workspace_bytes=len(before),index_bytes=len(artifact),preview_ms=preview_ms,
+                create_ms=create_ms,search_ms=timings,search_verify_ms=verify_ms,
+                python_heap_peak_bytes=peak,match_count=checked["meta"]["total"],
+                returned_hits=len(checked["data"]["hits"]),search_truncated=checked["meta"]["truncated"],
+                exact_repeat=True,source_and_artifact_unchanged=True)
+
+
+if __name__=="__main__":
+    with tempfile.TemporaryDirectory(prefix="lv24-knowledge-load-") as temp:
+        results=[]
+        for n in SIZES:
+            root=Path(temp)/str(n)
+            root.mkdir()
+            results.append(run(n,root))
+    out=dict(source_commit=SOURCE,script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+             python=platform.python_version(),sqlite=sqlite3.sqlite_version,os=platform.system(),
+             repetitions=REPEATS,results=results,
+             limitations="One synthetic hub per size, no receipts, timed under tracemalloc and concurrent test activity. Python allocations only, not RSS. Not a crawler benchmark or performance acceptance.")
+    with Path(__file__).with_suffix(".json").open("x",encoding="utf-8",newline="\n") as f:
+        json.dump(out,f,indent=2,sort_keys=True)
+        f.write("\n")
+    print(json.dumps(out,sort_keys=True))

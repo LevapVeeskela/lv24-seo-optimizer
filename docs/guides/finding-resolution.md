@@ -73,3 +73,7 @@ bytes. URLs can contain query parameters; review before sharing.
 Fingerprints detect inconsistent bytes; they do not prove authenticity
 against a malicious database writer. The receipt is historical local
 evidence, not a claim that the issue is still fixed now.
+
+The [platform qualification checklist](platform-qualification.md) records
+concurrent apply, abrupt process-loss and schema 13 backup/restore tests.
+These do not establish disk/power-loss durability.
