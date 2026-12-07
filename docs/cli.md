@@ -100,6 +100,9 @@ candidates and observed competitor heading gaps, see [heading topic candidates](
 For static declared image dimensions, loading attributes and responsive markup, see
 [image inventory](guides/image-inventory.md) (`geo images --file page.html --strict --json`).
 
+For offline canonical declarations, chains and cycles, see [canonical graph](guides/canonical-graph.md)
+(`geo canonicals --manifest snapshots.json --strict --json`).
+
 For native crawl heading/link inventories, see [crawl observations](guides/crawl-observations.md).
 `geo orphans --observations observations.json --root https://example.com/ --strict --json`
 reads the native exported observation object and reports export-scoped link topology, orphan

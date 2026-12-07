@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+* Add offline `geo canonicals` over bounded HTML snapshot manifests: duplicate/conflicting canonical declarations, observed chains and cycles, explicit unresolved targets and snapshot fingerprints. No search-engine canonical selection inferred.
+
 * Add offline `geo images` for bounded static image declarations, dimensions, format hints, responsive markup presence and loading conflicts. Actual asset measurements remain unknown.
 
 * Add offline `geo orphans` over fingerprint-checked native crawl observations, with explicit-root reachability, distinct inbound sources, and export-scoped orphan/disconnected candidates; partial coverage remains unknown.
