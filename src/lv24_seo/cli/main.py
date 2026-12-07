@@ -3613,6 +3613,8 @@ def report_action_plan(
     page_limit: Annotated[int, typer.Option("--page-limit", min=1, max=30)] = 30,
     max_actions: Annotated[int, typer.Option("--max-actions", min=1, max=20)] = 10,
     proposal: Annotated[Path | None, typer.Option("--proposal")] = None,
+    local_model: Annotated[str | None, typer.Option("--local-model")] = None,
+    local_port: Annotated[int | None, typer.Option("--local-port", min=1, max=65535)] = None,
     strict: Annotated[bool, typer.Option("--strict")] = False,
     config_path: Annotated[Path | None, typer.Option("--config")] = None,
     as_json: Annotated[bool, typer.Option("--json")] = False,
@@ -3621,9 +3623,28 @@ def report_action_plan(
 
     def action() -> dict[str, Any]:
         from lv24_seo.analysis.action_plan import build_action_plan, read_proposal
+        from lv24_seo.analysis.clusters import _invalid
+        from lv24_seo.analysis.local_review import review_with_local_model
         from lv24_seo.composition import DB_FILENAME
 
+        if local_port is not None and local_model is None:
+            raise _invalid("local port requires explicit local model")
+        if local_model is not None and proposal is not None:
+            raise _invalid("local model and proposal are mutually exclusive")
         db = data_dir_path(load_config(config_path)) / DB_FILENAME
+        if local_model is not None:
+            return review_with_local_model(
+                db,
+                previous_run,
+                current_run,
+                url,
+                model=local_model,
+                port=local_port if local_port is not None else 1234,
+                depth=depth,
+                page_limit=page_limit,
+                max_actions=max_actions,
+                strict=strict,
+            )
         return build_action_plan(
             db,
             previous_run,
