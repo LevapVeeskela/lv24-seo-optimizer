@@ -6,8 +6,8 @@ tests are necessary but not a release or deployment authorization.
 
 | Gate | Current evidence / remaining work |
 |---|---|
-| Locked build, CLI/MCP contract, CI platform matrix | Exact-head CI required for every code PR; verify wheel/sdist and npm contract against candidate release. |
-| SQLite migration and restore | Schema 13 additive migration tested; receipt history and idempotent replay survive isolated backup/restore. Real workspace backup/restore rehearsal remains required before deployment. |
+| Locked build, CLI/MCP contract, CI platform matrix | Exact-head CI required for every code PR; Automated wheel/sdist/npm gate now runs against installed artifacts; [Windows intermediate evidence](../research/2026-12-07-distribution-upgrade/README.md). Repeat on the actual release candidate. |
+| SQLite migration and restore | Schema 13 additive migration tested; receipt history and idempotent replay survive isolated backup/restore. Exact source-tag schema-12 -> 13 [synthetic upgrade/restore rehearsal](../research/2026-12-07-distribution-upgrade/README.md) preserved old row fingerprints. Real workspace backup/restore rehearsal remains required before deployment. |
 | Concurrent issue resolution | Two and four processes race the same confirmed plan; exactly one apply, others replay. |
 | Crash injection | Abrupt child-process exit after issue UPDATE, task UPDATE, receipt INSERT and COMMIT. Precommit rollback, postcommit durable receipt under normal process loss; integrity check and retry verified. Not power-loss/filesystem failure testing. |
 | Knowledge graph/FTS | Bounded synthetic graph diagnostic retained separately; source verification and cap omissions tested. No site-scale throughput claim. |

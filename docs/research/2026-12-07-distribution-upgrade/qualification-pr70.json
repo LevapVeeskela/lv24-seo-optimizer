@@ -1,0 +1,73 @@
+{
+  "artifacts": {
+    "lv24-seo-0.17.0.tgz": {
+      "sha256": "e57bfaf0e184143b08e65c73824f92ea15f2293974e0bee975ced036a455b5b7",
+      "size": 12674
+    },
+    "lv24_seo-0.17.0-py3-none-any.whl": {
+      "sha256": "42623664b85111586e59f634b637606b5d17fc81204ce317179138b5c2b0334b",
+      "size": 645380
+    },
+    "lv24_seo-0.17.0.tar.gz": {
+      "sha256": "24fa48f2b2b35581a81e8d03e91013a1bdc1b755b3673b91a9699916f7a1ecbc",
+      "size": 3324370
+    }
+  },
+  "installed": {
+    "sdist": {
+      "cli_contract": "15 passed in 17.61s",
+      "mcp": {
+        "protocol": "2025-11-25",
+        "tools": [
+          "gsc_search_analytics",
+          "seo_crawl_site",
+          "seo_evidence_analysis",
+          "seo_indexing_triage",
+          "seo_log_analysis",
+          "seo_opportunities",
+          "seo_properties",
+          "seo_recrawl_request",
+          "seo_report_diff",
+          "seo_sitemap_submit",
+          "seo_weekly_report",
+          "yandex_indexing_state",
+          "yandex_query_stats"
+        ]
+      }
+    },
+    "wheel": {
+      "cli_contract": "15 passed in 18.01s",
+      "mcp": {
+        "protocol": "2025-11-25",
+        "tools": [
+          "gsc_search_analytics",
+          "seo_crawl_site",
+          "seo_evidence_analysis",
+          "seo_indexing_triage",
+          "seo_log_analysis",
+          "seo_opportunities",
+          "seo_properties",
+          "seo_recrawl_request",
+          "seo_report_diff",
+          "seo_sitemap_submit",
+          "seo_weekly_report",
+          "yandex_indexing_state",
+          "yandex_query_stats"
+        ]
+      }
+    }
+  },
+  "lock_sha256": "ad61bad6ff2f5e0f51a1b37a6567991a594dffbc0cfa98d79a32a13541fe3c23",
+  "npm": {
+    "invalid_exit": 2,
+    "launcher_tests": "passed",
+    "packed_version": "0.17.0"
+  },
+  "offline": true,
+  "platform": "Windows-11-10.0.26300-SP0",
+  "published": false,
+  "python": "3.12.10",
+  "requirements_sha256": "53a5e923576a2178c36e45f39d3c5f7a5a10b6e03f15820eea08bd6135995326",
+  "source_commit": "a2ec9bf4520e222e6198f7055a9ff2496099b93b",
+  "version": "0.17.0"
+}
