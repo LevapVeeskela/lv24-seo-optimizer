@@ -168,6 +168,12 @@ dismissed until an explicit update, and a repeated observation without a payload
 and writes happen in one `BEGIN IMMEDIATE` transaction, so concurrent crawls cannot duplicate a
 task or race a triage decision.
 
+The writable Store connection and direct schema initialization/migration refuse unknown
+migration versions or an invalid ledger before schema bootstrap (STORE_UNAVAILABLE).
+Legacy missing ledgers and gaps in known versions are still migrated. This is not a
+cross-version process lock: stop all writers before upgrade, and restore an older backup
+into a separate workspace rather than downgrading an existing database in place.
+
 There are no on-disk raw provider archives: snapshots are gzipped canonical JSON inside the
 `snapshots` table, and `raw_retention_days` is currently a reserved setting (pruning logs that it
 has no effect). `data/seo.sqlite3` is git-ignored. Schema changes ship as numbered migrations in

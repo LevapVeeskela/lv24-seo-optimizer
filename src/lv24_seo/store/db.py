@@ -37,7 +37,7 @@ from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 
-from lv24_seo.store.errors import translate_sqlite_error
+from lv24_seo.store.errors import STORE_UNAVAILABLE, StoreError, translate_sqlite_error
 
 __all__ = ["MEMORY_PATH", "SCHEMA_VERSION", "connect", "initialize", "migrate", "schema_path"]
 
@@ -433,6 +433,49 @@ def _enable_wal(conn: sqlite3.Connection) -> None:
         conn.execute(f"PRAGMA busy_timeout = {int(_BUSY_TIMEOUT_SECONDS * 1000)}")
 
 
+def _require_supported_ledger(conn: sqlite3.Connection) -> None:
+    """Refuse an unknown migration ledger before any schema mutation.
+
+    Legacy databases with no ledger, and gaps in known numbered migrations,
+    remain supported. The set follows the actual migration implementations.
+    This is an open/bootstrap guard, not a cross-version writer lock.
+    """
+    row = conn.execute(
+        "SELECT type FROM sqlite_master WHERE name = 'schema_migrations' COLLATE NOCASE "
+        "AND type IN ('table', 'view')"
+    ).fetchone()
+    if row is None:
+        return
+    versions = tuple(version for version, _, _ in _MIGRATIONS)
+    placeholders = ",".join("?" for _ in versions)
+    invalid = None
+    columns = {
+        str(column[1]).lower() for column in conn.execute("PRAGMA table_info(schema_migrations)")
+    }
+    if row[0] == "table" and {"version", "description", "applied_at"} <= columns:
+        invalid = conn.execute(
+            "SELECT CASE WHEN typeof(version) = 'integer' THEN version END "  # noqa: S608
+            "FROM schema_migrations WHERE typeof(version) != 'integer' "
+            f"OR version NOT IN ({placeholders}) LIMIT 1",
+            versions,
+        ).fetchone()
+        if invalid is None:
+            return
+    detail = {"engine_schema_version": SCHEMA_VERSION}
+    if invalid is not None and type(invalid[0]) is int:
+        detail["schema_version"] = invalid[0]
+    raise StoreError(
+        code=STORE_UNAVAILABLE,
+        message="database has an unsupported schema migration ledger",
+        next_action=(
+            "stop writers and use a compatible engine, or restore a verified older backup "
+            "into a separate workspace; never downgrade the database in place"
+        ),
+        retryable=False,
+        detail=detail,
+    )
+
+
 def connect(path: Path | str) -> sqlite3.Connection:
     """Open ``path`` with the project's PRAGMAs and row factory.
 
@@ -446,9 +489,14 @@ def connect(path: Path | str) -> sqlite3.Connection:
     try:
         conn = sqlite3.connect(target, timeout=_BUSY_TIMEOUT_SECONDS)
         conn.row_factory = sqlite3.Row
+        _require_supported_ledger(conn)
         conn.execute("PRAGMA foreign_keys = ON")
         if target != MEMORY_PATH:
             _enable_wal(conn)
+    except StoreError:
+        if conn is not None:
+            conn.close()
+        raise
     except sqlite3.Error as exc:
         if conn is not None:
             conn.close()
@@ -462,6 +510,7 @@ def connect(path: Path | str) -> sqlite3.Connection:
 def initialize(conn: sqlite3.Connection, *, path: Path | str | None = None) -> None:
     """Create every table and index; safe to call on an already-initialised database."""
     try:
+        _require_supported_ledger(conn)
         conn.executescript(_schema_sql())
         conn.commit()
     except sqlite3.Error as exc:
@@ -488,6 +537,7 @@ def _connection_path(conn: sqlite3.Connection) -> str:
 def migrate(conn: sqlite3.Connection) -> list[int]:
     """Apply pending numbered migrations in order; return the versions applied."""
     try:
+        _require_supported_ledger(conn)
         return _migrate(conn)
     except sqlite3.Error as exc:
         translated = translate_sqlite_error(exc, _connection_path(conn))
