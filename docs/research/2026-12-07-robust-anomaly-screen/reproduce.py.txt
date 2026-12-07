@@ -1,0 +1,66 @@
+"""Fixed independent synthetic screen. Execute once; exclusive result output."""
+import json
+import random
+from datetime import date,timedelta
+from pathlib import Path
+from lv24_seo.analysis.statistical_reports import daily_anomalies
+from lv24_seo.analysis.robust_anomalies import robust_daily_anomalies
+from lv24_seo.store.datasets import DatasetIdentity
+from lv24_seo.store.repositories import content_hash
+
+SEED=20261208
+REPEATS=300
+START=date(2026,8,1)
+IDENTITY=json.loads(json.dumps(DatasetIdentity.gsc("sc-domain:example.invalid",("date",),aggregation="byProperty").to_dict()))
+SCENARIOS=[("stable_null",.1,0.,0.,False),("volatile_null",.4,0.,0.,False),
+           ("stable_drop60",.1,-.6,0.,False),("stable_spike60",.1,.6,0.,False),
+           ("volatile_drop60",.4,-.6,0.,False),("stable_drop20",.1,-.2,0.,False),
+           ("trend_null",.1,0.,.005,False),("sustained_drop40",.1,-.4,0.,True)]
+def collection(rows,start,days):
+    meta={"fetched_at":"2026-12-01T00:00:00Z","row_cap":100,"observed_count":len(rows),"truncated":False,"response_aggregation":"byProperty"}
+    obj={"dataset_id":content_hash(IDENTITY),"start":start.isoformat(),"end":(start+timedelta(days=days-1)).isoformat(),"metadata":meta,"rows":rows}
+    return {**obj,"collection_id":content_hash(obj),"identity":IDENTITY,"coverage":"provider_limited","fetched_at":meta["fetched_at"]}
+def run():
+    rng=random.Random(SEED)
+    summary=[]
+    for name,noise,effect,trend,sustained in SCENARIOS:
+        totals={m:dict(tp=0,fp=0,tn=0,fn=0,abstain_positive=0,abstain_negative=0) for m in ("legacy","candidate")}
+        for rep in range(REPEATS):
+            rows=[]
+            for i in range(63):
+                day=START+timedelta(days=i)
+                base=(100,110,120,115,130,80,70)[day.weekday()]*(1+trend*i)
+                clicks=round(base*(1+rng.uniform(-noise,noise)))
+                impressions=round(10*base*(1+rng.uniform(-noise,noise)))
+                if effect and i>=56 and (sustained or i==56+rep%7):
+                    clicks=round(clicks*(1+effect))
+                rows.append(dict(date=day.isoformat(),clicks=clicks,impressions=impressions))
+            current=collection(rows[56:],START+timedelta(days=56),7)
+            for model,fn,offset in (("legacy",daily_anomalies,28),("candidate",robust_daily_anomalies,0)):
+                result=fn(collection(rows[offset:56],START+timedelta(days=offset),56-offset),current)
+                for cell in result["data"]["observations"]:
+                    positive=bool(effect and cell["metric"]=="clicks" and (sustained or cell["date"]==rows[56+rep%7]["date"]))
+                    state=cell["state"]
+                    key=("tp" if positive else "fp") if state=="alert" else ("fn" if positive else "tn") if state=="within_threshold" else ("abstain_positive" if positive else "abstain_negative")
+                    totals[model][key]+=1
+        for model,c in totals.items():
+            pos=c["tp"]+c["fn"]+c["abstain_positive"]
+            neg=c["fp"]+c["tn"]+c["abstain_negative"]
+            scored=c["tp"]+c["fp"]+c["tn"]+c["fn"]
+            summary.append(dict(scenario=name,model=model,**c,recall=c["tp"]/pos if pos else None,
+                false_alert_rate=c["fp"]/neg,coverage=scored/(pos+neg),
+                scored_recall=c["tp"]/(c["tp"]+c["fn"]) if c["tp"]+c["fn"] else None,
+                scored_false_alert_rate=c["fp"]/(c["fp"]+c["tn"]) if c["fp"]+c["tn"] else None))
+    c={x["scenario"]:x for x in summary if x["model"]=="candidate"}
+    gates={"stable_strong":min(c["stable_drop60"]["recall"],c["stable_spike60"]["recall"])>=.9,
+           "stable_null":c["stable_null"]["false_alert_rate"]<=.01,
+           "volatile_null":c["volatile_null"]["false_alert_rate"]<=.05,
+           "volatile_recall":c["volatile_drop60"]["recall"]>=.5,
+           "volatile_coverage":c["volatile_drop60"]["coverage"]>=.7}
+    return dict(seed=SEED,replicates=REPEATS,summary=summary,gates=gates,screen_pass=all(gates.values()),automatic_alerts_authorized=False)
+if __name__=="__main__":
+    result=run()
+    with Path(__file__).with_name("result.json").open("x",encoding="utf-8",newline="\n") as f:
+        json.dump(result,f,indent=2,sort_keys=True)
+        f.write("\n")
+    print(json.dumps(result,sort_keys=True))

@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+* Add experimental eight-week weekday MAD diagnostics with explicit volatility abstention and retain the failed independent synthetic screen. Automatic alerts remain disabled.
+
 * Add read-only multi-window CTR walk-forward screening over explicitly ordered stored collections, with fixed eligibility and improvement criteria, negative results retained, and promotion always disabled.
 
 * Add read-only experimental GSC query statistics (monotone shrunk CTR, held-out static comparison, descriptive click gaps and observed page competition), fixed weekday MAD daily anomalies and metadata-only collection profiles. Default report models unchanged.
