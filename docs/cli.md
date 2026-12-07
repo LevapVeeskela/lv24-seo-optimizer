@@ -574,6 +574,11 @@ A low-traffic target is `low_traffic`, and `data_age_days` comes from the newest
 `report weekly` and `seo_weekly_report` read the stored rows end-to-end. The CWV read includes today,
 not only the provider-lagged traffic window, so a collection is visible in the same weekly run.
 
+## Retrieval evaluation
+
+See [labelled retrieval benchmark](guides/retrieval-benchmark.md) for
+`geo retrieval-benchmark --manifest fixture.json --k 5 --json` and optional loopback embeddings.
+
 ## Reports
 
 [Typed crawl evidence graph](guides/evidence-graph.md):

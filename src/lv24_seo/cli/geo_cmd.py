@@ -220,6 +220,41 @@ def topics(
     emit(payload, as_json=as_json, lines=lines)
 
 
+@geo_app.command("retrieval-benchmark")
+def retrieval_benchmark(
+    manifest: Annotated[Path, typer.Option("--manifest", help="Labelled local retrieval corpus.")],
+    k: Annotated[int, typer.Option("--k", min=1, max=10)] = 5,
+    local_embedding_model: Annotated[
+        str | None, typer.Option("--local-embedding-model", help="Opt in to loopback inference.")
+    ] = None,
+    local_embedding_port: Annotated[
+        int | None, typer.Option("--local-embedding-port", min=1, max=65535)
+    ] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Compare FTS5 lexical retrieval and optional local embeddings on fixed labels."""
+    from lv24_seo.analysis.retrieval import evaluate_retrieval_file
+
+    payload = run_envelope(
+        lambda: evaluate_retrieval_file(
+            manifest,
+            k=k,
+            model=local_embedding_model,
+            port=local_embedding_port,
+        )
+    )
+    lines: list[str] = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"Documents: {data['documents']}; queries: {data['queries']}; K: {data['k']}",
+            f"Lexical: {data['lexical']['overall']}",
+            f"Embedding: {data['embedding']['overall'] if data['embedding'] else 'not evaluated'}",
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
 @geo_app.command("orphans")
 def orphans(
     observations: Annotated[Path, typer.Option("--observations", help="Native crawl export JSON.")],
