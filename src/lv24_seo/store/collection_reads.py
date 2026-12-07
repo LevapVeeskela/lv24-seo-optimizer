@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+from collections.abc import Sequence
 from contextlib import closing
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,9 @@ from typing import Any
 from lv24_seo.core.errors import INVALID_INPUT, UPSTREAM_UNAVAILABLE, SeoError
 
 MAX_COLLECTION_BYTES = 32 * 1024 * 1024
+MAX_SERIES_BYTES = 64 * 1024 * 1024
+MIN_SERIES_COLLECTIONS = 5
+MAX_SERIES_COLLECTIONS = 13
 _ID = re.compile(r"[a-f0-9]{64}")
 
 
@@ -21,6 +25,22 @@ def read_collection_pair(
     """One read transaction; no creation, migration, or provider activity."""
     if not _ID.fullmatch(previous_id) or not _ID.fullmatch(current_id) or previous_id == current_id:
         raise SeoError(code=INVALID_INPUT, message="expected two distinct collection SHA-256 IDs")
+    results = _read_collections(db_path, (previous_id, current_id))
+    return results[0], results[1]
+
+
+def read_collection_series(db_path: Path, ids: Sequence[str]) -> list[dict[str, Any]]:
+    """One bounded read-only transaction for an explicitly ordered evaluation series."""
+    if (
+        not MIN_SERIES_COLLECTIONS <= len(ids) <= MAX_SERIES_COLLECTIONS
+        or not all(isinstance(item, str) and _ID.fullmatch(item) for item in ids)
+        or len(set(ids)) != len(ids)
+    ):
+        raise SeoError(code=INVALID_INPUT, message="expected 5..13 distinct collection SHA-256 IDs")
+    return _read_collections(db_path, ids)
+
+
+def _read_collections(db_path: Path, ids: Sequence[str]) -> list[dict[str, Any]]:
     if not db_path.is_file():
         raise SeoError(code=INVALID_INPUT, message="workspace evidence database unavailable")
     try:
@@ -31,7 +51,8 @@ def read_collection_pair(
             conn.execute("PRAGMA query_only = ON")
             conn.execute("BEGIN")
             results = []
-            for collection_id in (previous_id, current_id):
+            total_bytes = 0
+            for collection_id in ids:
                 # Bound serialized material before loading it into Python.
                 size = conn.execute(
                     """
@@ -47,6 +68,11 @@ def read_collection_pair(
                     raise SeoError(code=INVALID_INPUT, message="GSC collection not found")
                 if size[0] is None or size[0] > MAX_COLLECTION_BYTES:
                     raise SeoError(code=INVALID_INPUT, message="GSC collection exceeds read limit")
+                total_bytes += size[0]
+                if total_bytes > MAX_SERIES_BYTES:
+                    raise SeoError(
+                        code=INVALID_INPUT, message="collection series exceeds read limit"
+                    )
                 row = conn.execute(
                     """
                     SELECT c.*, d.identity_json
@@ -62,7 +88,7 @@ def read_collection_pair(
                     result[name] = json.loads(result.pop(name + "_json"))
                 results.append(result)
             conn.rollback()
-            return results[0], results[1]
+            return results
     except (sqlite3.Error, OSError, ValueError, TypeError, RecursionError) as exc:
         raise SeoError(
             code=UPSTREAM_UNAVAILABLE, message="cannot read GSC collection evidence"

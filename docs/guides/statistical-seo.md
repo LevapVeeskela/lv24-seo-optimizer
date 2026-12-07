@@ -50,6 +50,32 @@ of cannibalization or a recommendation to consolidate. Top 10 pages per
 query, bounded result count, explicit omissions. Review query/URL data before
 sharing.
 
+## Multi-window CTR screening
+
+```bash
+lv24-seo report ctr-evaluation --collection SHA1 --collection SHA2 --collection SHA3 --collection SHA4 --collection SHA5 --strict --json
+```
+
+Supply 5..13 distinct same-dataset collection IDs oldest first, with equal,
+adjacent nonoverlapping date windows and identical row caps. All are read in
+one read-only transaction (32 MiB per collection, 64 MiB total serialized
+input). Each fold trains only on the immediately preceding window and scores
+the next window once. The existing fixed curve, prior and supported bins
+are unchanged. Every fold is returned, including failures and insufficient
+data. This is chronological evaluation, not independent statistical samples.
+
+The provisional engineering screen requires all 4..12 folds to be eligible:
+no capped collection, at least 1000 scored holdout impressions, at least
+three scored position bins and at least 80% of observed holdout impressions
+scored. The adaptive model must have strictly lower Brier loss in at least
+75% of folds and a relative improvement of at least 1% in impression-weighted
+pooled loss. Ineligible folds result in a null screen and strict exit 5.
+An eligible negative result is still a valid report (exit 0). Pooled scores
+for eligible folds are descriptive and cannot override an ineligible fold.
+These fixed thresholds are not a statistical significance test or calibrated
+acceptance guarantee. Promotion is always false, even on a passed screen.
+There is no automatic training, saved model or change to weekly reporting.
+
 ## Daily anomalies
 
 ```bash
