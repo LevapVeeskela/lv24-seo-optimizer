@@ -49,7 +49,7 @@ _WAL_ATTEMPTS = 5
 _WAL_RETRY_SECONDS = 0.05
 
 #: Current schema version. Bump when appending to ``_MIGRATIONS``.
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 13
 
 _MIGRATIONS: tuple[tuple[int, str, str], ...] = (
     # v1 backfills databases created before ``schema_migrations`` /
@@ -358,6 +358,25 @@ _MIGRATIONS: tuple[tuple[int, str, str], ...] = (
         CREATE UNIQUE INDEX IF NOT EXISTS idx_report_delivery_unresolved
         ON report_delivery_attempts (kind, property_id, channel)
         WHERE status IN ('pending','unknown_outcome');
+        """,
+    ),
+    (
+        13,
+        "Evidence-bound finding resolution receipts",
+        """
+        CREATE TABLE IF NOT EXISTS finding_resolution_events (
+            plan_sha256 TEXT PRIMARY KEY NOT NULL,
+            issue_id INTEGER NOT NULL,
+            task_id INTEGER,
+            previous_run_id INTEGER NOT NULL,
+            current_run_id INTEGER NOT NULL,
+            plan_json TEXT NOT NULL,
+            applied_at TEXT NOT NULL,
+            UNIQUE (issue_id, current_run_id),
+            CHECK (previous_run_id < current_run_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_finding_resolution_history
+        ON finding_resolution_events (issue_id, current_run_id DESC);
         """,
     ),
 )

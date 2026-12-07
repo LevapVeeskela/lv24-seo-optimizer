@@ -694,7 +694,11 @@ lv24-seo tasks add --kind KIND --url URL --rule RULE [--property ID] [--payload 
 lv24-seo tasks update TASK_ID --state open|in_progress|verified|dismissed [--json]
 ```
 
-The local finding lifecycle lives in SQLite (migration v3; the current schema is v4). A task is keyed
+For explicit evidence-bound resolution, see [finding resolution](guides/finding-resolution.md).
+`tasks resolve-finding` previews a single transition; apply requires `--allow-write --plan-sha256`.
+`tasks finding-history` reads historical receipts (schema 13).
+
+The local finding lifecycle lives in SQLite (tasks introduced in migration v3; current schema v13). A task is keyed
 by `(kind, property_id, url, rule_id)`, so `tasks add` is idempotent: it returns
 `data.outcome: created`, `existing` or `reopened` instead of duplicating a finding. A `verified` task
 observed again reopens to `open` — the recurrence is a proven regression; a `dismissed` task stays

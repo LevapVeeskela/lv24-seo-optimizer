@@ -301,3 +301,73 @@ def tasks_update(
 
     payload = _run_with_store(config_path, action)
     emit(payload, as_json=as_json, lines=_lines(payload, verb="updated"))
+
+
+@tasks_app.command("resolve-finding")
+def resolve_finding_cmd(
+    issue_id: Annotated[int, typer.Option("--issue-id", min=1)],
+    previous_run: Annotated[int, typer.Option("--previous-run", min=1)],
+    current_run: Annotated[int, typer.Option("--current-run", min=1)],
+    task_id: Annotated[int | None, typer.Option("--task-id", min=1)] = None,
+    allow_write: Annotated[bool, typer.Option("--allow-write")] = False,
+    plan_sha256: Annotated[str | None, typer.Option("--plan-sha256")] = None,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Preview or explicitly apply one complete-scope finding resolution."""
+
+    def action() -> dict[str, Any]:
+        from lv24_seo.composition import DB_FILENAME
+        from lv24_seo.core.config import data_dir_path
+        from lv24_seo.store.finding_resolution import resolve_finding
+
+        db = data_dir_path(load_config(config_path)) / DB_FILENAME
+        return resolve_finding(
+            db,
+            previous_run,
+            current_run,
+            issue_id,
+            task_id=task_id,
+            allow_write=allow_write,
+            expected_sha256=plan_sha256,
+        )
+
+    payload = run_envelope(action)
+    lines = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"Plan SHA-256: {data['plan_sha256']}",
+            f"Applied: {data['applied']}; replayed: {data['replayed']}",
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
+@tasks_app.command("finding-history")
+def finding_history_cmd(
+    issue_id: Annotated[int, typer.Option("--issue-id", min=1)],
+    limit: Annotated[int, typer.Option("--limit", min=1, max=100)] = 50,
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Read historical evidence-bound resolution receipts for one issue."""
+
+    def action() -> dict[str, Any]:
+        from lv24_seo.composition import DB_FILENAME
+        from lv24_seo.core.config import data_dir_path
+        from lv24_seo.store.finding_resolution import resolution_history
+
+        db = data_dir_path(load_config(config_path)) / DB_FILENAME
+        return resolution_history(db, issue_id, limit=limit, strict=strict)
+
+    payload = run_envelope(action)
+    lines = []
+    if payload["ok"]:
+        lines = [
+            f"Receipts: {len(payload['data']['receipts'])}/{payload['meta']['total']}",
+            *[f"{r['applied_at']} {r['plan_sha256']}" for r in payload["data"]["receipts"]],
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
