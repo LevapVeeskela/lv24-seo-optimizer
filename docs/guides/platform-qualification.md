@@ -13,7 +13,7 @@ tests are necessary but not a release or deployment authorization.
 | Knowledge graph/FTS | Bounded synthetic graph diagnostic retained separately; source verification and cap omissions tested. No site-scale throughput claim. |
 | Semantic quality and local model | Labelled lexical diagnostic and adversarial mock adapter tests exist. Actual selected embeddings/chat runtime compatibility, independent relevance labels and ranking quality remain open. |
 | Provider safety | Existing offline contract/replay suites; additional adversarial SSRF, timeout and quota checks and controlled live smoke remain separate. |
-| Scalability | [Offline 100/1k/10k/100k URL crawl diagnostic](../research/2026-12-07-crawler-scale/README.md) recorded wall time, peak RSS, DB size, mock request rate, coverage and integrity; paired sitemap merge measured. Real networking, cancellation latency, repeated controlled load and adverse payloads remain open. |
+| Scalability | [Offline 100/1k/10k/100k URL crawl diagnostic](../research/2026-12-07-crawler-scale/README.md) recorded wall time, peak RSS, DB size, mock request rate, coverage and integrity; paired sitemap merge measured. [Mock wait cancellation diagnostic](../research/2026-12-07-crawl-cancellation/README.md) recorded cooperative response latency. Real networking, end-to-end cancellation, repeated controlled load and adverse payloads remain open. |
 | Desktop and release | Coordinated pinned engine/desktop update, platform installers/updater, rollback, restore and release artifact smoke remain deferred. No publish/deploy here. |
 
 ## Process-loss and concurrency regression
