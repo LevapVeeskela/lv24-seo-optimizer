@@ -173,11 +173,12 @@ def test_invalid_cost_is_rejected(cost: float) -> None:
         bucket.acquire(cost=cost)
 
 
-def test_negative_timeout_is_rejected() -> None:
+@pytest.mark.parametrize("timeout", [-1.0, float("nan"), float("inf")])
+def test_invalid_timeout_is_rejected(timeout) -> None:
     bucket, _ = make_bucket()
 
     with pytest.raises(SeoError) as excinfo:
-        bucket.acquire(timeout=-1.0)
+        bucket.acquire(timeout=timeout)
 
     assert excinfo.value.code == INVALID_INPUT
 

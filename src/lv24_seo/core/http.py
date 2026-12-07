@@ -51,6 +51,9 @@ _MAX_ATTEMPTS = 3
 _IDEMPOTENT_METHODS = frozenset({"GET", "HEAD"})
 _BACKOFF_BASE_SECONDS = 0.5
 _MAX_RETRY_AFTER_SECONDS = 30.0
+_MAX_QUOTA_WAIT_SECONDS = 30.0
+_DEFAULT_MAX_RESPONSE_BYTES = 32_000_000
+_DEFAULT_MAX_ELAPSED_SECONDS = 120.0
 _JITTER_RATIO = 0.2
 _RETRYABLE_STATUSES = frozenset({429})
 _DEFAULT_LIMITER = Limiter()
@@ -70,15 +73,25 @@ class HttpClient:
         headers: Mapping[str, str] | None = None,
         sleep: Callable[[float], None] = time.sleep,
         limiter: Limiter | None = None,
+        max_response_bytes: int = _DEFAULT_MAX_RESPONSE_BYTES,
+        max_elapsed_seconds: float = _DEFAULT_MAX_ELAPSED_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         if max_retries < 0:
             raise ValueError("max_retries must be >= 0")
-        if timeout <= 0:
-            raise ValueError("timeout must be > 0")
+        if not math.isfinite(timeout) or timeout <= 0:
+            raise ValueError("timeout must be positive and finite")
+        if type(max_response_bytes) is not int or max_response_bytes <= 0:
+            raise ValueError("max_response_bytes must be a positive integer")
+        if not math.isfinite(max_elapsed_seconds) or max_elapsed_seconds <= 0:
+            raise ValueError("max_elapsed_seconds must be positive and finite")
 
         # ``max_retries`` is a retry budget; the total attempt count never exceeds _MAX_ATTEMPTS.
         self._max_attempts = max(1, min(max_retries, _MAX_ATTEMPTS - 1) + 1)
         self._timeout_seconds = timeout
+        self._max_response_bytes = max_response_bytes
+        self._max_elapsed_seconds = max_elapsed_seconds
+        self._clock = clock
         self._sleep = sleep
         self._limiter = limiter if limiter is not None else _DEFAULT_LIMITER
         self._base_url = httpx.URL(base_url) if base_url else None
@@ -124,12 +137,18 @@ class HttpClient:
         verb = method.upper()
         idempotent = verb in _IDEMPOTENT_METHODS or (verb == "POST" and retry_post)
         attempt = 1
+        deadline = self._clock() + self._max_elapsed_seconds
 
         while True:
+            self._check_deadline(deadline, url)
             if rate_limit_key is not None:
-                self._limiter.acquire(rate_limit_key)
+                self._limiter.acquire(
+                    rate_limit_key,
+                    timeout=max(0.0, min(_MAX_QUOTA_WAIT_SECONDS, deadline - self._clock())),
+                )
+            self._check_deadline(deadline, url)
             try:
-                response = self._client.request(verb, url, **kwargs)
+                response = self._bounded_response(verb, url, deadline, **kwargs)
             except httpx.InvalidURL as exc:
                 raise SeoError(
                     code=INVALID_INPUT,
@@ -139,10 +158,14 @@ class HttpClient:
                 ) from exc
             except httpx.TransportError as exc:
                 if idempotent and attempt < self._max_attempts:
-                    self._sleep(self._backoff(attempt - 1))
-                    attempt += 1
-                    continue
+                    delay = self._backoff(attempt - 1)
+                    if delay < deadline - self._clock():
+                        self._sleep(delay)
+                        attempt += 1
+                        continue
                 raise self._network_error(url, exc) from exc
+            except httpx.DecodingError as exc:
+                raise self._response_error(url, "invalid response encoding") from exc
 
             if response.is_error:
                 if (
@@ -151,10 +174,11 @@ class HttpClient:
                     and _is_retryable_status(response.status_code)
                 ):
                     delay = self._retry_delay(response, attempt - 1)
-                    response.close()
-                    self._sleep(delay)
-                    attempt += 1
-                    continue
+                    if delay <= _MAX_RETRY_AFTER_SECONDS and delay < deadline - self._clock():
+                        response.close()
+                        self._sleep(delay)
+                        attempt += 1
+                        continue
 
                 if raise_for_status:
                     error = _status_error(
@@ -167,6 +191,51 @@ class HttpClient:
                 return response
 
             return response
+
+    def _response_error(self, url: str, reason: str) -> SeoError:
+        target = _describe_request(self._base_url, url)
+        return SeoError(
+            code=UPSTREAM_UNAVAILABLE,
+            message=f"{reason} for {target}",
+            retryable=False,
+            detail={"target": target},
+        )
+
+    def _check_deadline(self, deadline: float, url: str) -> None:
+        if self._clock() >= deadline:
+            raise self._response_error(url, "provider request deadline exhausted")
+
+    def _bounded_response(
+        self, method: str, url: str, deadline: float, **kwargs: Any
+    ) -> httpx.Response:
+        # The deadline is cooperative; a blocking transport call may overrun it.
+        remaining = deadline - self._clock()
+        if remaining <= 0:
+            raise self._response_error(url, "provider request deadline exhausted")
+        kwargs.setdefault("timeout", min(self._timeout_seconds, remaining))
+        with self._client.stream(method, url, **kwargs) as response:
+            self._check_deadline(deadline, url)
+            body = bytearray()
+            for chunk in response.iter_bytes():
+                self._check_deadline(deadline, url)
+                if len(body) + len(chunk) > self._max_response_bytes:
+                    raise self._response_error(url, "provider response exceeds byte budget")
+                body.extend(chunk)
+            self._check_deadline(deadline, url)
+            # iter_bytes returns decoded content. Do not decode it twice when
+            # constructing a buffered response for existing adapter callers.
+            headers = httpx.Headers(response.headers)
+            if headers.get("content-encoding"):
+                del headers["content-encoding"]
+                if "content-length" in headers:
+                    del headers["content-length"]
+            return httpx.Response(
+                response.status_code,
+                headers=headers,
+                content=bytes(body),
+                request=response.request,
+                extensions=response.extensions,
+            )
 
     def get_json(
         self,
@@ -237,7 +306,7 @@ class HttpClient:
     def _retry_delay(self, response: httpx.Response, retry_index: int) -> float:
         retry_after = _parse_retry_after(response.headers.get("Retry-After"))
         if retry_after is not None:
-            return min(retry_after, _MAX_RETRY_AFTER_SECONDS)
+            return retry_after
         return self._backoff(retry_index)
 
     def _network_error(self, url: str, exc: httpx.TransportError) -> SeoError:
@@ -267,7 +336,7 @@ def _is_retryable_status(status_code: int) -> bool:
 def _decode_json(response: httpx.Response) -> Any:
     try:
         return response.json()
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         target = _describe_url(response.request.url)
         raise SeoError(
             code=UPSTREAM_UNAVAILABLE,
@@ -345,7 +414,10 @@ def _parse_retry_after(value: str | None) -> float | None:
         return None
     if when.tzinfo is None:
         when = when.replace(tzinfo=UTC)
-    return max(0.0, when.timestamp() - time.time())
+    try:
+        return max(0.0, when.timestamp() - time.time())
+    except (OverflowError, OSError, ValueError):
+        return None
 
 
 def _describe_url(url: httpx.URL) -> str:
