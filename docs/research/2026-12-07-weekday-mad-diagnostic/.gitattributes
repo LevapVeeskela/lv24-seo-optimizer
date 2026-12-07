@@ -1,0 +1,2 @@
+reproduce.py.txt -text
+result.json -text whitespace=cr-at-eol

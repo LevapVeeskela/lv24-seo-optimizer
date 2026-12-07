@@ -93,6 +93,9 @@ volume. Missing baseline day, missing holdout day or a capped collection is
 unknown, never zero. No online updating from the holdout. This is a fixed
 heuristic, not a statistically calibrated detector; real false-alert rates,
 power, seasonality drift and repeated walk-forward testing remain open.
+The [fixed synthetic diagnostic](../research/2026-12-07-weekday-mad-diagnostic/README.md)
+found 9.21% false alerts on volatile null series and 42% recall for volatile 60% drops.
+The negative result rules out automatic alerting under this uncalibrated profile.
 
 All reports remain provider-limited even below the requested cap. Strict
 exit 5 flags insufficient, missing, capped or omitted evidence. Exit 0 means
