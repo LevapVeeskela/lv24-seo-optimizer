@@ -40,6 +40,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from lv24_seo.core.errors import INVALID_INPUT, SeoError
+from lv24_seo.core.http_body import ACCEPT_ENCODING, BodyReadError, read_bounded_body
 from lv24_seo.crawl.cancellation import CrawlCancellation
 from lv24_seo.crawl.models import FetchResult
 
@@ -109,6 +110,8 @@ class Fetcher:
         allow_private: bool = False,
         resolver: Callable[[str], list[str]] | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        max_elapsed_seconds: float = 120.0,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         if not math.isfinite(timeout) or timeout <= 0:
             raise SeoError(
@@ -129,6 +132,13 @@ class Fetcher:
                 next_action="pass a positive body size limit",
             )
 
+        if not math.isfinite(max_elapsed_seconds) or max_elapsed_seconds <= 0:
+            raise SeoError(
+                code=INVALID_INPUT, message="max_elapsed_seconds must be positive and finite"
+            )
+        self._timeout_seconds = timeout
+        self._max_elapsed_seconds = max_elapsed_seconds
+        self._clock = clock
         self._user_agent = user_agent
         self._max_redirects = max_redirects
         self._max_bytes = max_bytes
@@ -154,7 +164,7 @@ class Fetcher:
 
         self._client = httpx.Client(
             timeout=httpx.Timeout(timeout),
-            headers={"User-Agent": user_agent},
+            headers={"User-Agent": user_agent, "Accept-Encoding": ACCEPT_ENCODING},
             transport=transport,
             follow_redirects=False,
         )
@@ -215,6 +225,7 @@ class Fetcher:
         """
         limit = self._max_bytes if max_bytes is None else _positive_limit(max_bytes)
         started = time.perf_counter()
+        deadline = self._clock() + self._max_elapsed_seconds
         fetched_at = datetime.now(UTC).isoformat()
         chain = [url]
         current = url
@@ -237,20 +248,30 @@ class Fetcher:
             return self._failure(url, current, chain, "robots_blocked", started)
         if self._budget_exhausted():
             return self._failure(url, current, chain, "request_budget_exhausted", started)
-        address = self._outbound_address(initial)
-        if address is None:
-            return self._failure(url, current, chain, "blocked_private", started)
-        visited = {str(initial)}
+
+        def checkpoint() -> None:
+            if self._cancelled():
+                raise BodyReadError("cancelled")
+            if self._clock() >= deadline:
+                raise BodyReadError("response_deadline_exhausted")
 
         try:
+            checkpoint()
+            address = self._outbound_address(initial)
+            checkpoint()
+            if address is None:
+                return self._failure(url, current, chain, "blocked_private", started)
+            visited = {str(initial)}
             while True:
+                checkpoint()
                 if self._budget_exhausted():
                     return self._failure(url, current, chain, "request_budget_exhausted", started)
-                if self._cancelled():
-                    return self._failure(url, current, chain, "cancelled", started)
+                if self._pace_wait() >= deadline - self._clock():
+                    return self._failure(
+                        url, current, chain, "response_deadline_exhausted", started
+                    )
                 self._pace()
-                if self._cancelled():
-                    return self._failure(url, current, chain, "cancelled", started)
+                checkpoint()
                 self._request_count += 1
                 target_url = httpx.URL(current)
                 request_url = (
@@ -259,15 +280,19 @@ class Fetcher:
                 headers = {"Host": target_url.netloc.decode("ascii")}
                 extensions = {"sni_hostname": target_url.host}
                 with self._client.stream(
-                    "GET", request_url, headers=headers, extensions=extensions
+                    "GET",
+                    request_url,
+                    headers=headers,
+                    extensions=extensions,
+                    timeout=min(self._timeout_seconds, max(0.001, deadline - self._clock())),
                 ) as response:
-                    if self._cancelled():
-                        return self._failure(url, current, chain, "cancelled", started)
+                    checkpoint()
                     if response.status_code == 429:
                         delay = _retry_after_seconds(response.headers.get("Retry-After"))
                         if (
                             rate_limit_retries < _MAX_RATE_LIMIT_RETRIES
                             and delay <= _MAX_RETRY_AFTER_SECONDS
+                            and delay < deadline - self._clock()
                         ):
                             if self._budget_exhausted():
                                 return self._failure(
@@ -296,7 +321,9 @@ class Fetcher:
                                 "request_budget_exhausted",
                                 started,
                             )
+                        checkpoint()
                         address = self._outbound_address(target)
+                        checkpoint()
                         if address is None:
                             return self._failure(url, current, chain, "blocked_private", started)
                         key = str(target)
@@ -320,11 +347,8 @@ class Fetcher:
                         else None
                     )
                     tls = _tls_info(ssl_object)
-                    body = self._read_body(response, limit)
-                    if self._cancelled():
-                        return self._failure(url, current, chain, "cancelled", started)
-                    if body is None:
-                        return self._failure(url, current, chain, "too_large", started)
+                    body = read_bounded_body(response, limit, checkpoint)
+                    checkpoint()
                     self._last_end = time.perf_counter()
                     return FetchResult(
                         url=url,
@@ -339,6 +363,8 @@ class Fetcher:
                         set_cookie=response.headers.get_list("set-cookie"),
                         fetched_at=fetched_at,
                     )
+        except BodyReadError as exc:
+            return self._failure(url, current, chain, str(exc), started)
         except httpx.TimeoutException:
             return self._failure(url, current, chain, "timeout", started)
         except httpx.InvalidURL:
@@ -383,26 +409,14 @@ class Fetcher:
     ) -> None:
         self.close()
 
-    def _read_body(self, response: httpx.Response, max_bytes: int) -> bytes | None:
-        """Return the body, or ``None`` when it exceeds ``max_bytes``."""
-        chunks: list[bytes] = []
-        total = 0
-        for chunk in response.iter_bytes():
-            if self._cancelled():
-                return None
-            total += len(chunk)
-            if total > max_bytes:
-                return None
-            chunks.append(chunk)
-        return b"".join(chunks)
+    def _pace_wait(self) -> float:
+        if self.politeness_delay <= 0 or self._last_end is None:
+            return 0.0
+        return max(0.0, self.politeness_delay - (time.perf_counter() - self._last_end))
 
     def _pace(self) -> None:
-        """Honor ``politeness_delay`` between requests (robots Crawl-delay)."""
-        if self.politeness_delay <= 0:
-            return
-        if self._last_end is None:
-            return
-        wait = self.politeness_delay - (time.perf_counter() - self._last_end)
+        """Honor bounded politeness delay between requests."""
+        wait = self._pace_wait()
         if wait > 0:
             self._wait(wait)
 
