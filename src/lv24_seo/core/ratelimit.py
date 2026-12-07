@@ -135,10 +135,10 @@ class TokenBucket:
                 ),
                 next_action="split the batch or raise the bucket capacity",
             )
-        if timeout is not None and timeout < 0:
+        if timeout is not None and (not math.isfinite(timeout) or timeout < 0):
             raise SeoError(
                 code=INVALID_INPUT,
-                message=f"timeout must be >= 0, got {timeout!r}",
+                message=f"timeout must be finite and >= 0, got {timeout!r}",
                 next_action="pass timeout=None to wait, or a non-negative number of seconds",
             )
 
