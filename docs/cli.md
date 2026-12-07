@@ -378,6 +378,15 @@ and exits 5 with --strict. There is no cross-run persistent throttle timer;
 callers must respect the server's advertised delay before starting again.
 These are per-wait limits, not a whole-crawl wall-clock deadline.
 
+Each native fetch additionally has a cooperative 120-second elapsed budget
+across DNS, pacing, redirects, retries and streaming. It never schedules a
+wait that cannot fit; `response_deadline_exhausted` means the response was
+not fully acquired. This does not forcibly interrupt a blocking OS call.
+The shared bounded decoder supports identity/gzip/deflate, caps decoded
+bytes before each decompression call can expand beyond the limit, bounds
+wire bytes and gzip members, and rejects incomplete or unsupported encodings
+with `invalid_encoding`. It does not impose a process-wide memory bound.
+
 The native fetcher refuses non-global, reserved, multicast and IPv6 site-local,
 mapped, scoped and transition addresses, including mixed DNS answers containing
 one refused address. URL userinfo is rejected on seeds and redirects. This is
