@@ -471,6 +471,10 @@ cluster/time-aware inference, power and real-site validation remain open. No aut
 
 ## 0.21 — Knowledge graph, semantics and optional agentic layer
 
+Development update (unreleased): bounded typed same-origin crawl evidence graph
+with exact run provenance and historical local resolution receipts. Derived read-only
+query, not a persistent graph index; semantic evaluation, FTS and agents remain open.
+
 - Scope: typed SQLite relations with evidence edges, FTS search, optional local embeddings,
   read-only Git/CMS metadata, optional LLM adapters (OpenAI-compatible, Ollama, LM Studio,
   llama.cpp) with explicit consent.

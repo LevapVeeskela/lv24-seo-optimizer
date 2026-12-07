@@ -3572,6 +3572,38 @@ def report_seo_experiment(
     emit(payload, as_json=as_json, lines=lines)
 
 
+@report_app.command("evidence-graph")
+def report_evidence_graph(
+    previous_run: Annotated[int, typer.Option("--previous-run", min=1)],
+    current_run: Annotated[int, typer.Option("--current-run", min=1)],
+    url: Annotated[str, typer.Option("--url")],
+    depth: Annotated[int, typer.Option("--depth", min=0, max=3)] = 1,
+    limit: Annotated[int, typer.Option("--limit", min=1, max=30)] = 30,
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Trace typed same-origin crawl, finding and resolution provenance."""
+
+    def action() -> dict[str, Any]:
+        from lv24_seo.analysis.evidence_graph import inspect_evidence_graph
+        from lv24_seo.composition import DB_FILENAME
+
+        db = data_dir_path(load_config(config_path)) / DB_FILENAME
+        return inspect_evidence_graph(
+            db, previous_run, current_run, url, depth=depth, limit=limit, strict=strict
+        )
+
+    payload = run_envelope(action)
+    lines = []
+    if payload["ok"]:
+        lines = [
+            *[f"{k}: {v}" for k, v in payload["data"]["counts"].items()],
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
 @report_app.command("delivery-attempts")
 def report_delivery_attempts(
     include_resolved: Annotated[bool, typer.Option("--include-resolved")] = False,

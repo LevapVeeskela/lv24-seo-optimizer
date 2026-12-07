@@ -576,6 +576,11 @@ not only the provider-lagged traffic window, so a collection is visible in the s
 
 ## Reports
 
+[Typed crawl evidence graph](guides/evidence-graph.md):
+`report evidence-graph --previous-run 12 --current-run 13 --url URL --depth 2 --strict --json`
+traces canonical neighbors, narrow rule observations, local triage and historical resolution receipts.
+
+
 [Fixed paired SEO experiments](guides/seo-experiments.md):
 `report seo-experiment --protocol protocol.json --protocol-sha256 SHA --pre1 SHA1 --pre2 SHA2 --post SHA3 --strict --json`
 reads three immutable observations and projects a descriptive paired DiD.
