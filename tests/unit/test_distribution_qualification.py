@@ -1,0 +1,140 @@
+"""Release gate tests: synthetic artifacts, no publish/network actions."""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import io
+import json
+import os
+import subprocess
+import sys
+import tarfile
+import textwrap
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SPEC = importlib.util.spec_from_file_location(
+    "qualify_distributions", ROOT / "scripts/qualify_distributions.py"
+)
+assert SPEC is not None and SPEC.loader is not None
+qualify = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(qualify)
+
+
+def test_stage_npm_copies_only_expected_tracked_files(tmp_path, monkeypatch):
+    root = tmp_path / "source"
+    root.mkdir()
+    for name in qualify._NPM_TRACKED:
+        target = root / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(name, encoding="utf-8")
+    (root / "packages/npm/.npmrc").write_text("synthetic-local-config", encoding="utf-8")
+    (root / "packages/npm/ignored.txt").write_text("not tracked", encoding="utf-8")
+    monkeypatch.setattr(qualify, "run", lambda *_: "\n".join(sorted(qualify._NPM_TRACKED)))
+    dest = tmp_path / "stage"
+    assert qualify.stage_npm(root, dest) == dest / "packages/npm"
+    assert {
+        p.relative_to(dest).as_posix() for p in dest.rglob("*") if p.is_file()
+    } == qualify._NPM_TRACKED
+
+
+def test_stage_npm_refuses_inventory_drift(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        qualify, "run", lambda *_: "\n".join(sorted(qualify._NPM_TRACKED | {"packages/npm/.npmrc"}))
+    )
+    with pytest.raises(RuntimeError, match="inventory drift"):
+        qualify.stage_npm(tmp_path, tmp_path / "stage")
+    assert not (tmp_path / "stage").exists()
+
+
+def test_npm_environment_drops_inherited_credentials_and_config(tmp_path, monkeypatch):
+    for key in (
+        "NPM_TOKEN",
+        "NODE_AUTH_TOKEN",
+        "npm_config_registry",
+        "NPM_CONFIG_USERCONFIG",
+        "LV24_SEO_TEST",
+        "NODE_OPTIONS",
+    ):
+        monkeypatch.setenv(key, "synthetic-override")
+    home = tmp_path / "isolated"
+    env = qualify.npm_env(home)
+    assert (
+        not {"NPM_TOKEN", "NODE_AUTH_TOKEN", "npm_config_registry", "LV24_SEO_TEST", "NODE_OPTIONS"}
+        & env.keys()
+    )
+    for key in ("NPM_CONFIG_USERCONFIG", "NPM_CONFIG_GLOBALCONFIG"):
+        assert Path(env[key]).parent == home
+        assert Path(env[key]).read_text() == ""
+    assert Path(env["NPM_CONFIG_CACHE"]).parent == home
+    assert env["NPM_CONFIG_OFFLINE"] == "true"
+
+
+def _workflow_gate(name):
+    source = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+    section = source.split(f"      - name: {name}\n", 1)[1]
+    code = section.split("python3 - <<'PY'\n", 1)[1].split("\n          PY", 1)[0]
+    return textwrap.dedent(code)
+
+
+@pytest.fixture
+def artifacts(tmp_path):
+    qualified = tmp_path / "qualified-release"
+    dist = tmp_path / "dist"
+    qualified.mkdir()
+    dist.mkdir()
+    wheel = dist / "synthetic.whl"
+    sdist = dist / "synthetic.tar.gz"
+    wheel.write_bytes(b"synthetic wheel")
+    sdist.write_bytes(b"synthetic sdist")
+    npm = qualified / "synthetic.tgz"
+    raw = json.dumps({"name": "@lv24/seo", "version": "0.18.0"}).encode()
+    with tarfile.open(npm, "w:gz") as archive:
+        info = tarfile.TarInfo("package/package.json")
+        info.size = len(raw)
+        archive.addfile(info, io.BytesIO(raw))
+    report = {
+        "source_commit": "a" * 40,
+        "version": "0.18.0",
+        "artifacts": {
+            p.name: {"size": p.stat().st_size, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+            for p in (wheel, sdist, npm)
+        },
+    }
+    (qualified / "qualification.json").write_text(json.dumps(report), encoding="utf-8")
+    return wheel, sdist, npm
+
+
+@pytest.mark.parametrize("kind", ["Python", "npm"])
+@pytest.mark.parametrize("damage", ["none", "sha", "commit", "tag", "extra"])
+def test_workflow_publish_gate_refuses_unqualified_artifacts(tmp_path, artifacts, kind, damage):
+    wheel, _, npm = artifacts
+    env = {**os.environ, "GITHUB_SHA": "a" * 40, "GITHUB_REF_NAME": "v0.18.0"}
+    path = wheel if kind == "Python" else npm
+    if damage == "sha":
+        data = bytearray(path.read_bytes())
+        data[0] ^= 1
+        path.write_bytes(data)
+    elif damage == "commit":
+        env["GITHUB_SHA"] = "b" * 40
+    elif damage == "tag":
+        env["GITHUB_REF_NAME"] = "v0.19.0"
+    elif damage == "extra":
+        (path.parent / ("extra.whl" if kind == "Python" else "extra.tgz")).write_bytes(b"extra")
+    name = (
+        "Verify qualified Python artifact digests"
+        if kind == "Python"
+        else "Verify qualified npm artifact digest and tag"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", _workflow_gate(name)],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        timeout=15,
+        check=False,
+    )
+    assert (result.returncode == 0) is (damage == "none"), result.stderr

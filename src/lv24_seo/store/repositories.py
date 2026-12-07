@@ -25,6 +25,7 @@ import hashlib
 import json
 import logging
 import sqlite3
+import zlib
 from collections.abc import Iterator, Mapping, Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -34,7 +35,7 @@ from typing import Any, Final, cast
 from lv24_seo.core.quota import LocalQuotaReservation
 from lv24_seo.core.timeutil import utc_now
 from lv24_seo.store.db import connect, initialize
-from lv24_seo.store.errors import translate_sqlite_error
+from lv24_seo.store.errors import STORE_UNAVAILABLE, StoreError, translate_sqlite_error
 
 __all__ = [
     "INDEXING_INDEX_STATUSES",
@@ -47,6 +48,19 @@ __all__ = [
 ]
 
 JsonObject = dict[str, Any]
+
+MAX_SNAPSHOT_BYTES = 32_000_000
+_SNAPSHOT_WIRE_OVERHEAD = 65_536
+
+
+def _snapshot_error(reason: str) -> StoreError:
+    return StoreError(
+        code=STORE_UNAVAILABLE,
+        message=f"stored report snapshot {reason}",
+        next_action="preserve the workspace and inspect or restore a verified snapshot backup",
+        retryable=False,
+    )
+
 
 #: Closed submit-status set for ``indexing_state`` (schema v5).
 INDEXING_SUBMIT_STATUSES: Final[tuple[str, ...]] = (
@@ -1188,10 +1202,14 @@ class Store:
         """
         if not isinstance(payload, dict):
             raise TypeError("payload must be a JSON object")
-        canonical = canonical_json(payload)
-        digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        canonical = canonical_json(payload).encode("utf-8")
+        if len(canonical) > MAX_SNAPSHOT_BYTES:
+            raise _snapshot_error("exceeds decoded byte budget")
+        digest = hashlib.sha256(canonical).hexdigest()
         # mtime=0 removes a timestamp from the gzip header: the blob is reproducible too.
-        blob = gzip.compress(canonical.encode("utf-8"), mtime=0)
+        blob = gzip.compress(canonical, mtime=0)
+        if len(blob) > MAX_SNAPSHOT_BYTES + _SNAPSHOT_WIRE_OVERHEAD:
+            raise _snapshot_error("exceeds compressed byte budget")
         with self._write_tx():
             self.conn.execute(
                 """
@@ -1210,19 +1228,41 @@ class Store:
 
     def load_snapshot(self, kind: str, property_id: str, period: str) -> JsonObject | None:
         """Decode a stored snapshot, or return ``None`` when the period has none."""
+        # Filter by storage type and length inside one SELECT, before SQLite
+        # materializes an oversized BLOB in Python. Never repair rows on read.
         row = self.conn.execute(
             """
-            SELECT payload_gz
+            SELECT CASE WHEN typeof(content_hash) = 'text' AND length(content_hash) = 64
+                        THEN content_hash END AS content_hash,
+                   CASE WHEN typeof(payload_gz) = 'blob' AND length(payload_gz) <= ?
+                        THEN payload_gz END AS payload_gz
             FROM snapshots
             WHERE kind = ? AND property_id = ? AND period = ?
             """,
-            (kind, property_id, period),
+            (MAX_SNAPSHOT_BYTES + _SNAPSHOT_WIRE_OVERHEAD, kind, property_id, period),
         ).fetchone()
         if row is None:
             return None
-        decoded = json.loads(gzip.decompress(bytes(row["payload_gz"])))
-        if not isinstance(decoded, dict):
-            raise ValueError("stored snapshot payload is not a JSON object")
+        blob = row["payload_gz"]
+        digest = row["content_hash"]
+        if not isinstance(blob, bytes) or not isinstance(digest, str):
+            raise _snapshot_error("has invalid metadata or exceeds compressed byte budget")
+        try:
+            # Writer emits one gzip member. Check CRC/EOF and reject trailing
+            # bytes; never expand more than limit+1 even for hostile BLOBs.
+            decoder = zlib.decompressobj(31)
+            raw = decoder.decompress(blob, MAX_SNAPSHOT_BYTES + 1)
+            if len(raw) > MAX_SNAPSHOT_BYTES:
+                raise _snapshot_error("exceeds decoded byte budget")
+            if not decoder.eof or decoder.unused_data or decoder.unconsumed_tail:
+                raise _snapshot_error("has an incomplete or invalid gzip stream")
+            if hashlib.sha256(raw).hexdigest() != digest:
+                raise _snapshot_error("failed content hash verification")
+            decoded = json.loads(raw)
+            if not isinstance(decoded, dict) or canonical_json(decoded).encode("utf-8") != raw:
+                raise _snapshot_error("is not a canonical JSON object")
+        except (zlib.error, ValueError, UnicodeError, RecursionError) as exc:
+            raise _snapshot_error("has an invalid gzip or JSON payload") from exc
         return cast(JsonObject, decoded)
 
     def list_snapshot_periods(self, kind: str, property_id: str, *, limit: int = 20) -> list[str]:

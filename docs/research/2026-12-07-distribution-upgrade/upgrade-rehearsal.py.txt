@@ -1,0 +1,130 @@
+from pathlib import Path
+import hashlib,json,os,sqlite3,subprocess,sys
+parent=Path.cwd().parent
+root=parent/"upgrade-rehearsal-20261207"
+assert not root.exists()
+root.mkdir()
+OLD="303c0b20674c6af9aa6760acfaabfe02616c9437"
+NEW="eb0e661631475ac2b060a771d57142daa5122a1f"
+def sha(p):
+ with p.open("rb") as f:return hashlib.file_digest(f,"sha256").hexdigest()
+def run(cmd,cwd,env=None):
+ p=subprocess.run(cmd,cwd=cwd,env=env,capture_output=True,text=True,encoding="utf-8",errors="replace",timeout=300)
+ if p.returncode:
+  print(p.stdout[-3000:],p.stderr[-3000:],flush=True)
+  raise RuntimeError(f"{cmd[0]} exit {p.returncode}")
+ return p.stdout
+def install(kind,source,commit):
+ assert run(["git","rev-parse","HEAD"],source).strip()==commit
+ assert not run(["git","status","--porcelain"],source).strip()
+ d=root/kind;d.mkdir()
+ req=d/"requirements.txt"
+ run(["uv","export","--locked","--no-dev","--no-emit-project","--format","requirements-txt","--output-file",str(req),"--offline"],source)
+ run(["uv","build","--wheel","--offline","--out-dir",str(d)],source)
+ whl=list(d.glob("*.whl"));assert len(whl)==1
+ run(["uv","venv",str(d/"venv"),"--python",sys.executable,"--offline"],d)
+ py=d/"venv/Scripts/python.exe";cli=d/"venv/Scripts/lv24-seo.exe"
+ run(["uv","pip","sync","--offline","--require-hashes","--python",str(py),str(req)],d)
+ run(["uv","pip","install","--offline","--no-deps","--python",str(py),str(whl[0])],d)
+ run(["uv","pip","check","--python",str(py)],d)
+ return py,cli,{"commit":commit,"wheel_sha256":sha(whl[0]),"lock_sha256":sha(source/"uv.lock"),"requirements_sha256":sha(req)}
+def env_for(home):
+ home.mkdir(exist_ok=True)
+ env={k:v for k,v in os.environ.items() if k.upper() in {"PATH","SYSTEMROOT","WINDIR","COMSPEC","PATHEXT","LANG","LC_ALL"}}
+ for k in ("HOME","USERPROFILE","APPDATA","LOCALAPPDATA","XDG_CONFIG_HOME","XDG_DATA_HOME","TEMP","TMP","TMPDIR"):
+  p=home/k.lower();p.mkdir(exist_ok=True);env[k]=str(p)
+ env.update(PYTHONUTF8="1",PYTHONIOENCODING="utf-8",NO_COLOR="1")
+ return env
+def fingerprint(db,old_columns=None):
+ with sqlite3.connect(db.as_uri()+"?mode=ro",uri=True) as c:
+  assert c.execute("PRAGMA quick_check").fetchone()[0]=="ok"
+  assert not c.execute("PRAGMA foreign_key_check").fetchall()
+  ledger=c.execute("SELECT version,description,applied_at FROM schema_migrations ORDER BY version").fetchall()
+  names=[r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name!='schema_migrations' ORDER BY name")]
+  cols=old_columns or {name:[r[1] for r in c.execute('PRAGMA table_info("'+name+'")')] for name in names}
+  result={}
+  for name,columns in cols.items():
+   assert name in names
+   # Table/column names come from a synthetic database built by the two fixed packages.
+   query='SELECT '+','.join('"'+x.replace('"','""')+'"' for x in columns)+' FROM "'+name.replace('"','""')+'"'
+   encoded=sorted(json.dumps([{"blob":v.hex()} if isinstance(v,bytes) else v for v in row],ensure_ascii=True,separators=(",",":")) for row in c.execute(query))
+   result[name]={"rows":len(encoded),"sha256":hashlib.sha256(json.dumps(encoded,separators=(",",":")).encode()).hexdigest()}
+  return result,cols,ledger,names
+print("building old and new exact source wheels",flush=True)
+oldpy,oldcli,oldmeta=install("old",parent/"wt-upgrade-v017-20261207",OLD)
+newpy,newcli,newmeta=install("new",parent/"wt-snapshot-integrity-20261207",NEW)
+env=env_for(root/"home")
+workspace=root/"source";workspace.mkdir();(workspace/"data").mkdir()
+cfg=workspace/"seo.toml"
+cfg.write_text('[project]\nname = "Synthetic upgrade"\nbase_url = "https://example.com/"\ndefault_property = "sc-domain:example.com"\n[storage]\ndata_dir = "./data"\n',encoding="utf-8")
+db=workspace/"data/seo.sqlite3"
+seed="""from pathlib import Path
+import sys
+from lv24_seo.store import Store
+from lv24_seo.store.db import SCHEMA_VERSION
+assert SCHEMA_VERSION==12
+assert 'old' in __import__('lv24_seo').__file__
+p='sc-domain:example.com';u='https://example.com/'
+with Store(Path(sys.argv[1])) as s:
+ s.upsert_property('gsc',p,'Synthetic')
+ s.upsert_page(p,u,status=200,index_state='indexable',canonical=u)
+ s.upsert_metric_daily(p,'gsc','2026-11-01',metric='clicks',value=10.)
+ s.upsert_issue('missing-title','high',p,u,{'synthetic':True})
+ s.upsert_task('finding',p,u,'missing-title',payload={'synthetic':True})
+ s.record_run('crawl',p,'ok',stats={'urls':1})
+ for i in range(2):
+  period=f'2026-W4{4+i}'
+  h=s.save_snapshot('weekly',p,period,{'clicks':10+i,'synthetic':True})
+  assert s.record_send('weekly',p,period,h,'email')
+ assert s.conn.execute('PRAGMA quick_check').fetchone()[0]=='ok'
+"""
+run([str(oldpy),"-I","-c",seed,str(db)],workspace,env)
+before,columns,ledger,oldnames=fingerprint(db)
+assert [r[0] for r in ledger]==list(range(1,13))
+source_sha=sha(db)
+def cli_json(cli,args,cwd):
+ p=json.loads(run([str(cli),*args,"--json"],cwd,env))
+ assert p["ok"],p
+ return p["data"]
+out=root/"backups";out.mkdir()
+archive=Path(cli_json(oldcli,["backup","create","--out",str(out),"--config",str(cfg)],workspace)["archive_path"])
+assert sha(db)==source_sha
+old_archive_sha=sha(archive)
+restored=root/"upgrade"
+cli_json(newcli,["backup","restore","--file",str(archive),"--to",str(restored)],root)
+target=restored/"data/seo.sqlite3"
+assert fingerprint(target)[0]==before
+print("old backup restored; applying schema 13",flush=True)
+upgrade="""from pathlib import Path
+import sys
+from lv24_seo.store import Store
+from lv24_seo.store.db import SCHEMA_VERSION,migrate
+assert SCHEMA_VERSION==13
+assert 'new' in __import__('lv24_seo').__file__
+p='sc-domain:example.com'
+with Store(Path(sys.argv[1])) as s:
+ for i in range(2):
+  period=f'2026-W4{4+i}'
+  assert s.load_snapshot('weekly',p,period)=={'clicks':10+i,'synthetic':True}
+  h=s.conn.execute('SELECT content_hash FROM snapshots WHERE period=?',(period,)).fetchone()[0]
+  assert s.was_sent('weekly',p,period,h,'email')
+ assert s.conn.execute('SELECT count(*) FROM finding_resolution_events').fetchone()[0]==0
+ assert migrate(s.conn)==[]
+"""
+run([str(newpy),"-I","-c",upgrade,str(target)],restored,env)
+after,_,newledger,newnames=fingerprint(target,columns)
+assert after==before and newledger[:12]==ledger and [r[0] for r in newledger]==list(range(1,14))
+full_after,_,_,_=fingerprint(target)
+out2=root/"new-backups";out2.mkdir()
+archive2=Path(cli_json(newcli,["backup","create","--out",str(out2),"--config",str(restored/"seo.toml")],restored)["archive_path"])
+check=root/"new-restore"
+cli_json(newcli,["backup","restore","--file",str(archive2),"--to",str(check)],root)
+assert fingerprint(check/"data/seo.sqlite3")[0]==full_after
+rollback=root/"rollback"
+cli_json(oldcli,["backup","restore","--file",str(archive),"--to",str(rollback)],root)
+rb,_,rbledger,_=fingerprint(rollback/"data/seo.sqlite3")
+assert rb==before and rbledger==ledger
+assert sha(db)==source_sha and sha(archive)==old_archive_sha
+report={"old":oldmeta,"new":newmeta,"schema_before":12,"schema_after":13,"old_tables":len(oldnames),"new_tables":len(newnames),"nonempty_old_tables":sum(x["rows"]>0 for x in before.values()),"old_table_fingerprints":before,"old_columns_unchanged":True,"ledger_prefix_unchanged":True,"migration_repeat_noop":True,"snapshot_and_send_history_verified":True,"new_backup_restore_exact_content":True,"rollback_schema12_exact_content":True,"old_source_sha256":source_sha,"old_archive_sha256":old_archive_sha,"new_archive_sha256":sha(archive2),"source_and_old_archive_unchanged":True,"limitations":"Synthetic workspace, wheels rebuilt offline from exact source commits with each lock, not published artifact byte identity. No actual user database, provider calls, server deployment or Desktop. Rollback restores old backup to separate directory; no downgrade of migrated database."}
+(root/"rehearsal.json").write_text(json.dumps(report,indent=2,sort_keys=True)+"\n",encoding="utf-8")
+print("UPGRADE_REHEARSAL_PASS",flush=True)

@@ -173,30 +173,28 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Verify npm launcher and package
-        working-directory: packages/npm
-        run: |
-          node --check bin/lv24-seo.js
-          node --test test/launcher.test.js
-          npm pack --dry-run
-
       - name: Download distributions
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
           path: dist/
 
-      - name: Installed-wheel smoke test in a clean environment
-        # Editable checkouts hide missing files (e.g. an unlisted py.typed);
-        # the wheel installed into an isolated venv proves the artefact is whole.
+      - name: Qualify downloaded distributions and packed npm launcher
+        # Test the very wheel/sdist that the publish job will download. Runtime
+        # dependencies come from uv.lock, not a fresh unconstrained resolution.
         run: |
-          python3 -m venv /tmp/wheel-smoke
-          /tmp/wheel-smoke/bin/pip install --quiet "dist/"*.whl
-          /tmp/wheel-smoke/bin/lv24-seo --help >/dev/null
-          /tmp/wheel-smoke/bin/python -c "import lv24_seo, lv24_seo.report.builders, lv24_seo.crawl.sitemap"
-          cd /tmp
-          /tmp/wheel-smoke/bin/lv24-seo export skills --out /tmp/skills-check
-          /tmp/wheel-smoke/bin/python -c "from importlib.resources import files; assert files('lv24_seo').joinpath('py.typed').is_file(); assert files('lv24_seo').joinpath('store/schema.sql').is_file(); from lv24_seo.store import Store; store = Store(':memory:'); store.close()"
+          uv run --locked python scripts/qualify_distributions.py --dist dist --output "$RUNNER_TEMP/lv24-release-qualification"
+          cat "$RUNNER_TEMP/lv24-release-qualification/qualification.json"
+
+      - name: Retain qualified npm tarball and artifact digests
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: qualified-release
+          path: |
+            ${{ runner.temp }}/lv24-release-qualification/*.tgz
+            ${{ runner.temp }}/lv24-release-qualification/qualification.json
+          retention-days: 7
+          if-no-files-found: error
 
   publish-pypi:
     name: publish to PyPI
@@ -218,6 +216,30 @@ jobs:
         with:
           name: dist
           path: dist/
+
+      - name: Download qualification evidence
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qualified-release
+          path: qualified-release/
+
+      - name: Verify qualified Python artifact digests
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          report = json.loads(Path("qualified-release/qualification.json").read_text())
+          assert report["source_commit"] == os.environ["GITHUB_SHA"]
+          assert report["version"] == os.environ["GITHUB_REF_NAME"].removeprefix("v")
+          expected = {name: data for name, data in report["artifacts"].items()
+                      if name.endswith((".whl", ".tar.gz"))}
+          paths = {p.name: p for p in Path("dist").iterdir()}
+          assert len(expected) == 2 and set(paths) == set(expected)
+          for name, path in paths.items():
+              assert path.is_file() and path.stat().st_size == expected[name]["size"]
+              with path.open("rb") as stream:
+                  assert hashlib.file_digest(stream, "sha256").hexdigest() == expected[name]["sha256"]
+          PY
 
       - name: Check whether this version is already on PyPI
         # Re-running a release must be safe: PyPI rejects duplicate uploads.
@@ -253,14 +275,17 @@ jobs:
       contents: read
       # npm provenance attests the tarball to this workflow run via OIDC.
       id-token: write
-    defaults:
-      run:
-        working-directory: packages/npm
     steps:
-      - name: Check out the repository
+      - name: Check out the verified source for provenance
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Download qualified npm artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qualified-release
+          path: qualified-release/
 
       - name: Install Node with npm >= 11.5.1
         # Trusted publishing needs npm >= 11.5.1 and Node >= 22.14; Node 24 ships npm 11.
@@ -270,17 +295,28 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Check the npm version matches the tag
+      - name: Verify qualified npm artifact digest and tag
         run: |
-          node -e '
-            const pkg = require("./package.json");
-            const tag = process.env.GITHUB_REF_NAME.replace(/^v/, "");
-            if (pkg.version !== tag) {
-              console.error(`npm version ${pkg.version} != tag ${tag}`);
-              process.exit(1);
-            }
-            console.log(`npm version aligned at ${tag}`);
-          '
+          python3 - <<'PY'
+          import hashlib, json, os, tarfile
+          from pathlib import Path
+          directory = Path("qualified-release")
+          report = json.loads((directory / "qualification.json").read_text())
+          version = os.environ["GITHUB_REF_NAME"].removeprefix("v")
+          assert report["source_commit"] == os.environ["GITHUB_SHA"]
+          assert report["version"] == version
+          expected = {name: data for name, data in report["artifacts"].items()
+                      if name.endswith(".tgz")}
+          paths = list(directory.glob("*.tgz"))
+          assert len(paths) == len(expected) == 1
+          path = paths[0]
+          assert path.stat().st_size == expected[path.name]["size"]
+          with path.open("rb") as stream:
+              assert hashlib.file_digest(stream, "sha256").hexdigest() == expected[path.name]["sha256"]
+          with tarfile.open(path, "r:gz") as archive:
+              package = json.load(archive.extractfile("package/package.json"))
+          assert package["name"] == "@lv24/seo" and package["version"] == version
+          PY
 
       - name: Skip when the version is already published
         id: exists
@@ -301,7 +337,7 @@ jobs:
         #     --repository LevapVeeskela/lv24-seo-optimizer --allow-publish
         # A new trust relationship must complete its first publish within 2 days.
         if: steps.exists.outputs.skip != 'true'
-        run: npm publish --access public --provenance
+        run: npm publish qualified-release/*.tgz --access public --provenance
 
   publish-mcp-registry:
     name: publish to MCP Registry
