@@ -26,8 +26,19 @@ _FORMATS = {
     "tif": "tiff",
     "tiff": "tiff",
 }
-_MIME = frozenset({"image/avif", "image/webp", "image/jpeg", "image/png", "image/gif",
-                   "image/svg+xml", "image/x-icon", "image/bmp", "image/tiff"})
+_MIME = frozenset(
+    {
+        "image/avif",
+        "image/webp",
+        "image/jpeg",
+        "image/png",
+        "image/gif",
+        "image/svg+xml",
+        "image/x-icon",
+        "image/bmp",
+        "image/tiff",
+    }
+)
 _INACTIVE = frozenset({"template", "noscript", "svg", "math", "head"})
 
 
@@ -167,8 +178,9 @@ def inspect_images(raw: bytes, *, strict: bool = False) -> dict[str, Any]:
             "source_sha256": hashlib.sha256(raw).hexdigest(),
             "source_bytes": len(raw),
             "request_count": 0,
-            "total": len(images) + len(sources) if images is not None and sources is not None
-            else None,
+            "total": (
+                len(images) + len(sources) if images is not None and sources is not None else None
+            ),
             "truncated": not complete,
             "complete": complete,
             "data_age_days": None,
