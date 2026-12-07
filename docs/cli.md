@@ -576,6 +576,12 @@ not only the provider-lagged traffic window, so a collection is visible in the s
 
 ## Reports
 
+For opt-in per-run technical evidence and exact-URL intent, see
+[page policies and finding observations](guides/page-policies-and-findings.md).
+`crawl --finding-observations` or `crawl --page-policy policy.json` records bounded observations;
+`report finding-lifecycle --previous-run 12 --current-run 13 --strict --json` compares them read-only.
+
+
 For matched page-level traffic decline from two saved GSC collections, see
 [observed page traffic decline](guides/content-decay.md) (`report content-decay`).
 Use `report collections --limit 100 --offset 0 --strict --json` to discover stored candidate IDs

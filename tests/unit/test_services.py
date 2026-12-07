@@ -16,6 +16,8 @@ from typing import Any, ClassVar
 import pytest
 
 from lv24_seo import services
+from lv24_seo.analysis.finding_lifecycle import compare_finding_runs
+from lv24_seo.analysis.page_policy import fingerprint
 from lv24_seo.core.config import (
     CrawlConfig,
     EmailConfig,
@@ -2335,3 +2337,171 @@ def test_weekly_service_refuses_delivery_without_durable_ledger(
         _report_for_delivery(), warnings
     )
     assert warnings == ["delivery: durable workspace ledger unavailable; report not sent"]
+
+
+def _technical_policy_file(tmp_path, *, indexability="noindex", target=None):
+    path = tmp_path / "policy.json"
+    path.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "origin": "https://example.com",
+                "pages": [
+                    {
+                        "url": BASE_URL,
+                        "expected_indexability": indexability,
+                        "canonical_behavior": "target" if target else "any",
+                        "canonical_target": target,
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_crawl_policy_suppresses_only_matching_observed_findings(tmp_path, store, monkeypatch):
+    class IntentionalFetcher(FakeFetcher):
+        def fetch(self, url):
+            result = super().fetch(url)
+            if url == BASE_URL:
+                result.body = ROOT_HTML.replace(
+                    b'href="https://example.com/"', b'href="https://example.com/about"'
+                )
+            return result
+
+    monkeypatch.setattr(services, "Fetcher", IntentionalFetcher)
+    service = SeoService(_config(), store=store, secrets=_secrets())
+    normal = service.crawl_and_store(max_urls=5)
+    assert normal["ok"]
+    assert "finding_observations" not in normal["data"]
+    rules = {r["rule_id"] for r in normal["data"]["issues"]}
+    assert {"noindex-on-200", "canonical-mismatch"} <= rules
+    historical = {
+        row["id"]: row["state"]
+        for row in store.list_issues(PROPERTY, state=None)
+        if row["rule_id"] in {"noindex-on-200", "canonical-mismatch"}
+    }
+    policy = _technical_policy_file(tmp_path, target=BASE_URL + "about")
+    current = service.crawl_and_store(max_urls=5, page_policy=policy)
+    assert current["ok"], current
+    assert not (
+        {"noindex-on-200", "canonical-mismatch"} & {r["rule_id"] for r in current["data"]["issues"]}
+    )
+    evidence = current["data"]["finding_observations"]
+    assert evidence["scope_complete"] is True
+    assert evidence["rows"][0]["observations"] == {
+        "noindex-on-200": "suppressed",
+        "canonical-mismatch": "suppressed",
+    }
+    assert evidence["rows"][0]["policy_checks"] == {
+        "indexability": "observed",
+        "canonical": "observed",
+    }
+    saved = store.conn.execute(
+        "SELECT stats_json FROM runs WHERE id = ?", (current["meta"]["finding_run_id"],)
+    ).fetchone()
+    assert json.loads(saved[0])["finding_observations"] == evidence
+    assert historical == {
+        row["id"]: row["state"]
+        for row in store.list_issues(PROPERTY, state=None)
+        if row["id"] in historical
+    }
+
+
+def test_crawl_policy_does_not_suppress_ambiguous_html_or_mismatch(tmp_path, store, monkeypatch):
+    class AmbiguousFetcher(FakeFetcher):
+        def fetch(self, url):
+            result = super().fetch(url)
+            if url == BASE_URL:
+                result.body = ROOT_HTML.replace(b"</body></html>", b"")
+            return result
+
+    monkeypatch.setattr(services, "Fetcher", AmbiguousFetcher)
+    service = SeoService(_config(), store=store, secrets=_secrets())
+    result = service.crawl_and_store(max_urls=5, page_policy=_technical_policy_file(tmp_path))
+    assert result["ok"], result
+    assert any(r["rule_id"] == "noindex-on-200" for r in result["data"]["issues"])
+    evidence = result["data"]["finding_observations"]
+    assert evidence["scope_complete"] is False
+    assert evidence["rows"][0]["policy_checks"]["indexability"] == "unknown"
+    assert evidence["rows"][0]["observations"]["noindex-on-200"] == "not_evaluated"
+    assert result["meta"]["truncated"]
+
+
+def test_crawl_finding_lifecycle_real_runs(tmp_path, store, monkeypatch):
+    monkeypatch.setattr(services, "Fetcher", FakeFetcher)
+    service = SeoService(_config(), store=store, secrets=_secrets())
+    first = service.crawl_and_store(max_urls=5, include_finding_observations=True)
+    assert first["ok"], first
+    assert first["data"]["finding_observations"]["scope_complete"] is True
+    a = first["meta"]["finding_run_id"]
+
+    class FixedFetcher(FakeFetcher):
+        def fetch(self, url):
+            result = super().fetch(url)
+            if url == BASE_URL:
+                result.body = ROOT_HTML.replace(b'content="noindex"', b'content="index"')
+            return result
+
+    monkeypatch.setattr(services, "Fetcher", FixedFetcher)
+    partial = service.crawl_and_store(max_urls=1, include_finding_observations=True)
+    assert partial["ok"], partial
+    b = partial["meta"]["finding_run_id"]
+    assert partial["data"]["finding_observations"]["scope_complete"] is False
+    db = tmp_path / "seo.db"
+    before = compare_finding_runs(db, a, b, strict=True)
+    assert before["data"]["counts"]["not_observed"] == 1
+    assert before["data"]["counts"]["resolved"] == 0
+    assert before["meta"]["truncated"]
+
+    fixed = service.crawl_and_store(max_urls=5, include_finding_observations=True)
+    assert fixed["ok"], fixed
+    c = fixed["meta"]["finding_run_id"]
+    assert fixed["data"]["finding_observations"]["scope_complete"] is True
+    after = compare_finding_runs(db, a, c, strict=True)
+    assert after["data"]["counts"]["resolved"] == 1
+    assert not after["meta"]["truncated"]
+    assert compare_finding_runs(db, a, c, strict=True) == after
+    # This is a projection; no issue state is closed by a read operation.
+    assert any(
+        r["rule_id"] == "noindex-on-200" and r["state"] == "open"
+        for r in store.list_issues(PROPERTY, state=None)
+    )
+
+    monkeypatch.setattr(services, "Fetcher", FakeFetcher)
+    again = service.crawl_and_store(max_urls=5, include_finding_observations=True)
+    d = again["meta"]["finding_run_id"]
+    assert compare_finding_runs(db, c, d)["data"]["counts"]["regressed"] == 1
+    assert compare_finding_runs(db, a, d)["data"]["counts"]["still_present"] == 1
+
+    # A changed policy cannot retrospectively resolve an observed finding.
+    scoped = service.crawl_and_store(max_urls=5, page_policy=_technical_policy_file(tmp_path))
+    with pytest.raises(SeoError, match="same scope and policy"):
+        compare_finding_runs(db, d, scoped["meta"]["finding_run_id"])
+
+    # A digest-consistent but contradictory observation is also rejected.
+    saved = store.conn.execute("SELECT stats_json FROM runs WHERE id = ?", (c,)).fetchone()
+    stats = json.loads(saved[0])
+    ev = stats["finding_observations"]
+    ev["rows"][0]["noindex"] = True
+    ev["sha256"] = fingerprint({k: v for k, v in ev.items() if k != "sha256"})
+    store.conn.execute("UPDATE runs SET stats_json = ? WHERE id = ?", (json.dumps(stats), c))
+    store.conn.commit()
+    with pytest.raises(SeoError, match="cannot read valid stored"):
+        compare_finding_runs(db, a, c)
+
+
+def test_invalid_policy_rejected_before_fetch(tmp_path, monkeypatch):
+    def forbidden(*args, **kwargs):
+        pytest.fail("invalid policy must not construct a fetcher")
+
+    monkeypatch.setattr(services, "Fetcher", forbidden)
+    path = tmp_path / "bad.json"
+    path.write_text(
+        '{"version":1,"origin":"https://elsewhere.example","pages":[]}', encoding="utf-8"
+    )
+    result = SeoService(_config(), secrets=_secrets()).crawl_and_store(page_policy=path)
+    assert result["ok"] is False
+    assert result["error"]["code"] == INVALID_INPUT

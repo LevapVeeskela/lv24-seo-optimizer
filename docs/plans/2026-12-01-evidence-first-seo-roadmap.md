@@ -385,6 +385,12 @@ step, and any dependency that needs a paid account for the default path.
 
 ## 0.18 — Advanced technical SEO
 
+Development update (unreleased): bounded canonical and multi-origin hreflang snapshot graphs;
+opt-in exact-URL policy file and actual crawl evidence for two rules, stored in existing run stats;
+read-only finding lifecycle comparison with matching scope/policy and strict incomplete semantics.
+Persistent issue/task reconciliation, broader rule applicability and remaining crawl features
+are not yet complete.
+
 - Scope: R5 page policies, R6 finding lifecycle and coverage, conditional fetch/pacing/budgets, trap
   detection, canonical graph and hreflang clusters, optional browser extra.
 - Dependencies: 0.16 (identity) and 0.17 (run records); existing crawl rules.

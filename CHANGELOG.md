@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+* Add opt-in exact-URL crawl page policies and persisted narrow finding observations (noindex/canonical) with read-only pairwise lifecycle projection. Partial evidence cannot resolve a finding; existing issue/task state is unchanged.
+
 * Add offline `geo hreflang` for explicitly scoped multilingual snapshots: reciprocity, locale conflicts, self references, x-default presence and observed canonical consistency.
 
 * Add offline `geo canonicals` over bounded HTML snapshot manifests: duplicate/conflicting canonical declarations, observed chains and cycles, explicit unresolved targets and snapshot fingerprints. No search-engine canonical selection inferred.
