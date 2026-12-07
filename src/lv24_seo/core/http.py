@@ -40,6 +40,7 @@ from lv24_seo.core.errors import (
     UPSTREAM_UNAVAILABLE,
     SeoError,
 )
+from lv24_seo.core.http_body import ACCEPT_ENCODING, BodyReadError, read_bounded_body
 from lv24_seo.core.ratelimit import Limiter
 
 DEFAULT_USER_AGENT = "lv24-seo/0.1 (+https://github.com/LevapVeeskela/lv24-seo-optimizer)"
@@ -96,7 +97,10 @@ class HttpClient:
         self._limiter = limiter if limiter is not None else _DEFAULT_LIMITER
         self._base_url = httpx.URL(base_url) if base_url else None
 
-        merged_headers: dict[str, str] = {"User-Agent": user_agent}
+        merged_headers: dict[str, str] = {
+            "User-Agent": user_agent,
+            "Accept-Encoding": ACCEPT_ENCODING,
+        }
         if headers:
             merged_headers.update(headers)
 
@@ -215,15 +219,18 @@ class HttpClient:
         kwargs.setdefault("timeout", min(self._timeout_seconds, remaining))
         with self._client.stream(method, url, **kwargs) as response:
             self._check_deadline(deadline, url)
-            body = bytearray()
-            for chunk in response.iter_bytes():
-                self._check_deadline(deadline, url)
-                if len(body) + len(chunk) > self._max_response_bytes:
-                    raise self._response_error(url, "provider response exceeds byte budget")
-                body.extend(chunk)
-            self._check_deadline(deadline, url)
-            # iter_bytes returns decoded content. Do not decode it twice when
-            # constructing a buffered response for existing adapter callers.
+            try:
+                body = read_bounded_body(
+                    response, self._max_response_bytes, lambda: self._check_deadline(deadline, url)
+                )
+            except BodyReadError as exc:
+                reason = (
+                    "provider response exceeds byte budget"
+                    if str(exc) == "too_large"
+                    else "invalid response encoding"
+                )
+                raise self._response_error(url, reason) from exc
+            # The body is decoded; avoid a second decoding in the buffered response.
             headers = httpx.Headers(response.headers)
             if headers.get("content-encoding"):
                 del headers["content-encoding"]
@@ -232,7 +239,7 @@ class HttpClient:
             return httpx.Response(
                 response.status_code,
                 headers=headers,
-                content=bytes(body),
+                content=body,
                 request=response.request,
                 extensions=response.extensions,
             )

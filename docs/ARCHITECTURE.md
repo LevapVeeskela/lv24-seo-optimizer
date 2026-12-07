@@ -271,10 +271,18 @@ query level (clicks/impressions) separately, and the report labels which engine 
   Native provider HTTP calls now wait at most 30 seconds for a quota token per attempt and
   use a cooperative 120-second elapsed budget across token waits, attempts and retry sleeps.
   The default per-I/O timeout remains 30 seconds; default attempt timeout is reduced to
-  remaining budget. The body accumulator is capped at 32 MB decoded bytes. Responses that
+  remaining budget. The body accumulator is capped at 32 MB decoded bytes. Native HTTP decoding
+  accepts identity, gzip and deflate, with zlib output bounded to 64 KiB per call,
+  encoded bytes capped at the decoded limit plus 64 KiB overhead (identity uses the
+  same limit), complete-stream verification, and at most 1,024 gzip members.
+  Unknown or stacked encodings are rejected, not parsed as plaintext. Native
+  requests advertise gzip/deflate only; prebuffered trusted adapters are outside
+  the decoder allocation guarantee. The crawler uses the same decoder and a
+  cooperative 120 s budget per fetch including DNS, pacing, redirects and retries. Responses that
   exceed either budget fail as UPSTREAM_UNAVAILABLE without an additional retry. The bound
-  is not a hard OS deadline or a peak-memory limit: socket/DNS calls and decoder/JSON-parser
-  allocations can overrun it; trusted custom request timeout overrides remain supported.
+  is not a hard OS deadline or process peak-memory limit: socket/DNS calls, transport
+  allocations, body copies and JSON parsing remain outside that guarantee; trusted
+  custom request timeout overrides remain supported.
   Retry-After greater than 30 seconds or the remaining budget is not shortened: the
   original HTTP failure is returned/mapped without another attempt. Direct raw response
   callers retain the structured error body within the same response bounds.
