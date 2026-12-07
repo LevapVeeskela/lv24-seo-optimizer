@@ -40,6 +40,17 @@ def read_collection_series(db_path: Path, ids: Sequence[str]) -> list[dict[str, 
     return _read_collections(db_path, ids)
 
 
+def read_collection_triplet(db_path: Path, ids: Sequence[str]) -> list[dict[str, Any]]:
+    """Read three distinct experiment windows in one bounded snapshot."""
+    if (
+        len(ids) != 3
+        or not all(isinstance(item, str) and _ID.fullmatch(item) for item in ids)
+        or len(set(ids)) != 3
+    ):
+        raise SeoError(code=INVALID_INPUT, message="expected three distinct collection SHA-256 IDs")
+    return _read_collections(db_path, ids)
+
+
 def _read_collections(db_path: Path, ids: Sequence[str]) -> list[dict[str, Any]]:
     if not db_path.is_file():
         raise SeoError(code=INVALID_INPUT, message="workspace evidence database unavailable")

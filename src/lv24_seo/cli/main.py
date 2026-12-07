@@ -3522,6 +3522,56 @@ def report_robust_anomalies(
     emit(payload, as_json=as_json, lines=lines)
 
 
+@report_app.command("seo-experiment")
+def report_seo_experiment(
+    protocol: Annotated[Path, typer.Option("--protocol")],
+    protocol_sha256: Annotated[str, typer.Option("--protocol-sha256")],
+    pre1: Annotated[str, typer.Option("--pre1")],
+    pre2: Annotated[str, typer.Option("--pre2")],
+    post: Annotated[str, typer.Option("--post")],
+    concurrent_release: Annotated[str, typer.Option("--concurrent-release")] = "unknown",
+    algorithm_change: Annotated[str, typer.Option("--algorithm-change")] = "unknown",
+    tracking_change: Annotated[str, typer.Option("--tracking-change")] = "unknown",
+    cohort_interference: Annotated[str, typer.Option("--cohort-interference")] = "unknown",
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Evaluate an explicitly frozen paired experiment using three stored GSC windows."""
+
+    def action() -> dict[str, Any]:
+        from lv24_seo.analysis.experiments import evaluate_experiment_file
+        from lv24_seo.composition import DB_FILENAME
+
+        db = data_dir_path(load_config(config_path)) / DB_FILENAME
+        return evaluate_experiment_file(
+            protocol,
+            protocol_sha256,
+            db,
+            [pre1, pre2, post],
+            confounders={
+                "concurrent_release": concurrent_release,
+                "algorithm_change": algorithm_change,
+                "tracking_change": tracking_change,
+                "cohort_interference": cohort_interference,
+            },
+            strict=strict,
+        )
+
+    payload = run_envelope(action)
+    lines = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"Verdict: {data['verdict']}",
+            f"Effect (clicks/page/day): {data['effect_mean']}",
+            f"Nominal bootstrap interval: {data['effect_bootstrap95']}",
+            *data["limitations_reasons"],
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
 @report_app.command("delivery-attempts")
 def report_delivery_attempts(
     include_resolved: Annotated[bool, typer.Option("--include-resolved")] = False,
