@@ -64,6 +64,7 @@ from lv24_seo.core.errors import (
 from lv24_seo.core.secrets import SecretStore
 from lv24_seo.core.timeutil import compare_period, days_between, local_today, utc_now
 from lv24_seo.core.write_gate import WRITE_SECRET_ENV
+from lv24_seo.crawl.cancellation import CrawlCancellation
 from lv24_seo.crawl.fetcher import Fetcher, RobotsPolicy, is_allowed
 from lv24_seo.crawl.graph import GraphStats, build_graph, normalize_url
 from lv24_seo.crawl.html import parse_html
@@ -416,6 +417,7 @@ class _CrawlOutcome:
     coverage_notes: list[str] = field(default_factory=list)
     finding_observations: dict[str, Any] | None = None
     finding_run_id: int | None = None
+    cancelled: bool = False
 
 
 class SeoService:
@@ -3345,6 +3347,7 @@ class SeoService:
         include_observations: bool = False,
         page_policy: Path | None = None,
         include_finding_observations: bool = False,
+        cancellation: CrawlCancellation | None = None,
     ) -> dict[str, Any]:
         """Crawl one site within ``max_urls`` and persist pages and rule violations."""
         warnings: list[str] = []
@@ -3358,6 +3361,7 @@ class SeoService:
                 include_observations,
                 page_policy,
                 include_finding_observations,
+                cancellation,
             ),
         )
 
@@ -3369,6 +3373,7 @@ class SeoService:
         include_observations: bool = False,
         page_policy: Path | None = None,
         include_finding_observations: bool = False,
+        cancellation: CrawlCancellation | None = None,
     ) -> dict[str, Any]:
         resolved_start = _start_url(start_url, self._config)
         limit = (
@@ -3390,7 +3395,9 @@ class SeoService:
 
         fetcher = Fetcher(user_agent=self._config.crawl.user_agent)
         try:
-            outcome = self._walk_site(fetcher, resolved_start, limit, collector=collector)
+            outcome = self._walk_site(
+                fetcher, resolved_start, limit, collector=collector, cancellation=cancellation
+            )
         finally:
             close = getattr(fetcher, "close", None)
             if callable(close):
@@ -3439,6 +3446,8 @@ class SeoService:
             "request_count": outcome.request_count,
             "request_budget": outcome.request_budget,
         }
+        if outcome.cancelled:
+            summary["cancelled"] = True
         graph = {
             "nodes": outcome.graph.nodes,
             "edges": outcome.graph.edges,
@@ -3464,6 +3473,8 @@ class SeoService:
             "sitemap_coverage": coverage.to_dict(),
         }
 
+        if outcome.cancelled:
+            warnings.append("crawl cancelled: completed observations retained; coverage incomplete")
         if outcome.errors:
             warnings.append(f"crawl: {len(outcome.errors)} urls could not be fetched")
         if outcome.blocked:
@@ -3521,6 +3532,13 @@ class SeoService:
             )
             data["observations"] = observation
             meta["truncated"] = bool(meta["truncated"] or observation["truncated"])
+        if outcome.cancelled:
+            meta["cancelled"] = True
+            meta["strict"] = True
+            meta["limitations"] = [
+                *cast(list[str], meta.get("limitations", [])),
+                "Cancelled crawl: coverage incomplete.",
+            ]
         return ok(data, meta=meta, warnings=_unique(warnings))
 
     def _walk_site(
@@ -3530,6 +3548,7 @@ class SeoService:
         max_urls: int,
         *,
         collector: FindingCollector | None = None,
+        cancellation: CrawlCancellation | None = None,
     ) -> _CrawlOutcome:
         parts = urlsplit(start_url)
         site_url = f"{parts.scheme}://{parts.netloc}"
@@ -3548,10 +3567,17 @@ class SeoService:
         if callable(limit_requests):
             request_budget = limit_requests(request_budget)
 
+        def _cancelled() -> bool:
+            return cancellation is not None and cancellation.requested
+
+        if cancellation is not None:
+            set_cancellation = getattr(fetcher, "set_cancellation", None)
+            if callable(set_cancellation):
+                set_cancellation(cancellation)
         fetch_robots = getattr(fetcher, "fetch_robots", None)
         robots = (
             fetch_robots(site_url)
-            if respect_robots and callable(fetch_robots)
+            if not _cancelled() and respect_robots and callable(fetch_robots)
             else RobotsPolicy(disallow=[], allow=[], sitemaps=[])
         )
 
@@ -3579,7 +3605,9 @@ class SeoService:
 
         supports_allow_url = "allow_url" in inspect.signature(fetcher.fetch).parameters
 
-        if robots.deferred:
+        if _cancelled():
+            truncated = True
+        elif robots.deferred:
             blocked.append(f"{start_url}: robots_unreachable_deferred")
             coverage_notes.append("robots.txt unreachable (5xx/network): crawl deferred")
             if _request_count() >= request_budget:
@@ -3601,9 +3629,13 @@ class SeoService:
                 queue,
                 coverage_notes,
                 request_budget=request_budget,
+                cancellation=cancellation,
             )
 
             while queue:
+                if _cancelled():
+                    truncated = True
+                    break
                 if _request_count() >= request_budget:
                     truncated = True
                     coverage_notes.append(
@@ -3621,6 +3653,9 @@ class SeoService:
                     result = fetcher.fetch(url, allow_url=allow_url)
                 else:
                     result = fetcher.fetch(url)
+                if _cancelled() or result.error == "cancelled":
+                    truncated = True
+                    break
                 if _request_count() > request_budget:
                     truncated = True
                     coverage_notes.append(
@@ -3671,6 +3706,10 @@ class SeoService:
                     discovered.add(key)
                     queue.append(link)
 
+        cancelled = _cancelled()
+        if cancelled:
+            truncated = True
+            coverage_notes.append("crawl cancelled; completed observations only")
         graph = build_graph(pages, site_host=host, root_url=start_url)
         issues = run_all(
             RuleContext(
@@ -3695,6 +3734,7 @@ class SeoService:
             graph=graph,
             robots=robots,
         )
+        outcome.cancelled = cancelled
         outcome.sitemap_urls = list(sitemap_urls)
         outcome.sitemap_truncated = sitemap_truncated
         outcome.sitemap_errors = list(sitemap_errors)
@@ -3717,6 +3757,7 @@ class SeoService:
         notes: list[str],
         *,
         request_budget: int | None = None,
+        cancellation: CrawlCancellation | None = None,
     ) -> tuple[list[str], bool, list[str]]:
         """Seed the frontier with sitemap inventory (bounded; failures are notes)."""
         candidates = list(dict.fromkeys(robots.sitemaps))
@@ -3735,6 +3776,9 @@ class SeoService:
         document_limit = 20
         documents_requested = 0
 
+        def _cancelled() -> bool:
+            return cancellation is not None and cancellation.requested
+
         def _out_of_requests() -> bool:
             count = getattr(fetcher, "request_count", 0)
             return request_budget is not None and isinstance(count, int) and count >= request_budget
@@ -3743,6 +3787,8 @@ class SeoService:
             nonlocal documents_requested
             if _host_of(url) != host or not _sitemap_in_scope(url):
                 return FetchResult(url=url, status=0, final_url=url, error="robots_blocked")
+            if _cancelled():
+                return FetchResult(url=url, status=0, final_url=url, error="cancelled")
             if _out_of_requests():
                 return FetchResult(
                     url=url, status=0, final_url=url, error="request_budget_exhausted"
@@ -3762,6 +3808,9 @@ class SeoService:
         truncated = False
         reader_errors: list[str] = []
         for candidate in candidates:
+            if _cancelled():
+                truncated = True
+                break
             if _out_of_requests():
                 truncated = True
                 reader_errors.append("request_budget_exhausted")
@@ -3786,7 +3835,7 @@ class SeoService:
                 reader_errors.append(f"{candidate}: {type(exc).__name__}")
                 continue
             for error in doc.errors:
-                if error == "request_budget_exhausted":
+                if error in ("request_budget_exhausted", "cancelled"):
                     truncated = True
                 # A missing standard sitemap is normal (no sitemap published),
                 # not a fetch failure worth warning about.
@@ -3866,7 +3915,7 @@ class SeoService:
                     issue.detail,
                 )
 
-            status = "partial" if outcome.errors else "ok"
+            status = "partial" if outcome.errors or outcome.cancelled else "ok"
             run_id = store.record_run(
                 "crawl",
                 property_id,
@@ -3879,6 +3928,7 @@ class SeoService:
                     "blocked": len(outcome.blocked),
                     "issues": len(outcome.issues),
                     "truncated": outcome.truncated,
+                    **({"cancelled": True} if outcome.cancelled else {}),
                     **(
                         {"finding_observations": outcome.finding_observations}
                         if outcome.finding_observations is not None

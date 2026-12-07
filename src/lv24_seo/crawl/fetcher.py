@@ -40,6 +40,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from lv24_seo.core.errors import INVALID_INPUT, SeoError
+from lv24_seo.crawl.cancellation import CrawlCancellation
 from lv24_seo.crawl.models import FetchResult
 
 DEFAULT_USER_AGENT = "lv24-seo/0.1 (+https://github.com/LevapVeeskela/lv24-seo-optimizer)"
@@ -135,6 +136,7 @@ class Fetcher:
         self._sleep = sleep
         self._request_count = 0
         self._request_budget: int | None = None
+        self._cancellation: CrawlCancellation | None = None
         self._last_end: float | None = None
         self.politeness_delay: float = 0.0
         self._pin_addresses = transport is None
@@ -170,6 +172,19 @@ class Fetcher:
             self._request_budget = min(self._request_budget, budget)
         return self._request_budget
 
+    def set_cancellation(self, cancellation: CrawlCancellation) -> None:
+        """Attach the caller's single-use stop token."""
+        self._cancellation = cancellation
+
+    def _cancelled(self) -> bool:
+        return self._cancellation is not None and self._cancellation.requested
+
+    def _wait(self, seconds: float) -> None:
+        if self._cancellation is None:
+            self._sleep(seconds)
+        else:
+            self._cancellation.wait(seconds)
+
     def _budget_exhausted(self) -> bool:
         return self._request_budget is not None and self._request_count >= self._request_budget
 
@@ -198,6 +213,8 @@ class Fetcher:
         current = url
         rate_limit_retries = 0
 
+        if self._cancelled():
+            return self._failure(url, current, chain, "cancelled", started)
         initial = _http_url(url)
         if initial is None:
             return self._failure(url, current, chain, "invalid_url", started)
@@ -214,7 +231,11 @@ class Fetcher:
             while True:
                 if self._budget_exhausted():
                     return self._failure(url, current, chain, "request_budget_exhausted", started)
+                if self._cancelled():
+                    return self._failure(url, current, chain, "cancelled", started)
                 self._pace()
+                if self._cancelled():
+                    return self._failure(url, current, chain, "cancelled", started)
                 self._request_count += 1
                 target_url = httpx.URL(current)
                 request_url = (
@@ -225,6 +246,8 @@ class Fetcher:
                 with self._client.stream(
                     "GET", request_url, headers=headers, extensions=extensions
                 ) as response:
+                    if self._cancelled():
+                        return self._failure(url, current, chain, "cancelled", started)
                     if response.status_code == 429 and rate_limit_retries < _MAX_RATE_LIMIT_RETRIES:
                         # Honour Retry-After instead of treating a throttle as a page answer.
                         # The response is closed by the context manager; the retry re-enters.
@@ -234,7 +257,7 @@ class Fetcher:
                             )
                         rate_limit_retries += 1
                         self._last_end = time.perf_counter()
-                        self._sleep(_retry_after_seconds(response.headers.get("Retry-After")))
+                        self._wait(_retry_after_seconds(response.headers.get("Retry-After")))
                         continue
                     if response.is_redirect:
                         target = _resolve_redirect(current, response.headers["Location"])
@@ -277,6 +300,8 @@ class Fetcher:
                     )
                     tls = _tls_info(ssl_object)
                     body = self._read_body(response, limit)
+                    if self._cancelled():
+                        return self._failure(url, current, chain, "cancelled", started)
                     if body is None:
                         return self._failure(url, current, chain, "too_large", started)
                     self._last_end = time.perf_counter()
@@ -342,6 +367,8 @@ class Fetcher:
         chunks: list[bytes] = []
         total = 0
         for chunk in response.iter_bytes():
+            if self._cancelled():
+                return None
             total += len(chunk)
             if total > max_bytes:
                 return None
@@ -356,7 +383,7 @@ class Fetcher:
             return
         wait = self.politeness_delay - (time.perf_counter() - self._last_end)
         if wait > 0:
-            self._sleep(wait)
+            self._wait(wait)
 
     def _outbound_address(self, target: httpx.URL) -> str | None:
         """Return a validated connection address, never a hostname requiring DNS."""

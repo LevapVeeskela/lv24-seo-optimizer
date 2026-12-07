@@ -19,8 +19,10 @@ import os
 import platform
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
+import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -64,6 +66,7 @@ from lv24_seo.core.errors import (
 from lv24_seo.core.logging import configure_logging_from_env
 from lv24_seo.core.secrets import OAUTH_SECRET_NAMES, SECRET_NAMES, SecretStore
 from lv24_seo.core.write_gate import WRITE_SECRET_ENV, WriteGate, WritePlan
+from lv24_seo.crawl.cancellation import CrawlCancellation
 from lv24_seo.crawl.fetcher import Fetcher
 from lv24_seo.crawl.sitemap import MAX_BYTES as SITEMAP_MAX_BYTES
 from lv24_seo.crawl.sitemap import SitemapReader
@@ -3229,6 +3232,12 @@ def crawl(
     config_path: Annotated[
         Path | None, typer.Option("--config", help="Config file to use.")
     ] = None,
+    cooperative_cancel: Annotated[
+        bool,
+        typer.Option(
+            "--cooperative-cancel", help="Ctrl+C stops acquisition and saves partial results."
+        ),
+    ] = False,
     observations: Annotated[bool, typer.Option("--observations")] = False,
     page_policy: Annotated[Path | None, typer.Option("--page-policy")] = None,
     finding_observations: Annotated[bool, typer.Option("--finding-observations")] = False,
@@ -3238,7 +3247,18 @@ def crawl(
 ) -> None:
     """Crawl one site within the URL budget and store pages and issues."""
 
+    token = CrawlCancellation() if cooperative_cancel else None
+
     def action(service: SeoService, config: SeoConfig) -> dict[str, Any]:
+        if token is not None:
+            return service.crawl_and_store(
+                start_url=start,
+                max_urls=max_urls,
+                include_observations=observations,
+                page_policy=page_policy,
+                include_finding_observations=finding_observations,
+                cancellation=token,
+            )
         if page_policy is not None or finding_observations:
             return service.crawl_and_store(
                 start_url=start,
@@ -3253,7 +3273,23 @@ def crawl(
             )
         return service.crawl_and_store(start_url=start, max_urls=max_urls)
 
-    payload = _run(config_path, action, persist=True, strict=strict)
+    if token is None:
+        payload = _run(config_path, action, persist=True, strict=strict)
+    elif threading.current_thread() is not threading.main_thread():
+        payload = fail(
+            SeoError(code=INVALID_INPUT, message="cooperative SIGINT requires main thread")
+        )
+    else:
+        previous = signal.getsignal(signal.SIGINT)
+
+        def stop(_signum: int, _frame: Any) -> None:
+            token.cancel()
+
+        signal.signal(signal.SIGINT, stop)
+        try:
+            payload = _run(config_path, action, persist=True, strict=strict)
+        finally:
+            signal.signal(signal.SIGINT, previous)
     emit(payload, as_json=as_json, lines=_crawl_lines(payload))
 
 
