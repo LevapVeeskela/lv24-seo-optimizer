@@ -29,3 +29,6 @@ actual rich results, ranking or source trust. No network, DB or new dependency.
 
 This extends the offline HTML regression workflow; review baselines independently
 and never auto-update a baseline in response to a gate failure.
+
+The same [CI report formats](html-regression.md#ci-report-formats) are available: SARIF and
+JUnit XML preserve the gate's exit status and report unknown evidence as non-passing.

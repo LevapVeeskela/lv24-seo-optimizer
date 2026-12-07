@@ -9,6 +9,7 @@ from lv24_seo.analysis.aeo import inspect_content_file, inspect_content_url
 from lv24_seo.analysis.clusters import inspect_cluster_file
 from lv24_seo.analysis.geo import inspect_geo
 from lv24_seo.analysis.regression import FailOn, compare_html_files
+from lv24_seo.analysis.regression_ci import CIFormat, render_ci, validate_ci_options
 from lv24_seo.analysis.schema_regression import compare_schema_files
 from lv24_seo.analysis.topics import inspect_local_topics, inspect_topic_file
 from lv24_seo.cli import emit, run_envelope
@@ -74,9 +75,27 @@ def regression(
     candidate: Annotated[Path, typer.Option("--candidate", help="Candidate UTF-8 HTML file.")],
     fail_on: Annotated[FailOn, typer.Option("--fail-on")] = FailOn.MEDIUM,
     as_json: Annotated[bool, typer.Option("--json")] = False,
+    output_format: Annotated[CIFormat | None, typer.Option("--format")] = None,
+    artifact_uri: Annotated[str | None, typer.Option("--artifact-uri")] = None,
 ) -> None:
     """Fail CI on new or increased findings in a fixed local HTML rule profile."""
-    payload = run_envelope(lambda: compare_html_files(baseline, candidate, fail_on=fail_on))
+
+    def action() -> dict[str, Any]:
+        validate_ci_options(output_format, as_json, artifact_uri)
+        return compare_html_files(baseline, candidate, fail_on=fail_on)
+
+    payload = run_envelope(action)
+    if output_format is not None and not as_json:
+        # Invalid URI/options never reach the renderer as location metadata.
+        try:
+            uri = validate_ci_options(output_format, as_json, artifact_uri)
+        except SeoError:
+            uri = None
+        report, code = render_ci(
+            payload, output_format, profile="single_page_markup_v1", artifact_uri=uri
+        )
+        typer.echo(report)
+        raise typer.Exit(code=code)
     lines: list[str] = []
     exit_code: int | None = None
     if payload["ok"]:
@@ -97,9 +116,27 @@ def schema_regression(
     baseline: Annotated[Path, typer.Option("--baseline", help="Baseline UTF-8 HTML file.")],
     candidate: Annotated[Path, typer.Option("--candidate", help="Candidate UTF-8 HTML file.")],
     as_json: Annotated[bool, typer.Option("--json")] = False,
+    output_format: Annotated[CIFormat | None, typer.Option("--format")] = None,
+    artifact_uri: Annotated[str | None, typer.Option("--artifact-uri")] = None,
 ) -> None:
     """Compare literal JSON-LD declarations and existing LV24 rule findings."""
-    payload = run_envelope(lambda: compare_schema_files(baseline, candidate))
+
+    def action() -> dict[str, Any]:
+        validate_ci_options(output_format, as_json, artifact_uri)
+        return compare_schema_files(baseline, candidate)
+
+    payload = run_envelope(action)
+    if output_format is not None and not as_json:
+        # Invalid URI/options never reach the renderer as location metadata.
+        try:
+            uri = validate_ci_options(output_format, as_json, artifact_uri)
+        except SeoError:
+            uri = None
+        report, code = render_ci(
+            payload, output_format, profile="literal_jsonld_v1", artifact_uri=uri
+        )
+        typer.echo(report)
+        raise typer.Exit(code=code)
     lines: list[str] = []
     exit_code: int | None = None
     if payload["ok"]:
