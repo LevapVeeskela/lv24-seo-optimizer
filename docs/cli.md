@@ -576,6 +576,11 @@ not only the provider-lagged traffic window, so a collection is visible in the s
 
 ## Reports
 
+[Fixed paired SEO experiments](guides/seo-experiments.md):
+`report seo-experiment --protocol protocol.json --protocol-sha256 SHA --pre1 SHA1 --pre2 SHA2 --post SHA3 --strict --json`
+reads three immutable observations and projects a descriptive paired DiD.
+
+
 Experimental statistical reports: [statistical SEO](guides/statistical-seo.md).
 Use `report collections --profile query-page` or `--profile daily` to discover candidate IDs;
 `report query-statistics --previous TRAIN_SHA --current HOLDOUT_SHA --strict --json` compares

@@ -1,0 +1,77 @@
+# Fixed paired SEO experiments (experimental)
+
+Before any intervention, define and archive the exact protocol bytes and
+SHA-256 in an independently dated record. The command verifies bytes, not
+that they actually existed before the intervention. It does not create an
+experiment ledger, choose cohorts, modify a site or verify the change.
+
+Example protocol (abbreviated: at least 20 eligible pairs needed for a
+conclusive descriptive report):
+
+```json
+{
+  "version": 1,
+  "hypothesis": "Improving treatment snippets increases clicks",
+  "dataset_id": "REPLACE_WITH_64_HEX_DATASET_SHA",
+  "pre1_start": "2026-10-01",
+  "window_days": 7,
+  "metric": "clicks_per_page_day",
+  "direction": "increase",
+  "mde": 2,
+  "max_pretrend": 0.5,
+  "pairs": [
+    {"treatment": "https://example.com/t1", "control": "https://example.com/c1"}
+  ],
+  "stopping_rule": "fixed_three_windows_no_early_stop"
+}
+```
+
+All fields are required; 1..200 disjoint exact canonical URL identities,
+one origin; no wildcard or automatic matching. Dates define three adjacent
+equal windows of 7, 14, 21 or 28 days; intervention starts at the third
+window. MDE is an explicit practical gain threshold (clicks per page per
+day), NOT a calculated statistical minimum detectable effect. The
+positive pretrend tolerance must not exceed MDE. Select matching pages
+using pre-intervention criteria and record the rationale externally.
+Do not select pairs or change thresholds after seeing results.
+
+Use stored final GSC page-only byPage collections with identical dataset
+ID and cap. Discover candidates via `report collections --profile page`.
+Keep exact protocol SHA-256 from the archived bytes, then evaluate:
+
+```bash
+lv24-seo report seo-experiment --protocol protocol.json --protocol-sha256 PROTOCOL_SHA --pre1 SHA1 --pre2 SHA2 --post SHA3 --strict --json
+```
+
+Four confounder flags default to unknown: `--concurrent-release`,
+`--algorithm-change`, `--tracking-change`, `--cohort-interference`.
+Allowed values: clear, present, unknown. Clear means an operator explicitly
+attests their assessment; the command does not verify it. Any present or
+unknown value blocks a conclusive verdict. Independently document the
+technical intervention and verify it before attributing traffic changes.
+
+For each declared pair, compute per-page daily mean clicks in each window.
+The placebo pretrend is (T2 - T1) - (C2 - C1); post difference-in-differences
+is (T3 - T2) - (C3 - C2). Each pair has equal weight. No missing row is
+imputed to zero. Explicit observed zeros are valid after intervention.
+Both baseline windows must have at least 10 clicks and 100 impressions
+for each page. All declared pairs must be observed and eligible and at
+least 20 pairs are required. Capped collections block conclusions.
+
+Use a deterministic nominal 95% percentile bootstrap over matched pairs
+(2000 resamples, seed 20261209). The pretrend interval must fit entirely
+within the declared equivalence tolerance. The post interval width cannot
+exceed twice the practical MDE. A lower endpoint >= MDE yields
+observed_gain_above_mde; upper endpoint < MDE yields observed_gain_below_mde.
+Otherwise inconclusive. The latter is not proof of no effect. Intervals
+crossing the threshold, missing pairs, insufficient volume, pretrend and
+confounder failures all return strict exit 5. Exit 0 means the narrow
+descriptive screen completed, not a causal success or actual statistical
+power guarantee. Bootstrap assumptions (independent exchangeable pairs)
+may fail for pages on one site; aggregate windows cannot test all trends.
+No correction for repeated attempts; do not cherry-pick or rerun to stop
+early. No automatic action is authorized, technical_fix_verified is false.
+No network or database writes/migration; URLs may contain sensitive query
+parameters, review output before sharing. Real calibration, persistent
+preregistration/attestation, interrupted time series, and power analysis
+remain future work.
