@@ -8,6 +8,7 @@ import typer
 from lv24_seo.analysis.aeo import inspect_content_file, inspect_content_url
 from lv24_seo.analysis.clusters import inspect_cluster_file
 from lv24_seo.analysis.geo import inspect_geo
+from lv24_seo.analysis.orphan_topology import inspect_orphan_file
 from lv24_seo.analysis.regression import FailOn, compare_html_files
 from lv24_seo.analysis.regression_ci import CIFormat, render_ci, validate_ci_options
 from lv24_seo.analysis.schema_regression import compare_schema_files
@@ -211,6 +212,28 @@ def topics(
             f"Pages: {data['counts']['pages']}",
             f"Cluster candidates: {data['counts']['cluster_candidates']}",
             f"Gap candidates: {data['counts']['gap_candidates']}",
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
+@geo_app.command("orphans")
+def orphans(
+    observations: Annotated[Path, typer.Option("--observations", help="Native crawl export JSON.")],
+    root: Annotated[str, typer.Option("--root", help="Explicit root URL.")],
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Inspect export-scoped orphan candidates and observed link topology offline."""
+    payload = run_envelope(lambda: inspect_orphan_file(observations, root, strict=strict))
+    lines = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"Pages: {data['counts']['pages']}",
+            f"Orphan candidates: {data['counts']['orphan_candidates']}",
+            f"Disconnected candidates: {data['counts']['disconnected_candidates']}",
+            f"Unknown: {data['counts']['unknown']}",
             *payload["meta"]["limitations"],
         ]
     emit(payload, as_json=as_json, lines=lines)
