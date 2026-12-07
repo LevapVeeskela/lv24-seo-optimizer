@@ -576,6 +576,11 @@ not only the provider-lagged traffic window, so a collection is visible in the s
 
 ## Reports
 
+[Bounded review action plans](guides/action-plan.md):
+`report action-plan --previous-run 12 --current-run 13 --url URL --max-actions 10 --strict --json`
+builds typed review recommendations; `--proposal FILE` independently validates exact selections without execution.
+
+
 [Typed crawl evidence graph](guides/evidence-graph.md):
 `report evidence-graph --previous-run 12 --current-run 13 --url URL --depth 2 --strict --json`
 traces canonical neighbors, narrow rule observations, local triage and historical resolution receipts.

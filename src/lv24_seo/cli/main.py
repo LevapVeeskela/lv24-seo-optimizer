@@ -3604,6 +3604,53 @@ def report_evidence_graph(
     emit(payload, as_json=as_json, lines=lines)
 
 
+@report_app.command("action-plan")
+def report_action_plan(
+    previous_run: Annotated[int, typer.Option("--previous-run", min=1)],
+    current_run: Annotated[int, typer.Option("--current-run", min=1)],
+    url: Annotated[str, typer.Option("--url")],
+    depth: Annotated[int, typer.Option("--depth", min=0, max=3)] = 1,
+    page_limit: Annotated[int, typer.Option("--page-limit", min=1, max=30)] = 30,
+    max_actions: Annotated[int, typer.Option("--max-actions", min=1, max=20)] = 10,
+    proposal: Annotated[Path | None, typer.Option("--proposal")] = None,
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Build bounded review actions or validate untrusted action selections."""
+
+    def action() -> dict[str, Any]:
+        from lv24_seo.analysis.action_plan import build_action_plan, read_proposal
+        from lv24_seo.composition import DB_FILENAME
+
+        db = data_dir_path(load_config(config_path)) / DB_FILENAME
+        return build_action_plan(
+            db,
+            previous_run,
+            current_run,
+            url,
+            depth=depth,
+            page_limit=page_limit,
+            max_actions=max_actions,
+            proposal=read_proposal(proposal) if proposal else None,
+            strict=strict,
+        )
+
+    payload = run_envelope(action)
+    lines = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"Graph: {data['graph_sha256']}",
+            f"Catalogue: {data['catalogue_sha256']}",
+            f"Candidates: {len(data['candidates'])}/{data['candidate_count']}",
+            f"Proposal validated: {data['proposal_validated']}",
+            "Execution authorized: false",
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
 @report_app.command("delivery-attempts")
 def report_delivery_attempts(
     include_resolved: Annotated[bool, typer.Option("--include-resolved")] = False,
