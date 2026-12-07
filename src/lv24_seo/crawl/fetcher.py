@@ -56,6 +56,7 @@ _RULE_FIELDS = frozenset({"disallow", "allow", "crawl-delay"})
 _MAX_RATE_LIMIT_RETRIES = 1
 _DEFAULT_RATE_LIMIT_DELAY = 1.0
 _MAX_RETRY_AFTER_SECONDS = 30.0
+MAX_CRAWL_DELAY_SECONDS = 30.0
 
 # robots.txt patterns are attacker-controlled. Matching is linear (no regex backtracking) and
 # the pattern is capped so a hostile file cannot burn CPU: consecutive ``*`` collapse to one
@@ -136,6 +137,7 @@ class Fetcher:
         self._sleep = sleep
         self._request_count = 0
         self._request_budget: int | None = None
+        self._rate_limit_deferred = False
         self._cancellation: CrawlCancellation | None = None
         self._last_end: float | None = None
         self.politeness_delay: float = 0.0
@@ -189,6 +191,11 @@ class Fetcher:
         return self._request_budget is not None and self._request_count >= self._request_budget
 
     @property
+    def rate_limit_deferred(self) -> bool:
+        """A terminal throttle stops further requests for this fetcher lifetime."""
+        return self._rate_limit_deferred
+
+    @property
     def max_redirects(self) -> int:
         """Redirect hops followed per page before ``too_many_redirects``."""
         return self._max_redirects
@@ -215,6 +222,14 @@ class Fetcher:
 
         if self._cancelled():
             return self._failure(url, current, chain, "cancelled", started)
+        if self._rate_limit_deferred:
+            return self._failure(url, current, chain, "rate_limit_deferred", started)
+        if (
+            not math.isfinite(self.politeness_delay)
+            or self.politeness_delay > MAX_CRAWL_DELAY_SECONDS
+            or self.politeness_delay < 0
+        ):
+            return self._failure(url, current, chain, "crawl_delay_exceeds_budget", started)
         initial = _http_url(url)
         if initial is None:
             return self._failure(url, current, chain, "invalid_url", started)
@@ -248,17 +263,23 @@ class Fetcher:
                 ) as response:
                     if self._cancelled():
                         return self._failure(url, current, chain, "cancelled", started)
-                    if response.status_code == 429 and rate_limit_retries < _MAX_RATE_LIMIT_RETRIES:
-                        # Honour Retry-After instead of treating a throttle as a page answer.
-                        # The response is closed by the context manager; the retry re-enters.
-                        if self._budget_exhausted():
-                            return self._failure(
-                                url, current, chain, "request_budget_exhausted", started
-                            )
-                        rate_limit_retries += 1
-                        self._last_end = time.perf_counter()
-                        self._wait(_retry_after_seconds(response.headers.get("Retry-After")))
-                        continue
+                    if response.status_code == 429:
+                        delay = _retry_after_seconds(response.headers.get("Retry-After"))
+                        if (
+                            rate_limit_retries < _MAX_RATE_LIMIT_RETRIES
+                            and delay <= _MAX_RETRY_AFTER_SECONDS
+                        ):
+                            if self._budget_exhausted():
+                                return self._failure(
+                                    url, current, chain, "request_budget_exhausted", started
+                                )
+                            rate_limit_retries += 1
+                            self._last_end = time.perf_counter()
+                            self._wait(delay)
+                            continue
+                        # Preserve the actual 429 observation, but no more requests
+                        # in this crawl. Never shorten the server's requested delay.
+                        self._rate_limit_deferred = True
                     if response.is_redirect:
                         target = _resolve_redirect(current, response.headers["Location"])
                         if target is None:
@@ -649,7 +670,7 @@ def _glob_match(pattern: str, text: str, *, anchored: bool) -> bool:
 
 
 def _retry_after_seconds(value: str | None) -> float:
-    """Delay requested by ``Retry-After`` (seconds or HTTP-date), bounded and defaulted."""
+    """Parse the requested delay; the caller decides whether it fits the budget."""
     if value is None:
         return _DEFAULT_RATE_LIMIT_DELAY
     raw = value.strip()
@@ -666,10 +687,13 @@ def _retry_after_seconds(value: str | None) -> float:
             return _DEFAULT_RATE_LIMIT_DELAY
         if when.tzinfo is None:
             when = when.replace(tzinfo=UTC)
-        seconds = when.timestamp() - time.time()
+        try:
+            seconds = when.timestamp() - time.time()
+        except (OverflowError, OSError, ValueError):
+            return _DEFAULT_RATE_LIMIT_DELAY
     if not math.isfinite(seconds):
         return _DEFAULT_RATE_LIMIT_DELAY
-    return min(max(0.0, seconds), _MAX_RETRY_AFTER_SECONDS)
+    return max(0.0, seconds)
 
 
 def _http_url(url: str) -> httpx.URL | None:

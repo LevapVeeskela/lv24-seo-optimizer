@@ -65,7 +65,7 @@ from lv24_seo.core.secrets import SecretStore
 from lv24_seo.core.timeutil import compare_period, days_between, local_today, utc_now
 from lv24_seo.core.write_gate import WRITE_SECRET_ENV
 from lv24_seo.crawl.cancellation import CrawlCancellation
-from lv24_seo.crawl.fetcher import Fetcher, RobotsPolicy, is_allowed
+from lv24_seo.crawl.fetcher import MAX_CRAWL_DELAY_SECONDS, Fetcher, RobotsPolicy, is_allowed
 from lv24_seo.crawl.graph import GraphStats, build_graph, normalize_url
 from lv24_seo.crawl.html import parse_html
 from lv24_seo.crawl.models import FetchResult, Issue, PageData, RuleContext
@@ -418,6 +418,7 @@ class _CrawlOutcome:
     finding_observations: dict[str, Any] | None = None
     finding_run_id: int | None = None
     cancelled: bool = False
+    deferred_reason: str | None = None
 
 
 class SeoService:
@@ -3448,6 +3449,8 @@ class SeoService:
         }
         if outcome.cancelled:
             summary["cancelled"] = True
+        if outcome.deferred_reason:
+            summary["deferred_reason"] = outcome.deferred_reason
         graph = {
             "nodes": outcome.graph.nodes,
             "edges": outcome.graph.edges,
@@ -3532,6 +3535,8 @@ class SeoService:
             )
             data["observations"] = observation
             meta["truncated"] = bool(meta["truncated"] or observation["truncated"])
+        if outcome.deferred_reason:
+            meta["deferred_reason"] = outcome.deferred_reason
         if outcome.cancelled:
             meta["cancelled"] = True
             meta["strict"] = True
@@ -3587,6 +3592,7 @@ class SeoService:
         errors: list[str] = []
         blocked: list[str] = []
         truncated = False
+        deferred_reason: str | None = None
         coverage_notes: list[str] = []
         downgrades = 0
         sitemap_urls: list[str] = []
@@ -3605,8 +3611,24 @@ class SeoService:
 
         supports_allow_url = "allow_url" in inspect.signature(fetcher.fetch).parameters
 
+        def _throttled() -> bool:
+            return getattr(fetcher, "rate_limit_deferred", False) is True
+
         if _cancelled():
             truncated = True
+        elif _throttled():
+            truncated = True
+            deferred_reason = "rate_limit_deferred"
+        elif (
+            respect_robots
+            and robots.crawl_delay is not None
+            and (
+                not math.isfinite(robots.crawl_delay)
+                or robots.crawl_delay > MAX_CRAWL_DELAY_SECONDS
+            )
+        ):
+            truncated = True
+            deferred_reason = "crawl_delay_exceeds_budget"
         elif robots.deferred:
             blocked.append(f"{start_url}: robots_unreachable_deferred")
             coverage_notes.append("robots.txt unreachable (5xx/network): crawl deferred")
@@ -3633,6 +3655,9 @@ class SeoService:
             )
 
             while queue:
+                if _throttled():
+                    truncated = True
+                    break
                 if _cancelled():
                     truncated = True
                     break
@@ -3684,6 +3709,14 @@ class SeoService:
                     collector.capture(page, result)
                 if page.downgraded:
                     downgrades += 1
+                if page.status == 429:
+                    truncated = True
+                    deferred_reason = "rate_limit_deferred"
+                    break
+                if result.error in ("rate_limit_deferred", "crawl_delay_exceeds_budget"):
+                    truncated = True
+                    deferred_reason = result.error
+                    break
                 if result.error:
                     errors.append(f"{url}: {result.error}")
                     if result.error == "request_budget_exhausted":
@@ -3706,6 +3739,11 @@ class SeoService:
                     discovered.add(key)
                     queue.append(link)
 
+        if _throttled():
+            deferred_reason = "rate_limit_deferred"
+        if deferred_reason:
+            truncated = True
+            coverage_notes.append(f"crawl deferred: {deferred_reason}")
         cancelled = _cancelled()
         if cancelled:
             truncated = True
@@ -3735,6 +3773,7 @@ class SeoService:
             robots=robots,
         )
         outcome.cancelled = cancelled
+        outcome.deferred_reason = deferred_reason
         outcome.sitemap_urls = list(sitemap_urls)
         outcome.sitemap_truncated = sitemap_truncated
         outcome.sitemap_errors = list(sitemap_errors)
@@ -3789,6 +3828,8 @@ class SeoService:
                 return FetchResult(url=url, status=0, final_url=url, error="robots_blocked")
             if _cancelled():
                 return FetchResult(url=url, status=0, final_url=url, error="cancelled")
+            if getattr(fetcher, "rate_limit_deferred", False) is True:
+                return FetchResult(url=url, status=0, final_url=url, error="rate_limit_deferred")
             if _out_of_requests():
                 return FetchResult(
                     url=url, status=0, final_url=url, error="request_budget_exhausted"
@@ -3808,6 +3849,10 @@ class SeoService:
         truncated = False
         reader_errors: list[str] = []
         for candidate in candidates:
+            if getattr(fetcher, "rate_limit_deferred", False) is True:
+                truncated = True
+                reader_errors.append("rate_limit_deferred")
+                break
             if _cancelled():
                 truncated = True
                 break
@@ -3835,7 +3880,7 @@ class SeoService:
                 reader_errors.append(f"{candidate}: {type(exc).__name__}")
                 continue
             for error in doc.errors:
-                if error in ("request_budget_exhausted", "cancelled"):
+                if error in ("request_budget_exhausted", "cancelled", "rate_limit_deferred"):
                     truncated = True
                 # A missing standard sitemap is normal (no sitemap published),
                 # not a fetch failure worth warning about.
@@ -3863,6 +3908,8 @@ class SeoService:
             if len(collected) >= max_urls:
                 truncated = True
                 break
+        if getattr(fetcher, "rate_limit_deferred", False) is True:
+            truncated = True
         added = 0
         for url in collected:
             key = normalize_url(url)
@@ -3915,7 +3962,11 @@ class SeoService:
                     issue.detail,
                 )
 
-            status = "partial" if outcome.errors or outcome.cancelled else "ok"
+            status = (
+                "partial"
+                if outcome.errors or outcome.cancelled or outcome.deferred_reason
+                else "ok"
+            )
             run_id = store.record_run(
                 "crawl",
                 property_id,
@@ -3929,6 +3980,11 @@ class SeoService:
                     "issues": len(outcome.issues),
                     "truncated": outcome.truncated,
                     **({"cancelled": True} if outcome.cancelled else {}),
+                    **(
+                        {"deferred_reason": outcome.deferred_reason}
+                        if outcome.deferred_reason
+                        else {}
+                    ),
                     **(
                         {"finding_observations": outcome.finding_observations}
                         if outcome.finding_observations is not None
