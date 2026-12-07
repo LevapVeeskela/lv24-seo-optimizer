@@ -62,6 +62,49 @@ protocol remain separate. The graph is historical and not necessarily
 the latest crawl. No site-wide completeness or live state claim.
 Fingerprints are consistency checks, not signatures. Do not copy
 untrusted HTML, URLs, query text or plan content into an executable
-shell command. No external model inference occurs in this module.
-A later adapter will require explicit consent, bounded time/token/tool
-budgets and separate adversarial evaluation.
+shell command. No external model inference occurs in the deterministic catalogue or
+proposal validator.
+
+## Optional local model selection
+
+Explicitly opt in using the model identifier of a trusted, already
+running OpenAI-compatible server (LM Studio, Ollama or llama.cpp if
+compatible with the response contract):
+
+```bash
+lv24-seo report action-plan --previous-run 12 --current-run 13 --url https://example.com/a --local-model YOUR_MODEL_ID --local-port 1234 --strict --json
+```
+
+The same command works in PowerShell. --local-model and --proposal
+are mutually exclusive. --local-port requires --local-model.
+The endpoint is fixed to 127.0.0.1 /v1/chat/completions, with no
+environment proxy, redirects, auth credentials, cloud fallback or
+retries. Only a fixed instruction and numbered recommendation kinds
+are transmitted; no URLs, site text, IDs, issue/task payloads or
+user-defined prompts. The model cannot distinguish pages with the
+same recommendation kind. This is intentionally a narrow selection
+adapter, not an assessment of reasoning quality or a useful ranking
+improvement over the deterministic order.
+
+Maximum one model call, one returned choice, 20 candidate actions,
+8000 request bytes, 64000 response bytes and 4096 content bytes.
+Request max_tokens=256. Server-reported usage must contain nonnegative
+integer prompt/completion/total counts, consistent totals, prompt
+<=4096 and completion <=256. These are post-response checks, not a
+hard tokenizer or runtime quota; a local server can ignore them.
+HTTP connect timeout 3 seconds, other timeouts 10 seconds, cooperative
+30-second response deadline; server computation may outlive the client.
+Only a stop-completed assistant JSON object with a nonempty array
+of unique allowed integer selections is accepted. Reject tools,
+function calls, refusals, malformed or oversized responses, unknown
+model IDs and over-budget usage. No raw model output is exported.
+
+The engine maps numbers to canonical action IDs and independently
+rebuilds the graph/catalogue using their original hashes. A stale
+selection fails; even a validated one authorizes no execution.
+Strict incomplete evidence and empty catalogues skip inference.
+Errors never silently substitute a deterministic or remote model.
+Mock tests cover adversarial transport/response/selection cases.
+Actual compatibility, latency and ranking quality of installed local
+models remain unverified. Only connect a trusted local server: the
+engine cannot verify model weights or prevent server-side forwarding.
