@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+* Enforce the native crawl's aggregate HTTP attempt budget before every request, including robots, sitemap documents, redirect hops and retry; report explicit incomplete evidence instead of sending an over-budget request.
+
 * Bound aggregate crawl sitemap inventory and share the 20-document discovery budget across top-level and nested sitemaps; use stable set-based deduplication.
 
 * Add explicit single-call loopback review selector with strict response/usage bounds, minimized numbered action-kind prompts and independent stale-catalogue validation. No execution, tool calls, writes or automatic fallback.

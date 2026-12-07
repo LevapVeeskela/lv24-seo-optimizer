@@ -3535,6 +3535,19 @@ class SeoService:
         site_url = f"{parts.scheme}://{parts.netloc}"
         host = (parts.hostname or "").lower()
         respect_robots = self._config.crawl.respect_robots
+        max_redirects = getattr(fetcher, "max_redirects", 5)
+        if not isinstance(max_redirects, int) or max_redirects < 0:
+            max_redirects = 5
+        request_budget = 1 + max_urls * (max_redirects + 1)
+
+        def _request_count() -> int:
+            count = getattr(fetcher, "request_count", 0)
+            return count if isinstance(count, int) else 0
+
+        limit_requests = getattr(fetcher, "limit_requests", None)
+        if callable(limit_requests):
+            request_budget = limit_requests(request_budget)
+
         fetch_robots = getattr(fetcher, "fetch_robots", None)
         robots = (
             fetch_robots(site_url)
@@ -3566,18 +3579,12 @@ class SeoService:
 
         supports_allow_url = "allow_url" in inspect.signature(fetcher.fetch).parameters
 
-        max_redirects = getattr(fetcher, "max_redirects", 5)
-        if not isinstance(max_redirects, int) or max_redirects < 0:
-            max_redirects = 5
-        request_budget = 1 + max_urls * (max_redirects + 1)
-
-        def _request_count() -> int:
-            count = getattr(fetcher, "request_count", 0)
-            return count if isinstance(count, int) else 0
-
         if robots.deferred:
             blocked.append(f"{start_url}: robots_unreachable_deferred")
             coverage_notes.append("robots.txt unreachable (5xx/network): crawl deferred")
+            if _request_count() >= request_budget:
+                truncated = True
+                coverage_notes.append("HTTP request budget exhausted during robots discovery")
         else:
             if respect_robots and robots.crawl_delay:
                 try:
@@ -3585,7 +3592,15 @@ class SeoService:
                 except AttributeError:
                     coverage_notes.append("crawl-delay ignored: fetcher has no pacing hook")
             sitemap_urls, sitemap_truncated, sitemap_errors = self._discover_sitemap_urls(
-                fetcher, site_url, host, robots, max_urls, discovered, queue, coverage_notes
+                fetcher,
+                site_url,
+                host,
+                robots,
+                max_urls,
+                discovered,
+                queue,
+                coverage_notes,
+                request_budget=request_budget,
             )
 
             while queue:
@@ -3636,6 +3651,10 @@ class SeoService:
                     downgrades += 1
                 if result.error:
                     errors.append(f"{url}: {result.error}")
+                    if result.error == "request_budget_exhausted":
+                        truncated = True
+                        coverage_notes.append("HTTP request budget exhausted inside fetch")
+                        break
                     continue
                 if not 200 <= page.status < 300:
                     continue
@@ -3696,6 +3715,8 @@ class SeoService:
         discovered: set[str],
         queue: deque[str],
         notes: list[str],
+        *,
+        request_budget: int | None = None,
     ) -> tuple[list[str], bool, list[str]]:
         """Seed the frontier with sitemap inventory (bounded; failures are notes)."""
         candidates = list(dict.fromkeys(robots.sitemaps))
@@ -3714,10 +3735,18 @@ class SeoService:
         document_limit = 20
         documents_requested = 0
 
+        def _out_of_requests() -> bool:
+            count = getattr(fetcher, "request_count", 0)
+            return request_budget is not None and isinstance(count, int) and count >= request_budget
+
         def _scoped_fetch(url: str) -> FetchResult:
             nonlocal documents_requested
             if _host_of(url) != host or not _sitemap_in_scope(url):
                 return FetchResult(url=url, status=0, final_url=url, error="robots_blocked")
+            if _out_of_requests():
+                return FetchResult(
+                    url=url, status=0, final_url=url, error="request_budget_exhausted"
+                )
             if documents_requested >= document_limit:
                 return FetchResult(url=url, status=0, final_url=url, error="sitemap_docs_cap")
             documents_requested += 1
@@ -3733,6 +3762,10 @@ class SeoService:
         truncated = False
         reader_errors: list[str] = []
         for candidate in candidates:
+            if _out_of_requests():
+                truncated = True
+                reader_errors.append("request_budget_exhausted")
+                break
             if documents_requested >= document_limit:
                 truncated = True
                 reader_errors.append("sitemap_docs_cap")
@@ -3753,6 +3786,8 @@ class SeoService:
                 reader_errors.append(f"{candidate}: {type(exc).__name__}")
                 continue
             for error in doc.errors:
+                if error == "request_budget_exhausted":
+                    truncated = True
                 # A missing standard sitemap is normal (no sitemap published),
                 # not a fetch failure worth warning about.
                 if candidate == standard and error == "http_404":

@@ -171,3 +171,32 @@ def test_sitemap_unvisited_or_failed_is_not_confirmed_non_200() -> None:
         sitemap_urls=[page.url, "https://example.com/unvisited"],
     )
     assert SITEMAP_STATUS.run(ctx) == []
+
+
+def test_fetcher_budget_cannot_be_loosened_or_trigger_more_dns() -> None:
+    requests: list[str] = []
+    resolutions: list[str] = []
+    pauses: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request.url.path)
+        return httpx.Response(200, text="ok")
+
+    def resolver(host: str) -> list[str]:
+        resolutions.append(host)
+        return ["93.184.215.14"]
+
+    with Fetcher(
+        transport=httpx.MockTransport(handler), resolver=resolver, sleep=pauses.append
+    ) as fetcher:
+        assert fetcher.limit_requests(1) == 1
+        assert fetcher.fetch("https://example.com/first").status == 200
+        assert fetcher.limit_requests(10) == 1
+        fetcher.politeness_delay = 10
+        result = fetcher.fetch("https://example.com/second")
+        assert result.error == "request_budget_exhausted"
+        assert result.status == 0
+        assert fetcher.request_count == 1
+    assert requests == ["/first"]
+    assert resolutions == ["example.com"]
+    assert not pauses
