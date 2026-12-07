@@ -100,6 +100,9 @@ candidates and observed competitor heading gaps, see [heading topic candidates](
 For static declared image dimensions, loading attributes and responsive markup, see
 [image inventory](guides/image-inventory.md) (`geo images --file page.html --strict --json`).
 
+For language alternates and reciprocity across explicit origins, see
+[hreflang graph](guides/hreflang-graph.md) (`geo hreflang --manifest multilingual.json --strict --json`).
+
 For offline canonical declarations, chains and cycles, see [canonical graph](guides/canonical-graph.md)
 (`geo canonicals --manifest snapshots.json --strict --json`).
 

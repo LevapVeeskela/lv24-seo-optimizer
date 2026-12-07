@@ -9,6 +9,7 @@ from lv24_seo.analysis.aeo import inspect_content_file, inspect_content_url
 from lv24_seo.analysis.canonical_graph import inspect_canonical_file
 from lv24_seo.analysis.clusters import inspect_cluster_file
 from lv24_seo.analysis.geo import inspect_geo
+from lv24_seo.analysis.hreflang_graph import inspect_hreflang_file
 from lv24_seo.analysis.image_inventory import inspect_image_file
 from lv24_seo.analysis.orphan_topology import inspect_orphan_file
 from lv24_seo.analysis.regression import FailOn, compare_html_files
@@ -275,6 +276,26 @@ def canonicals(
             f"Pages: {data['counts']['pages']}",
             f"Cycles: {data['counts']['cycles']}",
             f"Conflicts: {data['counts']['conflicting_declaration_pages']}",
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
+@geo_app.command("hreflang")
+def hreflang(
+    manifest: Annotated[Path, typer.Option("--manifest", help="Local multilingual HTML manifest.")],
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Inspect observed language-alternate declarations and reciprocal links offline."""
+    payload = run_envelope(lambda: inspect_hreflang_file(manifest, strict=strict))
+    lines = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"Pages: {data['counts']['pages']}",
+            f"Components: {data['counts']['components']}",
+            f"Unknown pages: {data['counts']['unknown_pages']}",
             *payload["meta"]["limitations"],
         ]
     emit(payload, as_json=as_json, lines=lines)

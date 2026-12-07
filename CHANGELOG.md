@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+* Add offline `geo hreflang` for explicitly scoped multilingual snapshots: reciprocity, locale conflicts, self references, x-default presence and observed canonical consistency.
+
 * Add offline `geo canonicals` over bounded HTML snapshot manifests: duplicate/conflicting canonical declarations, observed chains and cycles, explicit unresolved targets and snapshot fingerprints. No search-engine canonical selection inferred.
 
 * Add offline `geo images` for bounded static image declarations, dimensions, format hints, responsive markup presence and loading conflicts. Actual asset measurements remain unknown.
