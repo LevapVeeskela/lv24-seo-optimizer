@@ -101,3 +101,11 @@ All reports remain provider-limited even below the requested cap. Strict
 exit 5 flags insufficient, missing, capped or omitted evidence. Exit 0 means
 the narrow report completed, not an absence of SEO problems or proof of
 causal effect. Invalid inputs return the standard error envelope.
+
+## Longer-history diagnostic (experimental)
+
+`report robust-anomalies --previous TRAIN_SHA --current HOLDOUT_SHA --strict --json`
+requires 56 training days followed by seven holdout days. It abstains for
+relative scaled MAD >0.20; abstention is incomplete (strict exit 5), not
+clean evidence. The [independent synthetic screen](../research/2026-12-07-robust-anomaly-screen/README.md)
+failed recall and coverage gates. No automatic alerts or default change.
