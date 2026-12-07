@@ -473,7 +473,9 @@ cluster/time-aware inference, power and real-site validation remain open. No aut
 
 Development update (unreleased): bounded typed same-origin crawl evidence graph
 with exact run provenance and historical local resolution receipts. Derived read-only
-query, not a persistent graph index; semantic evaluation, FTS and agents remain open.
+query, not a persistent graph index. A fixed synthetic FTS5 lexical retrieval baseline
+and optional loopback evaluation now exist; real embedding quality remains unmeasured.
+Persistent indexing and agents remain open.
 
 - Scope: typed SQLite relations with evidence edges, FTS search, optional local embeddings,
   read-only Git/CMS metadata, optional LLM adapters (OpenAI-compatible, Ollama, LM Studio,
