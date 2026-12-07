@@ -54,7 +54,7 @@ review findings, implementation waves, acceptance criteria and verification gate
 | [`plans/2026-11-10-implementation-plan.md`](plans/2026-11-10-implementation-plan.md) | waves, work packages and DoD |
 | [`plans/2026-11-14-seo-desktop.md`](plans/2026-11-14-seo-desktop.md) | desktop shell scope |
 | [`plans/2026-11-15-post-0.2.2-roadmap.md`](plans/2026-11-15-post-0.2.2-roadmap.md) | post-release roadmap |
-| [`releases/`](releases/) | per-version release notes (0.17.0 candidate; engine 0.16.0 published) |
+| [`releases/`](releases/) | per-version release notes (0.18.0 candidate; engine 0.17.0 published) |
 | [`research/2026-11-landscape.md`](research/2026-11-landscape.md) | API limits and existing MCP servers |
 
 ## Repository-level files
