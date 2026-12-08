@@ -233,16 +233,24 @@ jobs:
           import hashlib, json, os
           from pathlib import Path
           report = json.loads(Path("qualified-release/qualification.json").read_text())
-          assert report["source_commit"] == os.environ["GITHUB_SHA"]
-          assert report["version"] == os.environ["GITHUB_REF_NAME"].removeprefix("v")
+          if report["source_commit"] != os.environ["GITHUB_SHA"]:
+              raise SystemExit("qualification source commit mismatch")
+          if report["version"] != os.environ["GITHUB_REF_NAME"].removeprefix("v"):
+              raise SystemExit("qualification version mismatch")
           expected = {name: data for name, data in report["artifacts"].items()
                       if name.endswith((".whl", ".tar.gz"))}
           paths = {p.name: p for p in Path("dist").iterdir()}
-          assert len(expected) == 2 and set(paths) == set(expected)
+          if (len(expected) != 2 or sum(n.endswith(".whl") for n in expected) != 1
+                  or sum(n.endswith(".tar.gz") for n in expected) != 1
+                  or set(paths) != set(expected)):
+              raise SystemExit("invalid Python artifact inventory")
           for name, path in paths.items():
-              assert path.is_file() and path.stat().st_size == expected[name]["size"]
+              size = expected[name]["size"]
+              if path.is_symlink() or not path.is_file() or type(size) is not int or path.stat().st_size != size:
+                  raise SystemExit("invalid Python artifact size or type")
               with path.open("rb") as stream:
-                  assert hashlib.file_digest(stream, "sha256").hexdigest() == expected[name]["sha256"]
+                  if hashlib.file_digest(stream, "sha256").hexdigest() != expected[name]["sha256"]:
+                      raise SystemExit("Python artifact digest mismatch")
           PY
 
       - name: Check whether this version is already on PyPI
@@ -307,19 +315,30 @@ jobs:
           directory = Path("qualified-release")
           report = json.loads((directory / "qualification.json").read_text())
           version = os.environ["GITHUB_REF_NAME"].removeprefix("v")
-          assert report["source_commit"] == os.environ["GITHUB_SHA"]
-          assert report["version"] == version
+          if report["source_commit"] != os.environ["GITHUB_SHA"]:
+              raise SystemExit("qualification source commit mismatch")
+          if report["version"] != version:
+              raise SystemExit("qualification version mismatch")
           expected = {name: data for name, data in report["artifacts"].items()
                       if name.endswith(".tgz")}
           paths = list(directory.glob("*.tgz"))
-          assert len(paths) == len(expected) == 1
+          if len(paths) != 1 or len(expected) != 1 or paths[0].name not in expected:
+              raise SystemExit("invalid npm artifact inventory")
           path = paths[0]
-          assert path.stat().st_size == expected[path.name]["size"]
+          size = expected[path.name]["size"]
+          if path.is_symlink() or not path.is_file() or type(size) is not int or path.stat().st_size != size:
+              raise SystemExit("invalid npm artifact size or type")
           with path.open("rb") as stream:
-              assert hashlib.file_digest(stream, "sha256").hexdigest() == expected[path.name]["sha256"]
+              if hashlib.file_digest(stream, "sha256").hexdigest() != expected[path.name]["sha256"]:
+                  raise SystemExit("npm artifact digest mismatch")
           with tarfile.open(path, "r:gz") as archive:
-              package = json.load(archive.extractfile("package/package.json"))
-          assert package["name"] == "@lv24/seo" and package["version"] == version
+              members = [m for m in archive if m.name == "package/package.json"]
+              if len(members) != 1 or not members[0].isfile() or members[0].size > 1024 * 1024:
+                  raise SystemExit("invalid npm package metadata")
+              with archive.extractfile(members[0]) as stream:
+                  package = json.load(stream)
+          if package["name"] != "@lv24/seo" or package["version"] != version:
+              raise SystemExit("npm package identity mismatch")
           PY
 
       - name: Skip when the version is already published

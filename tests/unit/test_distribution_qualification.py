@@ -108,13 +108,17 @@ def artifacts(tmp_path):
     return wheel, sdist, npm
 
 
+@pytest.mark.parametrize("optimize", ["0", "1"])
 @pytest.mark.parametrize("kind", ["Python", "npm"])
 @pytest.mark.parametrize(
     "damage", ["none", "sha", "commit", "tag", "extra", "missing", "size", "bad_report"]
 )
-def test_workflow_publish_gate_refuses_unqualified_artifacts(tmp_path, artifacts, kind, damage):
+def test_workflow_publish_gate_refuses_unqualified_artifacts(
+    tmp_path, artifacts, kind, damage, optimize
+):
     wheel, _, npm = artifacts
     env = {**os.environ, "GITHUB_SHA": "a" * 40, "GITHUB_REF_NAME": "v0.18.0"}
+    env["PYTHONOPTIMIZE"] = optimize
     path = wheel if kind == "Python" else npm
     if damage == "sha":
         data = bytearray(path.read_bytes())
@@ -146,6 +150,54 @@ def test_workflow_publish_gate_refuses_unqualified_artifacts(tmp_path, artifacts
         check=False,
     )
     assert (result.returncode == 0) is (damage == "none"), result.stderr
+
+
+@pytest.mark.parametrize(
+    "damage", ["two_wheels", "duplicate_metadata", "symlink_metadata", "wrong_package"]
+)
+def test_publish_gate_rejects_malformed_inventory(tmp_path, artifacts, damage):
+    _wheel, sdist, npm = artifacts
+    report_path = tmp_path / "qualified-release/qualification.json"
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    kind = "Python" if damage == "two_wheels" else "npm"
+    if damage == "two_wheels":
+        replacement = sdist.with_suffix(".whl")
+        sdist.rename(replacement)
+        report["artifacts"][replacement.name] = report["artifacts"].pop(sdist.name)
+    else:
+        raw = json.dumps(
+            {"name": "other" if damage == "wrong_package" else "@lv24/seo", "version": "0.18.0"}
+        ).encode()
+        with tarfile.open(npm, "w:gz") as archive:
+            info = tarfile.TarInfo("package/package.json")
+            if damage == "symlink_metadata":
+                info.type = tarfile.SYMTYPE
+                info.linkname = "other.json"
+                archive.addfile(info)
+            else:
+                info.size = len(raw)
+                archive.addfile(info, io.BytesIO(raw))
+                if damage == "duplicate_metadata":
+                    archive.addfile(info, io.BytesIO(raw))
+        report["artifacts"][npm.name] = {
+            "size": npm.stat().st_size,
+            "sha256": hashlib.sha256(npm.read_bytes()).hexdigest(),
+        }
+    report_path.write_text(json.dumps(report), encoding="utf-8")
+    name = (
+        "Verify qualified Python artifact digests"
+        if kind == "Python"
+        else "Verify qualified npm artifact digest and tag"
+    )
+    result = subprocess.run(
+        [sys.executable, "-O", "-c", _workflow_gate(name)],
+        cwd=tmp_path,
+        env={**os.environ, "GITHUB_SHA": "a" * 40, "GITHUB_REF_NAME": "v0.18.0"},
+        capture_output=True,
+        timeout=15,
+        check=False,
+    )
+    assert result.returncode != 0
 
 
 @pytest.mark.parametrize("damage", ["none", "tag", "npm", "registry", "empty_registry", "init"])
