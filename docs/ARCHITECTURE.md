@@ -1,6 +1,6 @@
 # Architecture
 
-Status: canonical system design for the `lv24-seo 0.17.0` source candidate; published engine 0.16.0. Front door: [`../README.md`](../README.md);
+Status: canonical system design for the `lv24-seo 0.18.0` source candidate; published engine 0.17.0. Front door: [`../README.md`](../README.md);
 agent contract: [`../AGENTS.md`](../AGENTS.md); diagram sources: [`architecture/`](architecture/).
 
 ## 1. Purpose and scope
@@ -167,6 +167,12 @@ a `verified` task observed again reopens to `open` (a proven regression), a `dis
 dismissed until an explicit update, and a repeated observation without a payload is a no-op. Reads
 and writes happen in one `BEGIN IMMEDIATE` transaction, so concurrent crawls cannot duplicate a
 task or race a triage decision.
+
+The writable Store connection and direct schema initialization/migration refuse unknown
+migration versions or an invalid ledger before schema bootstrap (STORE_UNAVAILABLE).
+Legacy missing ledgers and gaps in known versions are still migrated. This is not a
+cross-version process lock: stop all writers before upgrade, and restore an older backup
+into a separate workspace rather than downgrading an existing database in place.
 
 Report snapshots use a 32 MB decoded JSON cap and a compressed cap of 32 MB + 64 KiB.
 Reads check the stored SHA-256, canonical JSON form, and complete single gzip member before

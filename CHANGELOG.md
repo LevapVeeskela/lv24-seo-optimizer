@@ -5,6 +5,12 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.18.0] - Unreleased
+
+Source candidate. See [release notes](docs/releases/0.18.0.md).
+
+* Refuse unsupported SQLite migration ledgers before WAL setup or schema bootstrap; preserve legacy initialization and avoid opening future-schema databases with an incompatible engine.
+
 * Enforce report snapshot byte budgets, gzip completion and canonical JSON SHA-256 verification before report comparison, without mutating corrupt rows or replacing valid snapshots with oversized payloads.
 
 * Bound native HTTP decompression before expansion; verify gzip/deflate completion and member limits; enforce cooperative per-fetch deadline across crawler redirects, pacing, retries and body acquisition.
@@ -57,9 +63,9 @@ All notable changes to this project are documented here. Format follows
 
 * Add read-only paginated `report collections` for discovering stored page-only final GSC metadata candidates before content decay comparison. No provider requests, schema migration or metric-row reads.
 
-## [0.17.0] - Unreleased
+## [0.17.0]
 
-Source candidate. See [release notes](docs/releases/0.17.0.md).
+Published release. See [release notes](docs/releases/0.17.0.md).
 
 * Add explicit CLI-only loopback embedding inference for version 1 topic inventories (LM Studio-compatible endpoint), with bounded batches and fail-closed validation.
 
