@@ -1,0 +1,15 @@
+{
+  "desktop": {
+    "sha256": "921a462a685f7604878514c1368ab9d60437cf5408ead28f68d563946a402423",
+    "size": 16123392
+  },
+  "desktop_commit": "02eefb391755d88eb77f8d15384f2b3109eccd09",
+  "exit_code": 0,
+  "limitations": "Local unsigned build only; not installed; updater not tested.",
+  "nsis": {
+    "sha256": "d93594056464ef6cd6e98f30d37b1c543bb2c8d290aa7ec97249fc290dbf8133",
+    "size": 38402716
+  },
+  "sidecar_version": "0.18.0",
+  "updater_artifacts": false
+}

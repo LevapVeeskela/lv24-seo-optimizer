@@ -1,0 +1,127 @@
+"""Fixed offline crawler diagnostic; one independent child per workload size."""
+import ctypes
+import hashlib
+import json
+import os
+import platform
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from unittest.mock import patch
+
+import httpx
+from lv24_seo.core.config import CrawlConfig, ProjectConfig, ProvidersConfig, SeoConfig, StorageConfig
+from lv24_seo.core.secrets import SecretStore
+from lv24_seo.crawl.fetcher import Fetcher
+from lv24_seo.services import SeoService
+from lv24_seo.store import Store
+
+SIZES=(100,1000,10000,100000)
+TIMEOUT=180
+ROOT="https://example.invalid/"
+SOURCE="32c9a63b85a29aee62fc747ccf8f0ef6fff7c54d"
+
+def rss_peak():
+    if os.name!="nt":
+        import resource
+        value=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return value if sys.platform=="darwin" else value*1024
+    class Counters(ctypes.Structure):
+        _fields_=[("cb",ctypes.c_ulong),("PageFaultCount",ctypes.c_ulong)]+[
+            (n,ctypes.c_size_t) for n in ("PeakWorkingSetSize","WorkingSetSize",
+            "QuotaPeakPagedPoolUsage","QuotaPagedPoolUsage","QuotaPeakNonPagedPoolUsage",
+            "QuotaNonPagedPoolUsage","PagefileUsage","PeakPagefileUsage")]
+    c=Counters()
+    c.cb=ctypes.sizeof(c)
+    handle=ctypes.windll.kernel32.GetCurrentProcess()
+    if not ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.c_void_p(handle if handle!=-1 else -1),ctypes.byref(c),c.cb):
+        return None
+    return c.PeakWorkingSetSize
+
+def run(n, directory):
+    db=Path(directory)/"seo.sqlite3"
+    count=0
+    visited=set()
+    def url(i):
+        return ROOT if i==0 else ROOT+"p/"+str(i)
+    def handler(req):
+        nonlocal count
+        count+=1
+        assert req.url.host=="example.invalid"
+        path=req.url.path
+        if path=="/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        if path=="/sitemap.xml":
+            return httpx.Response(404,text="not published")
+        i=0 if path=="/" else int(path.removeprefix("/p/"))
+        assert 0<=i<n and i not in visited
+        visited.add(i)
+        links="".join(f'<a href="{url(j)}">Page {j}</a>' for j in (2*i+1,2*i+2) if j<n)
+        text=("Synthetic content for technical crawler evaluation. "*25)
+        body=(f'<html lang="en"><head><title>Page {i} technical audit</title>'
+              f'<meta name="description" content="Description of page {i}">'
+              f'<link rel="canonical" href="{url(i)}"></head><body><main>'
+              f'<h1>Page {i}</h1><p>{text}</p>{links}</main></body></html>').encode()
+        return httpx.Response(200,headers={"Content-Type":"text/html; charset=utf-8",
+                              "X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY",
+                              "Strict-Transport-Security":"max-age=31536000",
+                              "Referrer-Policy":"no-referrer",
+                              "Content-Security-Policy":"default-src 'self'"},
+                              stream=httpx.ByteStream(body))
+    config=SeoConfig(project=ProjectConfig(name="Synthetic",base_url=ROOT,default_property="sc-domain:example.invalid"),
+        providers=ProvidersConfig(),crawl=CrawlConfig(max_urls=n),storage=StorageConfig(data_dir=str(directory)))
+    with Store(db) as store:
+        service=SeoService(config,store=store,secrets=SecretStore(env={}))
+        fetcher=Fetcher(transport=httpx.MockTransport(handler),resolver=lambda _:["93.184.215.14"])
+        t=time.perf_counter()
+        with patch("lv24_seo.services.Fetcher",return_value=fetcher):
+            result=service.crawl_and_store(start_url=ROOT,max_urls=n)
+        seconds=time.perf_counter()-t
+        assert result["ok"],result
+        summary=result["data"]["summary"]
+        graph=result["data"]["graph"]
+        assert summary["urls"]==n and summary["fetched"]==n and not summary["truncated"]
+        assert summary["errors"]==summary["blocked"]==0 and len(visited)==n
+        assert count==n+2 and summary["request_count"]==count
+        assert graph["nodes"]==n and graph["edges"]==n-1
+        assert not graph["broken"] and not graph["failed"] and not graph["unvisited"]
+        assert store.conn.execute("SELECT count(*) FROM pages").fetchone()[0]==n
+        issues=store.conn.execute("SELECT count(*) FROM issues").fetchone()[0]
+        assert issues==summary["issues"]
+        assert store.conn.execute("PRAGMA quick_check").fetchone()[0]=="ok"
+    return dict(pages=n,requests=count,seconds=seconds,requests_per_second=count/seconds,
+                peak_rss_bytes=rss_peak(),db_bytes=db.stat().st_size,issues=issues,
+                graph_nodes=graph["nodes"],graph_edges=graph["edges"],coverage=summary["fetched"]/n,
+                truncated=summary["truncated"],integrity="ok",status="complete")
+
+if __name__=="__main__":
+    if len(sys.argv)>1:
+        print(json.dumps(run(int(sys.argv[1]),Path(sys.argv[2]))),flush=True)
+    else:
+        results=[]
+        out=Path(__file__).with_suffix(".json")
+        assert not out.exists()
+        with tempfile.TemporaryDirectory(prefix="lv24-crawler-load-") as temp:
+            for n in SIZES:
+                root=Path(temp)/str(n)
+                root.mkdir()
+                try:
+                    p=subprocess.run([sys.executable,__file__,str(n),str(root)],capture_output=True,text=True,timeout=TIMEOUT)
+                    row=json.loads(p.stdout) if p.returncode==0 else dict(pages=n,status="failed",exit_code=p.returncode,stderr=p.stderr[-2000:])
+                except subprocess.TimeoutExpired:
+                    row=dict(pages=n,status="timeout",deadline_seconds=TIMEOUT)
+                results.append(row)
+                print(json.dumps(row),flush=True)
+                if row["status"]!="complete":
+                    break
+        report=dict(source_commit=SOURCE,script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                    os=platform.system(),python=platform.python_version(),sqlite=sqlite3.sqlite_version,
+                    workload="binary tree HTML, real Fetcher mock transport, no sitemap, all rules, SQLite persistence",
+                    limits="one run per size; 180s per child; no real sockets, DNS, pacing or cancellation latency; not live throughput",
+                    results=results)
+        with out.open("x",encoding="utf-8",newline="\n") as f:
+            json.dump(report,f,indent=2,sort_keys=True)
+            f.write("\n")

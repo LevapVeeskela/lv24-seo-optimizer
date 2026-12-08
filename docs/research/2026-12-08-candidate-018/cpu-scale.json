@@ -1,0 +1,39 @@
+{
+  "limitations": "Mock transport; single observations; local rebuilt wheel; earlier baseline used Python 3.12.10.",
+  "local_wheel_sha256": "085276869f23634dac93eb3849c0c91e6056dc8b11d891b40e481aa2ef2d0671",
+  "python": "3.13.12",
+  "results": [
+    {
+      "coverage": 1.0,
+      "db_bytes": 19755008,
+      "graph_edges": 9999,
+      "graph_nodes": 10000,
+      "integrity": "ok",
+      "issues": 40000,
+      "pages": 10000,
+      "peak_rss_bytes": 132509696,
+      "requests": 10002,
+      "requests_per_second": 1163.0300717110638,
+      "seconds": 8.5999496000004,
+      "status": "complete",
+      "truncated": false
+    },
+    {
+      "coverage": 1.0,
+      "db_bytes": 198111232,
+      "graph_edges": 99999,
+      "graph_nodes": 100000,
+      "integrity": "ok",
+      "issues": 400000,
+      "pages": 100000,
+      "peak_rss_bytes": 780214272,
+      "requests": 100002,
+      "requests_per_second": 909.2796602006154,
+      "seconds": 109.97936540000956,
+      "status": "complete",
+      "truncated": false
+    }
+  ],
+  "script_sha256": "681f9e3a9a8913bfe094ba6984d099132e1ec946dc7e861c75e9c7f5e018cd6b",
+  "source_commit": "32c9a63b85a29aee62fc747ccf8f0ef6fff7c54d"
+}
