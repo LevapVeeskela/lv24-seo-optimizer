@@ -1,0 +1,8 @@
+{
+  "sha256": "62a59dc06afabc549f1584699970871efd270a045cab5d3c0670d4a9763c49da",
+  "size": 58485107,
+  "entries": 922,
+  "crc_check": "pass",
+  "sidecar_sha256_verified": true,
+  "limitations": "ZIP integrity and packaging smoke; GUI execution not tested"
+}
