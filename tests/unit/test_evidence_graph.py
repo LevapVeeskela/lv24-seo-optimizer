@@ -379,6 +379,8 @@ def test_action_plan_cli_proposal(tmp_path):
         "boolean",
         "wrong_model",
         "missing_usage",
+        "markdown_fence",
+        "unsupported_format",
         "large_response",
         "duplicate_key",
         "timeout",
@@ -398,10 +400,20 @@ def test_local_review_adapter(tmp_path, monkeypatch, attack):
         requests.append(req)
         assert str(req.url) == "http://127.0.0.1:1234/v1/chat/completions"
         body = json.loads(req.content)
-        assert set(body) == {"model", "messages", "max_tokens", "temperature", "stream"}
+        assert set(body) == {
+            "model",
+            "messages",
+            "max_tokens",
+            "temperature",
+            "stream",
+            "response_format",
+        }
+        assert body["response_format"] == {"type": "json_object"}
         assert body["max_tokens"] == 256
         assert A not in req.content.decode()
         assert "private_payload" not in req.content.decode()
+        if attack == "unsupported_format":
+            return httpx.Response(400, json={"error": "unsupported response_format"})
         if attack == "redirect":
             return httpx.Response(302, headers={"Location": "https://example.com"})
         if attack == "timeout":
@@ -422,6 +434,8 @@ def test_local_review_adapter(tmp_path, monkeypatch, attack):
         if attack == "extra":
             content["command"] = "write"
         message = {"role": "assistant", "content": json.dumps(content)}
+        if attack == "markdown_fence":
+            message["content"] = '```json\n{"selection":[1]}\n```'
         if attack == "duplicate_key":
             message["content"] = '{"selection":[1],"selection":[2]}'
         if attack == "tool":

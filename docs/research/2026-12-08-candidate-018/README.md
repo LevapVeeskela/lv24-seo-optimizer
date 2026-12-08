@@ -13,3 +13,7 @@ CI-qualified wheel built into Windows sidecar. See sidecar-build.json. Recovery 
 ## Desktop
 
 Desktop 02eefb3 built in an isolated worktree with engine 0.18.0 and createUpdaterArtifacts=false. Frontend, optimized Rust shell and NSIS packaging passed. See windows-build.json. No installation, signing, updater, publication or production pin changes. Real workspace recovery, local model evaluation and installer/updater runtime qualification remain open.
+
+## Local model compatibility follow-up
+
+The stock Vulkan runtime timed out under the existing adapter read limit. The stock v1.1.1 CUDA runtime with Gemma 4 E2B IT Q4_K_M and reasoning disabled completed inference but returned fenced JSON; the strict adapter correctly rejected it. Requesting response_format=json_object resolved this without relaxing output validation. One synthetic full review fixture then passed with exactly one model call, no external tools, no writes and unchanged SQLite bytes. See local-model-json-mode.json. Runtimes that reject JSON mode fail closed; no fallback is added. This is compatibility evidence, not independent relevance evaluation or a qualification of the previously built wheel. Real workspace backup/restore was separately verified on a read-only isolated snapshot; no private workspace artifacts are retained in this repository.
