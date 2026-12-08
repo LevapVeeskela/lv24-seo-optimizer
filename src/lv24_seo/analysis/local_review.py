@@ -59,6 +59,7 @@ def _select(
         "max_tokens": MAX_COMPLETION_TOKENS,
         "temperature": 0,
         "stream": False,
+        "response_format": {"type": "json_object"},
     }
     if len(json.dumps(request).encode()) > MAX_REQUEST_BYTES:
         raise _invalid("local model request exceeds byte budget")

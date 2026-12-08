@@ -1,0 +1,26 @@
+{
+  "status": "validated",
+  "model": {
+    "model": "seo-qual-gemma",
+    "status": "validated",
+    "usage": {
+      "prompt_tokens": 93,
+      "completion_tokens": 18,
+      "total_tokens": 111
+    },
+    "max_prompt_tokens": 4096,
+    "max_completion_tokens": 256
+  },
+  "budget": {
+    "max_actions": 10,
+    "model_calls": 1,
+    "external_tool_calls": 0,
+    "writes": 0
+  },
+  "proposal_validated": true,
+  "execution_authorized": false,
+  "database_unchanged": true,
+  "seconds": 0.3538643000065349,
+  "runtime": "stock v1.1.1 CUDA, Gemma 4 E2B IT Q4_K_M, reasoning off",
+  "scope": "one synthetic E2E fixture, not model quality evaluation"
+}
