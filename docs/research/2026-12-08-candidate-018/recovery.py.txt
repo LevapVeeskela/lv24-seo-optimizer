@@ -1,0 +1,48 @@
+from pathlib import Path
+import hashlib,json,os,shutil,sqlite3,subprocess,time,sys
+p=Path(sys.argv[1]).resolve()
+root=p/"recovery-018-100k"
+root.mkdir()
+source=p/"cpu-bench-018-20261208"/"100000"/"seo.sqlite3"
+exe=p/"sidecar-018-qualification"/"lv24-seo"/"lv24-seo.exe"
+def sha(f):
+ with f.open("rb") as h:return hashlib.file_digest(h,"sha256").hexdigest()
+def fp(f):
+ with sqlite3.connect(f.as_uri()+"?mode=ro",uri=True) as c:
+  assert c.execute("PRAGMA quick_check").fetchone()[0]=="ok"
+  assert not c.execute("PRAGMA foreign_key_check").fetchall()
+  tables=c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").fetchall()
+  result={}
+  for (name,) in tables:
+   q='"'+name.replace('"','""')+'"'
+   cols=c.execute("PRAGMA table_info("+q+")").fetchall()
+   order=",".join(str(i+1) for i in range(len(cols)))
+   digest=hashlib.sha256(); n=0
+   for row in c.execute("SELECT * FROM "+q+" ORDER BY "+order):
+    digest.update(json.dumps([{"blob":v.hex()} if isinstance(v,bytes) else v for v in row],ensure_ascii=True,separators=(",",":")).encode()+b"\n");n+=1
+   result[name]={"rows":n,"sha256":digest.hexdigest()}
+  return result
+before=sha(source); t=time.perf_counter()
+ws=root/"source"; (ws/"data").mkdir(parents=True)
+db=ws/"data"/"seo.sqlite3";shutil.copyfile(source,db)
+cfg=ws/"seo.toml"
+cfg.write_text('[project]\nname="Synthetic load recovery"\nbase_url="https://example.invalid/"\ndefault_property="sc-domain:example.invalid"\n[storage]\ndata_dir="./data"\n',encoding="utf-8")
+env={k:v for k,v in os.environ.items() if k.upper() in {"PATH","SYSTEMROOT","WINDIR","COMSPEC","PATHEXT","LANG","LC_ALL"}}
+for k in ("HOME","USERPROFILE","APPDATA","LOCALAPPDATA","XDG_CONFIG_HOME","XDG_DATA_HOME","TEMP","TMP","TMPDIR"):
+ x=root/"home"/k.lower();x.mkdir(parents=True);env[k]=str(x)
+env.update(PYTHONUTF8="1",PYTHONIOENCODING="utf-8",NO_COLOR="1")
+def cli(args,cwd):
+ r=subprocess.run([str(exe),*args,"--json"],cwd=cwd,env=env,capture_output=True,text=True,encoding="utf-8",timeout=240)
+ if r.returncode:raise RuntimeError(r.stdout[-3000:]+r.stderr[-3000:])
+ j=json.loads(r.stdout);assert j["ok"],j
+ return j["data"]
+orig=fp(db);print("FINGERPRINT_OK",len(orig),flush=True)
+out=root/"backups";out.mkdir()
+archive=Path(cli(["backup","create","--out",str(out),"--config",str(cfg)],ws)["archive_path"])
+a=sha(archive);print("BACKUP_OK",archive.stat().st_size,flush=True)
+dest=root/"restore";cli(["backup","restore","--file",str(archive),"--to",str(dest)],root)
+actual=fp(dest/"data"/"seo.sqlite3")
+assert orig==actual and sha(source)==before and sha(archive)==a and sha(db)==before
+report={"engine_version":"0.18.0","sidecar_sha256":sha(exe),"source_sha256":before,"archive_sha256":a,"archive_bytes":archive.stat().st_size,"database_bytes":db.stat().st_size,"tables":orig,"all_fingerprints_match":True,"source_unchanged":True,"archive_unchanged":True,"quick_check":"ok","foreign_key_check":"ok","seconds":time.perf_counter()-t,"limitations":"Synthetic 100k crawler database only; no actual customer workspace, live providers or installation."}
+(root/"recovery.json").write_text(json.dumps(report,indent=2,sort_keys=True)+"\n",encoding="utf-8")
+print("RECOVERY_PASS",flush=True)
