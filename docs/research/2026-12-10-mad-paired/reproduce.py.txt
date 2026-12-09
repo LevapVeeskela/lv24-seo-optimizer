@@ -1,0 +1,94 @@
+"""Fixed paired synthetic holdout, compare existing profiles without tuning."""
+import hashlib
+import json
+import random
+import sys
+import time
+from datetime import date, timedelta
+from pathlib import Path
+from lv24_seo.analysis.statistical_reports import daily_anomalies
+from lv24_seo.analysis.robust_anomalies import robust_daily_anomalies
+from lv24_seo.store.datasets import DatasetIdentity
+from lv24_seo.store.repositories import content_hash
+
+SEED = 2026121003
+N = 200
+START = date(2026, 8, 1)
+# name, jitter, AR coefficient, linear daily trend, click effect, duration
+SCENARIOS = (
+    ("stable_null", .10, 0, 0, 0, 1),
+    ("volatile_null", .40, 0, 0, 0, 1),
+    ("stable_drop60", .10, 0, 0, -.60, 1),
+    ("stable_drop20", .10, 0, 0, -.20, 1),
+    ("volatile_drop60", .40, 0, 0, -.60, 1),
+    ("correlated_null", .40, .65, 0, 0, 1),
+    ("trend_null", .10, .45, .006, 0, 1),
+    ("correlated_sustained_drop40", .30, .65, 0, -.40, 7),
+)
+IDENTITY = json.loads(json.dumps(DatasetIdentity.gsc(
+    "sc-domain:example.invalid", ("date",), aggregation="byProperty"
+).to_dict()))
+
+def collection(rows, start, days):
+    meta = {"fetched_at":"2026-12-01T00:00:00Z","row_cap":100,
+            "observed_count":len(rows),"truncated":False,"response_aggregation":"byProperty"}
+    obj = {"dataset_id":content_hash(IDENTITY),"start":start.isoformat(),
+           "end":(start+timedelta(days=days-1)).isoformat(),"metadata":meta,"rows":rows}
+    return {**obj,"collection_id":content_hash(obj),"identity":IDENTITY,
+            "coverage":"provider_limited","fetched_at":meta["fetched_at"]}
+
+def run():
+    rng = random.Random(SEED)
+    summary = []
+    t = time.perf_counter()
+    for name,noise,ar,trend,effect,duration in SCENARIOS:
+        counts = {key:dict(tp=0,fp=0,tn=0,fn=0,abstain_positive=0,abstain_negative=0)
+                  for key in ("mad_v1","mad_v2")}
+        for rep in range(N):
+            rows=[]; positive=set(); error=[0.,0.]
+            injection=56 if duration==7 else 56+rep%7
+            for i in range(63):
+                day=START+timedelta(days=i)
+                base=(100,110,120,115,130,80,70)[day.weekday()]*(1+trend*i)
+                for j in range(2):
+                    # stationary variance normalization for AR(1) innovations
+                    error[j]=ar*error[j]+(1-ar*ar)**.5*rng.uniform(-noise,noise)
+                clicks=max(0,round(base*(1+error[0])))
+                impressions=max(0,round(base*10*(1+error[1])))
+                if effect and injection<=i<injection+duration:
+                    clicks=round(clicks*(1+effect));positive.add((day.isoformat(),"clicks"))
+                rows.append(dict(date=day.isoformat(),clicks=clicks,impressions=impressions))
+            hold=collection(rows[56:],START+timedelta(days=56),7)
+            reports={
+                "mad_v1":daily_anomalies(collection(rows[28:56],START+timedelta(days=28),28),hold),
+                "mad_v2":robust_daily_anomalies(collection(rows[:56],START,56),hold)}
+            for key,report in reports.items():
+                cells=report["data"]["observations"];assert len(cells)==14
+                c=counts[key]
+                for cell in cells:
+                    pos=(cell["date"],cell["metric"]) in positive
+                    state=cell["state"]
+                    if state not in {"alert","within_threshold"}:
+                        c["abstain_positive" if pos else "abstain_negative"]+=1
+                    else:
+                        c[("tp" if pos else "fp") if state=="alert" else ("fn" if pos else "tn")]+=1
+        for c in counts.values():
+            assert sum(c.values())==N*14
+            pos=c["tp"]+c["fn"]+c["abstain_positive"]
+            neg=c["fp"]+c["tn"]+c["abstain_negative"]
+            assert pos==N*duration*bool(effect)
+            c.update(coverage=(c["tp"]+c["fp"]+c["tn"]+c["fn"])/(N*14),
+                     recall_all=c["tp"]/pos if pos else None,
+                     false_alert_rate_all=c["fp"]/neg,
+                     false_alert_rate_scored=c["fp"]/(c["fp"]+c["tn"]) if c["fp"]+c["tn"] else None,
+                     precision=c["tp"]/(c["tp"]+c["fp"]) if c["tp"]+c["fp"] else None)
+        summary.append({"scenario":name,"jitter":noise,"ar":ar,"trend":trend,"effect":effect,"duration":duration,"models":counts})
+        print(name,json.dumps(counts),flush=True)
+    return dict(seed=SEED,replicates=N,source_commit="da4b482a5fede7c2e7297b049bce62c7a4b497b2",
+                script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                elapsed_seconds=time.perf_counter()-t,scenarios=summary,
+                limits="Synthetic uniform jitter and AR(1), linear trend, labelled injected effects. No training on holdout, no tuning, no real-site inference or automation. Abstention counted in all-cell recall and reported separately.")
+
+if __name__=="__main__":
+    with Path(sys.argv[1]).open("x",encoding="utf-8") as f:
+        json.dump(run(),f,indent=2)

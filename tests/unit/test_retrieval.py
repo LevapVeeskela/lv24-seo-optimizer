@@ -7,7 +7,7 @@ import httpx
 import pytest
 from typer.testing import CliRunner
 
-from lv24_seo.analysis.retrieval import _metrics, evaluate_retrieval
+from lv24_seo.analysis.retrieval import _metrics, _rrf, evaluate_retrieval
 from lv24_seo.cli.main import app
 from lv24_seo.core.errors import SeoError
 
@@ -137,3 +137,56 @@ def test_cli_read_only(tmp_path: Path):
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout)["data"] == evaluate_retrieval(data)["data"]
     assert p.read_bytes() == data
+
+
+def test_rrf_agreement_and_deterministic_ties():
+    assert _rrf(["a", "b"], ["b", "c"], 3) == ["b", "a", "c"]
+    assert _rrf(["b"], ["a"], 2) == ["a", "b"]
+    assert _rrf([], ["c", "a", "b"], 2) == ["c", "a"]
+    assert _rrf(["a", "a", "b"], ["b"], 2) == ["b", "a"]
+
+
+def test_hybrid_requires_model():
+    with pytest.raises(SeoError, match="requires an explicit embedding model"):
+        evaluate_retrieval(raw(), hybrid=True)
+
+
+def test_hybrid_uses_full_rankings_without_altering_baselines(monkeypatch, tmp_path):
+    depths = []
+
+    def embed(docs, queries, model, port, k):
+        depths.append(k)
+        return {"q1": ["c", "b", "a"][:k], "q2": ["c", "b", "a"][:k]}, 1, 2
+
+    monkeypatch.setattr("lv24_seo.analysis.retrieval._embedding", embed)
+    plain = evaluate_retrieval(raw(), k=1, model="mock")
+    fused = evaluate_retrieval(raw(), k=1, model="mock", hybrid=True)
+    assert depths == [1, 3]
+    assert fused["data"]["lexical"] == plain["data"]["lexical"]
+    assert fused["data"]["embedding"] == plain["data"]["embedding"]
+    assert "hybrid" not in plain["data"]
+    assert fused["data"]["hybrid_candidate_depth"] == 3
+    assert fused["data"]["rows"][0]["hybrid"]["ranking"] == ["a"]
+    assert fused["data"]["rows"][1]["hybrid"]["ranking"] == ["c"]
+    assert fused["data"]["model_promotion_authorized"] is False
+    assert fused["meta"]["request_count"] == 1
+    f = tmp_path / "manifest.json"
+    f.write_bytes(raw())
+    result = CliRunner().invoke(
+        app,
+        [
+            "geo",
+            "retrieval-benchmark",
+            "--manifest",
+            str(f),
+            "--k",
+            "1",
+            "--local-embedding-model",
+            "mock",
+            "--hybrid",
+            "--json",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["data"] == fused["data"]
+    assert f.read_bytes() == raw()
