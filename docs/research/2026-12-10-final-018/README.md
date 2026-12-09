@@ -83,3 +83,32 @@ records in independent-retrieval.json. No external API keys.
 
 No production pin, tag, publication or deployment was performed during
 this preparation. Independent relevance evidence is a diagnostic only.
+
+## Final Windows follow-up
+
+The exact wheel from successful release dry run 48421778578 was independently
+rebuilt as a qualification-only Windows sidecar with PyInstaller 6.22.3;
+see final-sidecar-build.json. The packaged executable passed its version
+probe, a bounded one-page public example.com crawl (3/7 allowed requests),
+and actual backup/restore with 27 table fingerprints unchanged. The first
+diagnostic omitted the data directory and ran without a store; a fresh
+workspace with the directory created passed all persistence checks.
+A separate replay restored the synthetic 100k-page / 400k-issue database
+using the same executable: all 27 fingerprints matched, source and archive
+unchanged, quick_check ok and foreign_key_check empty. No live workspace
+was accessed. See final-packaged-public-recovery.json and
+final-packaged-100k-recovery.json.
+
+In a detached Desktop 492c155 checkout, an isolated hash-locked Python
+environment installed that exact wheel. Contract generation and its
+subsequent check passed; all 25 modified files differ only by substitution
+of 0.17.0 with 0.18.0 (line endings normalized). Production engine pin
+remains 0.17.0. See final-contract-compatibility.json.
+
+Desktop PR 41 signed installer lifecycle run 48422451613 succeeded.
+The downloaded installer-lifecycle report records all five steps including
+signed check/download/install and uninstall preserving synthetic data.
+It used the published engine 0.17.0 and ephemeral test signing key, not
+production signing credentials. See signed-lifecycle-017.json. Actual
+0.18.0 signed lifecycle and both macOS runtime checks in PR 86 remain
+separate gates; this evidence does not certify their outcome.

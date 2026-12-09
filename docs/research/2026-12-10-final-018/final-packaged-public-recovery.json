@@ -1,0 +1,29 @@
+{
+  "all_table_fingerprints_match": true,
+  "archive_unchanged": true,
+  "backend_commit": "0946ad899ef0151ce54d78ac89c2a96793d9f9bc",
+  "backup_seconds": 1.4320341000056942,
+  "crawl_seconds": 3.3913786000048276,
+  "engine_version": "0.18.0",
+  "foreign_key_check": "ok",
+  "graph_edges": 0,
+  "graph_nodes": 1,
+  "quick_check": "ok",
+  "restore_seconds": 1.211966200004099,
+  "row_count": 22,
+  "scope": "One public example.com page, robots respected, isolated workspace. No user DB or provider writes. Qualification only.",
+  "sidecar_sha256": "e0592e843ef0726e83851c2ee0d07ff1ce5cb3ef097835c7f6050a5e5ea5148c",
+  "source_unchanged": true,
+  "summary": {
+    "blocked": 0,
+    "errors": 0,
+    "fetched": 1,
+    "issues": 13,
+    "request_budget": 7,
+    "request_count": 3,
+    "truncated": false,
+    "urls": 1
+  },
+  "table_count": 27,
+  "wheel_sha256": "7bf16914b6543025987fee3a871d6d37e6399805d1dffba88925045493275bbf"
+}

@@ -1,0 +1,14 @@
+{
+  "builtAt": "2026-12-09T22:47:52.181795+00:00",
+  "engine": "lv24-seo",
+  "engineWheelSha256": "7bf16914b6543025987fee3a871d6d37e6399805d1dffba88925045493275bbf",
+  "executable": "lv24-seo/lv24-seo.exe",
+  "pyinstaller": "6.22.3",
+  "python": "3.12",
+  "qualificationOnly": true,
+  "schemaVersion": 1,
+  "sha256": "e0592e843ef0726e83851c2ee0d07ff1ce5cb3ef097835c7f6050a5e5ea5148c",
+  "size": 14899250,
+  "target": "x86_64-pc-windows-msvc",
+  "version": "0.18.0"
+}
