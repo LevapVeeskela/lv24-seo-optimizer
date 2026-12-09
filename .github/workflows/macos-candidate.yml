@@ -1,0 +1,142 @@
+name: Desktop candidate runtime qualification
+
+# Qualification only. No signing secrets, release assets or publication.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/macos-candidate.yml'
+      - 'scripts/qualify-macos-candidate.sh'
+      - 'scripts/qualify-windows-candidate.ps1'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: macos-candidate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runtime:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target: aarch64-apple-darwin
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      BACKEND_SHA: 0946ad899ef0151ce54d78ac89c2a96793d9f9bc
+      DESKTOP_SHA: 492c15555dfc7b84dd5203fbd28451c97852220d
+      QUALIFIED_RUN: "48421778578"
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Confirm exact successful release dry run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run view "$QUALIFIED_RUN" --json headSha,status,conclusion > run.json
+          python3 -c 'import json,os; r=json.load(open("run.json")); assert r=={"headSha":os.environ["BACKEND_SHA"],"status":"completed","conclusion":"success"}'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          run-id: ${{ env.QUALIFIED_RUN }}
+          github-token: ${{ github.token }}
+          name: dist
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          run-id: ${{ env.QUALIFIED_RUN }}
+          github-token: ${{ github.token }}
+          name: qualified-release
+          path: qualified-release
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: LevapVeeskela/lv24-seo-optimizer-desktop
+          ref: ${{ env.DESKTOP_SHA }}
+          path: desktop
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          enable-cache: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.95.0"
+          targets: ${{ matrix.target }}
+      - name: Build candidate DMG and launch extracted native app
+        run: bash scripts/qualify-macos-candidate.sh
+      - name: Retain evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: macos-runtime-${{ matrix.target }}
+          path: evidence/
+          retention-days: 7
+          if-no-files-found: warn
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      BACKEND_SHA: 0946ad899ef0151ce54d78ac89c2a96793d9f9bc
+      DESKTOP_SHA: f786fdd49cef8902506f9ab1f5efa19d26cc589f
+      QUALIFIED_RUN: "48421778578"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Confirm exact successful release dry run
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $r = gh run view $env:QUALIFIED_RUN --json headSha,status,conclusion | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $r.headSha -ne $env:BACKEND_SHA -or $r.status -ne 'completed' -or $r.conclusion -ne 'success') { throw 'Release dry run mismatch.' }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          run-id: ${{ env.QUALIFIED_RUN }}
+          github-token: ${{ github.token }}
+          name: dist
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          run-id: ${{ env.QUALIFIED_RUN }}
+          github-token: ${{ github.token }}
+          name: qualified-release
+          path: qualified-release
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: LevapVeeskela/lv24-seo-optimizer-desktop
+          ref: ${{ env.DESKTOP_SHA }}
+          path: desktop
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          enable-cache: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.95.0"
+          targets: x86_64-pc-windows-msvc
+      - name: Build exact-wheel candidate and exercise signed installer lifecycle
+        shell: pwsh
+        run: ./scripts/qualify-windows-candidate.ps1
+      - name: Retain evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-exact-wheel-runtime
+          path: evidence/
+          retention-days: 7
+          if-no-files-found: warn
