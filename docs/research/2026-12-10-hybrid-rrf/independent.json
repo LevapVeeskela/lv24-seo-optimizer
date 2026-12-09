@@ -1,0 +1,1564 @@
+{
+  "result": {
+    "ok": true,
+    "data": {
+      "profile": "labelled_retrieval_v1",
+      "manifest_sha256": "87eff9d2812ec9603b1879d136116df29e09d80038e05d207266266ea5cd6d23",
+      "documents": 32,
+      "queries": 32,
+      "k": 5,
+      "lexical_profile": "fts5_unicode61_bm25_or_v1",
+      "lexical": {
+        "overall": {
+          "queries": 32,
+          "recall": 0.90625,
+          "mrr": 0.834375,
+          "ndcg": 0.8524888146234035
+        },
+        "groups": {
+          "paraphrase": {
+            "queries": 32,
+            "recall": 0.90625,
+            "mrr": 0.834375,
+            "ndcg": 0.8524888146234035
+          }
+        }
+      },
+      "embedding_model": "seo-qual-embedding",
+      "embedding_dimensions": 1024,
+      "embedding": {
+        "overall": {
+          "queries": 32,
+          "recall": 1.0,
+          "mrr": 0.9296875,
+          "ndcg": 0.9476083068371177
+        },
+        "groups": {
+          "paraphrase": {
+            "queries": 32,
+            "recall": 1.0,
+            "mrr": 0.9296875,
+            "ndcg": 0.9476083068371177
+          }
+        }
+      },
+      "ndcg_delta": 0.09511949221371419,
+      "model_promotion_authorized": false,
+      "rows": [
+        {
+          "query_id": "q126989",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a136992",
+              "a127014",
+              "a127429",
+              "a129862",
+              "a131895"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 0.5,
+              "ndcg": 0.6309297535714574
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a133021",
+              "a127014",
+              "a127429",
+              "a136960",
+              "a140252"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 0.5,
+              "ndcg": 0.6309297535714574
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a127014",
+              "a127429",
+              "a129862",
+              "a140252",
+              "a136960"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q127408",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a127429",
+              "a136915",
+              "a132657",
+              "a137117",
+              "a137433"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a127429",
+              "a137742",
+              "a136330",
+              "a132657",
+              "a133021"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a127429",
+              "a132657",
+              "a136915",
+              "a129862",
+              "a128712"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q128655",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a128712",
+              "a140252",
+              "a141240",
+              "a136915",
+              "a136960"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a136330",
+              "a128712",
+              "a136960",
+              "a137742",
+              "a141240"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 0.5,
+              "ndcg": 0.6309297535714574
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a128712",
+              "a136960",
+              "a141240",
+              "a140252",
+              "a136330"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q129848",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a129849",
+              "a131895",
+              "a136992",
+              "a136960"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a129849",
+              "a127429",
+              "a140252",
+              "a136992",
+              "a139605"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a129849",
+              "a136992",
+              "a136960",
+              "a131895",
+              "a127429"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q129861",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a140252",
+              "a127429",
+              "a134202",
+              "a137117",
+              "a141240"
+            ],
+            "metrics": {
+              "recall": 0.0,
+              "mrr": 0.0,
+              "ndcg": 0.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a129862",
+              "a137683",
+              "a127429",
+              "a137742",
+              "a140252"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a127429",
+              "a140252",
+              "a129862",
+              "a137742",
+              "a141240"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 0.3333333333333333,
+              "ndcg": 0.5
+            }
+          }
+        },
+        {
+          "query_id": "q131027",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a137152",
+              "a141240",
+              "a140342",
+              "a136992",
+              "a139841"
+            ],
+            "metrics": {
+              "recall": 0.0,
+              "mrr": 0.0,
+              "ndcg": 0.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a137152",
+              "a131030",
+              "a133021",
+              "a136915",
+              "a132557"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 0.5,
+              "ndcg": 0.6309297535714574
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a137152",
+              "a140342",
+              "a136992",
+              "a131030",
+              "a139841"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 0.25,
+              "ndcg": 0.4306765580733931
+            }
+          }
+        },
+        {
+          "query_id": "q131747",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a131875",
+              "a136960",
+              "a136544",
+              "a131895",
+              "a141240"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a131875",
+              "a133021",
+              "a136915",
+              "a131030",
+              "a136330"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a131875",
+              "a136960",
+              "a132557",
+              "a131030",
+              "a133021"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q131888",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a140163",
+              "a131895",
+              "a136333",
+              "a137152",
+              "a132557"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 0.5,
+              "ndcg": 0.6309297535714574
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a131895",
+              "a133021",
+              "a132657",
+              "a132557",
+              "a141240"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a131895",
+              "a132557",
+              "a133021",
+              "a140163",
+              "a134202"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q132551",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a132557",
+              "a138264",
+              "a133021",
+              "a137683",
+              "a136915"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a132557",
+              "a138264",
+              "a132921",
+              "a134202",
+              "a131030"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a132557",
+              "a138264",
+              "a136915",
+              "a140163",
+              "a133021"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q132656",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a132657",
+              "a128712",
+              "a136960",
+              "a134202",
+              "a131875"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a132657",
+              "a136960",
+              "a127429",
+              "a141240",
+              "a133021"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a132657",
+              "a136960",
+              "a128712",
+              "a127429",
+              "a131875"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q132794",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a133021",
+              "a136330",
+              "a131875",
+              "a137433",
+              "a131030"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a133021",
+              "a129862",
+              "a136330",
+              "a131875",
+              "a131030"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a133021",
+              "a136330",
+              "a131875",
+              "a131030",
+              "a129862"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q132847",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a132921",
+              "a137152",
+              "a138264",
+              "a129862",
+              "a131895"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a132921",
+              "a138264",
+              "a132557",
+              "a134202",
+              "a140342"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a132921",
+              "a138264",
+              "a137152",
+              "a132557",
+              "a129862"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q134123",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a134202",
+              "a133021",
+              "a131030",
+              "a136544",
+              "a137683"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a134202",
+              "a132557",
+              "a140342",
+              "a137683",
+              "a132921"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a134202",
+              "a133021",
+              "a137683",
+              "a131030",
+              "a136992"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q134534",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a136960",
+              "a140252",
+              "a128712",
+              "a129849",
+              "a132657"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a136960",
+              "a140252",
+              "a136330",
+              "a137742",
+              "a127429"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a136960",
+              "a140252",
+              "a136330",
+              "a128712",
+              "a132657"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q136326",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a128712",
+              "a132657",
+              "a140252",
+              "a136960",
+              "a136330"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 0.2,
+              "ndcg": 0.38685280723454163
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a136330",
+              "a128712",
+              "a137742",
+              "a136960",
+              "a136333"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a128712",
+              "a136330",
+              "a132657",
+              "a136960",
+              "a141240"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 0.5,
+              "ndcg": 0.6309297535714574
+            }
+          }
+        },
+        {
+          "query_id": "q136331",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a132657",
+              "a136992",
+              "a127429",
+              "a127014",
+              "a137152"
+            ],
+            "metrics": {
+              "recall": 0.0,
+              "mrr": 0.0,
+              "ndcg": 0.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a134202",
+              "a132557",
+              "a127429",
+              "a136333",
+              "a137117"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 0.25,
+              "ndcg": 0.4306765580733931
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a127429",
+              "a134202",
+              "a136992",
+              "a137117",
+              "a132557"
+            ],
+            "metrics": {
+              "recall": 0.0,
+              "mrr": 0.0,
+              "ndcg": 0.0
+            }
+          }
+        },
+        {
+          "query_id": "q136541",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a136544",
+              "a137433",
+              "a136884",
+              "a131030",
+              "a139841"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a136544",
+              "a131030",
+              "a136884",
+              "a132557",
+              "a136915"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a136544",
+              "a131030",
+              "a136884",
+              "a137433",
+              "a132557"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q136881",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a136884",
+              "a136544",
+              "a141240",
+              "a137152",
+              "a137433"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a136884",
+              "a137152",
+              "a136544",
+              "a131030",
+              "a139841"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a136884",
+              "a136544",
+              "a137152",
+              "a139841",
+              "a132557"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q136912",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a136915",
+              "a136544",
+              "a131875",
+              "a136330",
+              "a131030"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a136915",
+              "a131030",
+              "a133021",
+              "a131875",
+              "a137117"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a136915",
+              "a131030",
+              "a131875",
+              "a136544",
+              "a137117"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q136990",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a136992",
+              "a132921",
+              "a137152",
+              "a136330",
+              "a139841"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a136992",
+              "a132921",
+              "a137152",
+              "a140163",
+              "a127429"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a136992",
+              "a132921",
+              "a137152",
+              "a134202",
+              "a132557"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q137104",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a137117",
+              "a128712",
+              "a136884",
+              "a136544",
+              "a137152"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a137117",
+              "a139605",
+              "a136915",
+              "a139841",
+              "a132557"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a137117",
+              "a136884",
+              "a136544",
+              "a137152",
+              "a139605"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q137151",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a137152",
+              "a136992",
+              "a139605",
+              "a140252",
+              "a136960"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a137152",
+              "a136992",
+              "a139605",
+              "a138264",
+              "a127429"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a137152",
+              "a136992",
+              "a139605",
+              "a138264",
+              "a129849"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q137431",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a137433",
+              "a136333",
+              "a129849",
+              "a131030",
+              "a128712"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a137433",
+              "a136544",
+              "a140163",
+              "a136884",
+              "a133021"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a137433",
+              "a131030",
+              "a140342",
+              "a136544",
+              "a136884"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q137681",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a137683",
+              "a136960",
+              "a138264",
+              "a133021",
+              "a140163"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a137683",
+              "a140163",
+              "a131875",
+              "a131030",
+              "a139841"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a137683",
+              "a140163",
+              "a131875",
+              "a131030",
+              "a133021"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q137741",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a137742",
+              "a129849",
+              "a140252",
+              "a136330",
+              "a141240"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a137742",
+              "a129862",
+              "a127429",
+              "a141240",
+              "a131875"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a137742",
+              "a141240",
+              "a136330",
+              "a140252",
+              "a133021"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q138260",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a138264",
+              "a136992",
+              "a128712",
+              "a129862",
+              "a136544"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a138264",
+              "a140342",
+              "a129862",
+              "a132557",
+              "a132657"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a138264",
+              "a129862",
+              "a132657",
+              "a132557",
+              "a131030"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q139583",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a139605",
+              "a128712",
+              "a137683",
+              "a136544",
+              "a131030"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a139605",
+              "a136915",
+              "a137152",
+              "a136992",
+              "a136330"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a139605",
+              "a136992",
+              "a131030",
+              "a133021",
+              "a136544"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q139836",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a139841",
+              "a136544",
+              "a136884",
+              "a132921",
+              "a136960"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a139841",
+              "a136544",
+              "a140163",
+              "a136960",
+              "a131030"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a139841",
+              "a136544",
+              "a136960",
+              "a136884",
+              "a132921"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q140148",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a140163",
+              "a140342",
+              "a127014",
+              "a139841",
+              "a136992"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a140163",
+              "a134202",
+              "a132557",
+              "a136992",
+              "a127429"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a140163",
+              "a134202",
+              "a140342",
+              "a136992",
+              "a140252"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q140250",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a140252",
+              "a131030",
+              "a137433",
+              "a128712",
+              "a131875"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a140252",
+              "a136960",
+              "a127429",
+              "a137742",
+              "a132921"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a140252",
+              "a131875",
+              "a131030",
+              "a141240",
+              "a136992"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q140341",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a128712",
+              "a140342",
+              "a136960",
+              "a131895",
+              "a132657"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 0.5,
+              "ndcg": 0.6309297535714574
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a140342",
+              "a137152",
+              "a132657",
+              "a136960",
+              "a138264"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a140342",
+              "a136960",
+              "a132657",
+              "a127014",
+              "a138264"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q141237",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a141240",
+              "a132657",
+              "a139841",
+              "a131895",
+              "a132557"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a141240",
+              "a131875",
+              "a132657",
+              "a127429",
+              "a131895"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "hybrid": {
+            "ranking": [
+              "a141240",
+              "a132657",
+              "a131875",
+              "a131895",
+              "a139841"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        }
+      ],
+      "hybrid_profile": "rrf_equal_weight_full_corpus_k60_v1",
+      "hybrid": {
+        "overall": {
+          "queries": 32,
+          "recall": 0.96875,
+          "mrr": 0.9088541666666666,
+          "ndcg": 0.9238001972389016
+        },
+        "groups": {
+          "paraphrase": {
+            "queries": 32,
+            "recall": 0.96875,
+            "mrr": 0.9088541666666666,
+            "ndcg": 0.9238001972389016
+          }
+        }
+      },
+      "hybrid_candidate_depth": 32
+    },
+    "meta": {
+      "version": "0.18.0",
+      "total": 32,
+      "truncated": false,
+      "data_age_days": null,
+      "request_count": 8,
+      "limitations": [
+        "Caller-labelled bounded corpus; unlisted documents treated as nonrelevant.",
+        "Macro Recall/MRR/nDCG at K; not a search ranking or generalization claim.",
+        "Lexical FTS5 OR tokens and deterministic ID tie-break, no translation or stemming.",
+        "Optional explicitly selected loopback model receives document/query text, not labels.",
+        "No model revision attestation, cloud fallback, persistent index or promotion.",
+        "Hybrid uses equal-weight RRF over full rankings; no label tuning."
+      ]
+    },
+    "warnings": []
+  },
+  "seconds": 1.0933005999977468,
+  "model": {
+    "repo": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+    "revision": "370f27d7550e0def9b39c1f16d3fbaa13aa67728",
+    "file": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+    "size": 639150592,
+    "sha256": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439"
+  }
+}

@@ -147,6 +147,15 @@ def _lexical(
         ) from exc
 
 
+def _rrf(lexical: list[str], semantic: list[str], k: int) -> list[str]:
+    """Equal-weight reciprocal rank fusion, fixed constant 60; no label tuning."""
+    scores: dict[str, float] = {}
+    for ranking in (lexical, semantic):
+        for rank, doc_id in enumerate(dict.fromkeys(ranking), start=1):
+            scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (60 + rank)
+    return sorted(scores, key=lambda doc_id: (-scores[doc_id], doc_id))[:k]
+
+
 def _metrics(ranking: list[str], labels: dict[str, int], k: int) -> dict[str, float]:
     ranks = [labels.get(doc, 0) for doc in ranking[:k]]
     relevant = sum(v > 0 for v in ranks)
@@ -228,34 +237,45 @@ def _embedding(
 
 
 def evaluate_retrieval(
-    raw: bytes, *, k: int = 5, model: str | None = None, port: int | None = None
+    raw: bytes,
+    *,
+    k: int = 5,
+    model: str | None = None,
+    port: int | None = None,
+    hybrid: bool = False,
 ) -> dict[str, Any]:
     if type(k) is not int or not 1 <= k <= MAX_K:
         raise _invalid("invalid retrieval k")
     if port is not None and model is None:
         raise _invalid("embedding port requires model")
+    if hybrid and model is None:
+        raise _invalid("hybrid retrieval requires an explicit embedding model")
     manifest = load_retrieval_manifest(raw)
     docs = sorted(manifest["documents"], key=lambda d: d["id"])
     queries = sorted(manifest["queries"], key=lambda q: q["id"])
-    lexical = _lexical(docs, queries, k)
+    depth = len(docs) if hybrid else k
+    lexical = _lexical(docs, queries, depth)
     embedded = None
     requests = 0
     dimensions = None
     if model is not None:
         embedded, requests, dimensions = _embedding(
-            docs, queries, model, port if port is not None else 1234, k
+            docs, queries, model, port if port is not None else 1234, depth
         )
     rows = []
     for q in queries:
-        ranking = lexical[q["id"]]
+        ranking = lexical[q["id"]][:k]
         row = {
             "query_id": q["id"],
             "group": q["group"],
             "lexical": {"ranking": ranking, "metrics": _metrics(ranking, q["relevance"], k)},
         }
         if embedded is not None:
-            ranking = embedded[q["id"]]
+            ranking = embedded[q["id"]][:k]
             row["embedding"] = {"ranking": ranking, "metrics": _metrics(ranking, q["relevance"], k)}
+        if hybrid and embedded is not None:
+            ranking = _rrf(lexical[q["id"]], embedded[q["id"]], k)
+            row["hybrid"] = {"ranking": ranking, "metrics": _metrics(ranking, q["relevance"], k)}
         rows.append(row)
     baseline = _summarize(rows, "lexical")
     candidate = _summarize(rows, "embedding") if embedded is not None else None
@@ -276,6 +296,15 @@ def evaluate_retrieval(
             else None,
             "model_promotion_authorized": False,
             "rows": rows,
+            **(
+                {
+                    "hybrid_profile": "rrf_equal_weight_full_corpus_k60_v1",
+                    "hybrid": _summarize(rows, "hybrid"),
+                    "hybrid_candidate_depth": depth,
+                }
+                if hybrid
+                else {}
+            ),
         },
         meta={
             "total": len(rows),
@@ -289,16 +318,26 @@ def evaluate_retrieval(
             "Lexical FTS5 OR tokens and deterministic ID tie-break, no translation or stemming.",
             "Optional explicitly selected loopback model receives document/query text, not labels.",
             "No model revision attestation, cloud fallback, persistent index or promotion.",
+            *(
+                ["Hybrid uses equal-weight RRF over full rankings; no label tuning."]
+                if hybrid
+                else []
+            ),
         ],
     )
 
 
 def evaluate_retrieval_file(
-    path: Path, *, k: int = 5, model: str | None = None, port: int | None = None
+    path: Path,
+    *,
+    k: int = 5,
+    model: str | None = None,
+    port: int | None = None,
+    hybrid: bool = False,
 ) -> dict[str, Any]:
     try:
         with path.open("rb") as stream:
             raw = stream.read(MAX_BYTES + 1)
     except OSError as exc:
         raise _invalid("cannot read retrieval manifest") from exc
-    return evaluate_retrieval(raw, k=k, model=model, port=port)
+    return evaluate_retrieval(raw, k=k, model=model, port=port, hybrid=hybrid)
