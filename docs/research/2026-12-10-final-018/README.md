@@ -123,3 +123,17 @@ extracted engine version, ad-hoc code signature and native window.
 See exact-wheel-runtime-windows-arm64.json. Intel macOS remained
 in progress when these records were retained. No production trust root,
 notarization, automatic restart test or deployment.
+
+## Platform gate completion and subsequent development
+
+Intel macOS job 148728559576 in run 48422866194 also passed; downloaded
+evidence in exact-wheel-runtime-macos-intel.json. All 13 PR 86 checks and
+all 9 PR 41 checks succeeded; merged Backend da4b482 and Desktop e85e0be.
+These complete the specified historical exact-wheel platform checks, not
+Apple notarization, Linux AppImage end-to-end update, or GUI restart.
+
+Development continued after this snapshot (hybrid RRF PR 90, frontier guard
+PR 91). New code is outside the qualified wheel 0946ad8. Do not release
+an unqualified new main or attribute old artifacts to it; freeze, rerun
+release qualification, and coordinate the Desktop pin against the actual
+published engine when authorized.

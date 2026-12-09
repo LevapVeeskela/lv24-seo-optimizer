@@ -1,0 +1,298 @@
+{
+  "seed": 2026121003,
+  "replicates": 200,
+  "source_commit": "da4b482a5fede7c2e7297b049bce62c7a4b497b2",
+  "script_sha256": "09fe731758ab9246cba64873772b258e2c19b0cb49bb64b2c5b002a0c323046a",
+  "elapsed_seconds": 1.4338153999997303,
+  "scenarios": [
+    {
+      "scenario": "stable_null",
+      "jitter": 0.1,
+      "ar": 0,
+      "trend": 0,
+      "effect": 0,
+      "duration": 1,
+      "models": {
+        "mad_v1": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 2800,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": null,
+          "false_alert_rate_all": 0.0,
+          "false_alert_rate_scored": 0.0,
+          "precision": null
+        },
+        "mad_v2": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 2800,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": null,
+          "false_alert_rate_all": 0.0,
+          "false_alert_rate_scored": 0.0,
+          "precision": null
+        }
+      }
+    },
+    {
+      "scenario": "volatile_null",
+      "jitter": 0.4,
+      "ar": 0,
+      "trend": 0,
+      "effect": 0,
+      "duration": 1,
+      "models": {
+        "mad_v1": {
+          "tp": 0,
+          "fp": 271,
+          "tn": 2529,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": null,
+          "false_alert_rate_all": 0.09678571428571428,
+          "false_alert_rate_scored": 0.09678571428571428,
+          "precision": 0.0
+        },
+        "mad_v2": {
+          "tp": 0,
+          "fp": 63,
+          "tn": 995,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 1742,
+          "coverage": 0.37785714285714284,
+          "recall_all": null,
+          "false_alert_rate_all": 0.0225,
+          "false_alert_rate_scored": 0.05954631379962193,
+          "precision": 0.0
+        }
+      }
+    },
+    {
+      "scenario": "stable_drop60",
+      "jitter": 0.1,
+      "ar": 0,
+      "trend": 0,
+      "effect": -0.6,
+      "duration": 1,
+      "models": {
+        "mad_v1": {
+          "tp": 200,
+          "fp": 0,
+          "tn": 2600,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": 1.0,
+          "false_alert_rate_all": 0.0,
+          "false_alert_rate_scored": 0.0,
+          "precision": 1.0
+        },
+        "mad_v2": {
+          "tp": 200,
+          "fp": 0,
+          "tn": 2600,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": 1.0,
+          "false_alert_rate_all": 0.0,
+          "false_alert_rate_scored": 0.0,
+          "precision": 1.0
+        }
+      }
+    },
+    {
+      "scenario": "stable_drop20",
+      "jitter": 0.1,
+      "ar": 0,
+      "trend": 0,
+      "effect": -0.2,
+      "duration": 1,
+      "models": {
+        "mad_v1": {
+          "tp": 4,
+          "fp": 0,
+          "tn": 2600,
+          "fn": 196,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": 0.02,
+          "false_alert_rate_all": 0.0,
+          "false_alert_rate_scored": 0.0,
+          "precision": 1.0
+        },
+        "mad_v2": {
+          "tp": 2,
+          "fp": 0,
+          "tn": 2600,
+          "fn": 198,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": 0.01,
+          "false_alert_rate_all": 0.0,
+          "false_alert_rate_scored": 0.0,
+          "precision": 1.0
+        }
+      }
+    },
+    {
+      "scenario": "volatile_drop60",
+      "jitter": 0.4,
+      "ar": 0,
+      "trend": 0,
+      "effect": -0.6,
+      "duration": 1,
+      "models": {
+        "mad_v1": {
+          "tp": 87,
+          "fp": 233,
+          "tn": 2367,
+          "fn": 113,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": 0.435,
+          "false_alert_rate_all": 0.08961538461538461,
+          "false_alert_rate_scored": 0.08961538461538461,
+          "precision": 0.271875
+        },
+        "mad_v2": {
+          "tp": 44,
+          "fp": 51,
+          "tn": 982,
+          "fn": 34,
+          "abstain_positive": 122,
+          "abstain_negative": 1567,
+          "coverage": 0.3967857142857143,
+          "recall_all": 0.22,
+          "false_alert_rate_all": 0.019615384615384614,
+          "false_alert_rate_scored": 0.049370764762826716,
+          "precision": 0.4631578947368421
+        }
+      }
+    },
+    {
+      "scenario": "correlated_null",
+      "jitter": 0.4,
+      "ar": 0.65,
+      "trend": 0,
+      "effect": 0,
+      "duration": 1,
+      "models": {
+        "mad_v1": {
+          "tp": 0,
+          "fp": 230,
+          "tn": 2570,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": null,
+          "false_alert_rate_all": 0.08214285714285714,
+          "false_alert_rate_scored": 0.08214285714285714,
+          "precision": 0.0
+        },
+        "mad_v2": {
+          "tp": 0,
+          "fp": 69,
+          "tn": 1274,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 1457,
+          "coverage": 0.47964285714285715,
+          "recall_all": null,
+          "false_alert_rate_all": 0.024642857142857143,
+          "false_alert_rate_scored": 0.05137751303052867,
+          "precision": 0.0
+        }
+      }
+    },
+    {
+      "scenario": "trend_null",
+      "jitter": 0.1,
+      "ar": 0.45,
+      "trend": 0.006,
+      "effect": 0,
+      "duration": 1,
+      "models": {
+        "mad_v1": {
+          "tp": 0,
+          "fp": 1,
+          "tn": 2799,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": null,
+          "false_alert_rate_all": 0.00035714285714285714,
+          "false_alert_rate_scored": 0.00035714285714285714,
+          "precision": 0.0
+        },
+        "mad_v2": {
+          "tp": 0,
+          "fp": 29,
+          "tn": 2761,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 10,
+          "coverage": 0.9964285714285714,
+          "recall_all": null,
+          "false_alert_rate_all": 0.010357142857142856,
+          "false_alert_rate_scored": 0.01039426523297491,
+          "precision": 0.0
+        }
+      }
+    },
+    {
+      "scenario": "correlated_sustained_drop40",
+      "jitter": 0.3,
+      "ar": 0.65,
+      "trend": 0,
+      "effect": -0.4,
+      "duration": 7,
+      "models": {
+        "mad_v1": {
+          "tp": 491,
+          "fp": 70,
+          "tn": 1330,
+          "fn": 909,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": 0.3507142857142857,
+          "false_alert_rate_all": 0.05,
+          "false_alert_rate_scored": 0.05,
+          "precision": 0.875222816399287
+        },
+        "mad_v2": {
+          "tp": 273,
+          "fp": 25,
+          "tn": 1043,
+          "fn": 739,
+          "abstain_positive": 388,
+          "abstain_negative": 332,
+          "coverage": 0.7428571428571429,
+          "recall_all": 0.195,
+          "false_alert_rate_all": 0.017857142857142856,
+          "false_alert_rate_scored": 0.023408239700374533,
+          "precision": 0.9161073825503355
+        }
+      }
+    }
+  ],
+  "limits": "Synthetic uniform jitter and AR(1), linear trend, labelled injected effects. No training on holdout, no tuning, no real-site inference or automation. Abstention counted in all-cell recall and reported separately."
+}
