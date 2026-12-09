@@ -1,0 +1,51 @@
+{
+  "source": "121b18fb00c994135f4cff43c7726c7980155a98",
+  "network": "default pinned-address transport; no credentials; HTTPS; same-origin redirect allowance; robots respected; at most 4 requests per host",
+  "rows": [
+    {
+      "origin": "https://example.com",
+      "path": "/",
+      "robots_deferred": false,
+      "robots_allowed": true,
+      "status": 200,
+      "error": null,
+      "body_bytes": 577,
+      "body_sha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484",
+      "redirect_count": 0,
+      "tls": true,
+      "content_type": "text/html; charset=utf-8",
+      "requests": 2,
+      "seconds": 1.7609124000009615
+    },
+    {
+      "origin": "https://github.com",
+      "path": "/LevapVeeskela/lv24-seo-optimizer",
+      "robots_deferred": false,
+      "robots_allowed": true,
+      "status": 200,
+      "error": null,
+      "body_bytes": 335699,
+      "body_sha256": "f284c865e7fe1e07bd0f40739319d67686fdf8099721dc1776bc265e2c7a6bba",
+      "redirect_count": 0,
+      "tls": true,
+      "content_type": "text/html; charset=utf-8",
+      "requests": 2,
+      "seconds": 2.346909300002153
+    },
+    {
+      "origin": "https://raw.githubusercontent.com",
+      "path": "/LevapVeeskela/lv24-seo-optimizer/121b18fb00c994135f4cff43c7726c7980155a98/README.md",
+      "robots_deferred": false,
+      "robots_allowed": true,
+      "status": 200,
+      "error": null,
+      "body_bytes": 9897,
+      "body_sha256": "a5731b3179e6f7dee2795b8d2371f6fb198680d851381a090e61411819cd911e",
+      "redirect_count": 0,
+      "tls": true,
+      "content_type": "text/plain; charset=utf-8",
+      "requests": 2,
+      "seconds": 2.1173706999979913
+    }
+  ]
+}

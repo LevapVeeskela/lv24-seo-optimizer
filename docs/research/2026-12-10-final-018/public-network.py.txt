@@ -1,0 +1,22 @@
+from pathlib import Path
+import sys
+import json,time,hashlib
+from lv24_seo.crawl.fetcher import Fetcher,is_allowed
+from urllib.parse import urlsplit
+o=Path(sys.argv[1]).resolve()
+assert not o.exists()
+rows=[]
+for base,path in [("https://example.com","/"),("https://github.com","/LevapVeeskela/lv24-seo-optimizer"),("https://raw.githubusercontent.com","/LevapVeeskela/lv24-seo-optimizer/121b18fb00c994135f4cff43c7726c7980155a98/README.md")]:
+ with Fetcher(timeout=8,max_elapsed_seconds=18,max_redirects=2,max_bytes=2_000_000) as f:
+  f.limit_requests(4)
+  t=time.perf_counter();robots=f.fetch_robots(base)
+  result={"origin":base,"path":path,"robots_deferred":robots.deferred,"robots_allowed":is_allowed(robots,path)}
+  if not robots.deferred and is_allowed(robots,path) and not f.rate_limit_deferred and (robots.crawl_delay or 0)<=5:
+   f.politeness_delay=max(1.,robots.crawl_delay or 0.)
+   a=f.fetch(base+path,allow_url=lambda u: urlsplit(u).scheme=="https" and urlsplit(u).netloc==urlsplit(base).netloc and is_allowed(robots,urlsplit(u).path))
+   result.update(status=a.status,error=a.error,body_bytes=len(a.body),body_sha256=hashlib.sha256(a.body).hexdigest(),redirect_count=len(a.redirect_chain)-1,tls=a.tls is not None,content_type=a.headers.get("content-type",""))
+  else:result["skipped"]="robots or rate limit"
+  result.update(requests=f.request_count,seconds=time.perf_counter()-t)
+  rows.append(result);print(json.dumps(result),flush=True)
+report={"source":"121b18fb00c994135f4cff43c7726c7980155a98","network":"default pinned-address transport; no credentials; HTTPS; same-origin redirect allowance; robots respected; at most 4 requests per host","rows":rows}
+o.write_text(json.dumps(report,indent=2),encoding="utf-8")
