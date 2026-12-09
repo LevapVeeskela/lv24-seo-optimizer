@@ -1,0 +1,41 @@
+from pathlib import Path
+import sys
+import json,urllib.parse,html,re,hashlib,time,datetime
+from html.parser import HTMLParser
+import httpx
+o=Path(sys.argv[1]).resolve();o.mkdir()
+class Plain(HTMLParser):
+ def __init__(self):super().__init__(convert_charrefs=True);self.parts=[]
+ def handle_data(self,data):self.parts.append(data)
+def clean(s,n):
+ parser=Plain();parser.feed(s);return re.sub(r"\s+"," "," ".join(parser.parts)).strip()[:n]
+base="https://api.stackexchange.com/2.3/"
+def get(path,params):
+ with httpx.Client(timeout=30,follow_redirects=False,trust_env=False,headers={"User-Agent":"lv24-seo-qualification/0.18 (read-only research)"}) as c:
+  r=c.get(base+path,params={"site":"webmasters",**params});r.raise_for_status()
+  if len(r.content)>2_000_000:raise RuntimeError("API limit")
+  data=r.json()
+  if data.get("backoff"):time.sleep(min(data["backoff"],60));raise RuntimeError("API asked for backoff; stop")
+  print("API",path.split("/")[0],"quota",data.get("quota_remaining"),"count",len(data["items"]),flush=True)
+  return data["items"]
+q=get("questions",{"tagged":"seo","fromdate":1577836800,"todate":1767225599,"sort":"votes","order":"desc","pagesize":100})
+chosen=[x for x in q if x.get("accepted_answer_id") and x.get("content_license")=="CC BY-SA 4.0"][:32]
+assert len(chosen)>=20
+a=get("answers/"+ ";".join(str(x["accepted_answer_id"]) for x in chosen),{"filter":"withbody","pagesize":100})
+answers={x["answer_id"]:x for x in a}
+docs=[];queries=[];sources=[]
+for x in chosen:
+ y=answers.get(x["accepted_answer_id"])
+ if not y or not y.get("is_accepted") or y.get("content_license")!="CC BY-SA 4.0":continue
+ title=html.unescape(x["title"]).strip()[:400];body=clean(y["body"],1600)
+ if not title or not body:continue
+ qid="q"+str(x["question_id"]);aid="a"+str(y["answer_id"])
+ docs.append({"id":aid,"text":body});queries.append({"id":qid,"text":title,"group":"paraphrase","relevance":{aid:2}})
+ def owner(z):
+  v=z.get("owner",{});return {"display_name":html.unescape(v.get("display_name","deleted user")),"link":v.get("link")}
+ sources.append({"query_id":qid,"document_id":aid,"question_url":x["link"],"answer_url":"https://webmasters.stackexchange.com/a/"+str(y["answer_id"]),"question_author":owner(x),"answer_author":owner(y),"license":"CC BY-SA 4.0","license_url":"https://creativecommons.org/licenses/by-sa/4.0/","question_creation":x["creation_date"],"answer_creation":y["creation_date"],"question_score":x["score"],"answer_score":y["score"],"changes":"Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."})
+assert len(docs)>=20 and len(docs)==len(queries)
+raw=(json.dumps({"version":1,"documents":docs,"queries":queries},ensure_ascii=False,indent=2)+"\n").encode()
+(o/"manifest.json").write_bytes(raw)
+(o/"provenance.json").write_text(json.dumps({"source":"Stack Exchange API v2.3, webmasters, seo tag","selection":"first up to 32 accepted-answer questions, CC BY-SA 4.0, 2020-2025 creation, highest vote first, first page 100; exclude missing or non-4.0 accepted answers; no ranking inspection","retrieved_utc":datetime.datetime.now(datetime.timezone.utc).isoformat(),"manifest_sha256":hashlib.sha256(raw).hexdigest(),"n":len(docs),"sources":sources,"limitations":"Known accepted-answer retrieval, one positive per query; alternative answers unjudged, no adjudicated graded relevance or SEO factual accuracy. Group paraphrase is schema bucket, not classified language."},ensure_ascii=False,indent=2),encoding="utf-8")
+print("FROZEN",len(docs),hashlib.sha256(raw).hexdigest(),flush=True)

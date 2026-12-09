@@ -1,0 +1,1781 @@
+{
+  "source_commit": "121b18fb00c994135f4cff43c7726c7980155a98",
+  "model": {
+    "repo": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+    "revision": "370f27d7550e0def9b39c1f16d3fbaa13aa67728",
+    "file": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+    "size": 639150592,
+    "sha256": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439"
+  },
+  "runtime": "llama.cpp v1.1.1 CUDA last pooling 8192 context raw inputs",
+  "provenance": {
+    "source": "Stack Exchange API v2.3, webmasters, seo tag",
+    "selection": "first up to 32 accepted-answer questions, CC BY-SA 4.0, 2020-2025 creation, highest vote first, first page 100; exclude missing or non-4.0 accepted answers; no ranking inspection",
+    "retrieved_utc": "2026-12-09T22:31:29.344750+00:00",
+    "manifest_sha256": "87eff9d2812ec9603b1879d136116df29e09d80038e05d207266266ea5cd6d23",
+    "n": 32,
+    "sources": [
+      {
+        "query_id": "q140250",
+        "document_id": "a140252",
+        "question_url": "https://webmasters.stackexchange.com/questions/140250/do-search-engines-perform-js-rendering-while-crawling",
+        "answer_url": "https://webmasters.stackexchange.com/a/140252",
+        "question_author": {
+          "display_name": "hasanac",
+          "link": "https://webmasters.stackexchange.com/users/130991/hasanac"
+        },
+        "answer_author": {
+          "display_name": "Stephen Ostermiller",
+          "link": "https://webmasters.stackexchange.com/users/14543/stephen-ostermiller"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1661720989,
+        "answer_creation": 1661734001,
+        "question_score": 18,
+        "answer_score": 30,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q141237",
+        "document_id": "a141240",
+        "question_url": "https://webmasters.stackexchange.com/questions/141237/seo-effect-of-http-equiv-refresh-for-redirect",
+        "answer_url": "https://webmasters.stackexchange.com/a/141240",
+        "question_author": {
+          "display_name": "davidgo",
+          "link": "https://webmasters.stackexchange.com/users/35196/davidgo"
+        },
+        "answer_author": {
+          "display_name": "Ryder Cragie",
+          "link": "https://webmasters.stackexchange.com/users/123893/ryder-cragie"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1672165696,
+        "answer_creation": 1672173847,
+        "question_score": 10,
+        "answer_score": 17,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q136990",
+        "document_id": "a136992",
+        "question_url": "https://webmasters.stackexchange.com/questions/136990/is-svg-better-for-seo-than-other-image-formats",
+        "answer_url": "https://webmasters.stackexchange.com/a/136992",
+        "question_author": {
+          "display_name": "ardacarofficial",
+          "link": "https://webmasters.stackexchange.com/users/122353/ardacarofficial"
+        },
+        "answer_author": {
+          "display_name": "Wolfy",
+          "link": "https://webmasters.stackexchange.com/users/54214/wolfy"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1632590148,
+        "answer_creation": 1632593471,
+        "question_score": 8,
+        "answer_score": 11,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q139836",
+        "document_id": "a139841",
+        "question_url": "https://webmasters.stackexchange.com/questions/139836/could-a-brand-name-called-error-404-cause-seo-issues",
+        "answer_url": "https://webmasters.stackexchange.com/a/139841",
+        "question_author": {
+          "display_name": "Cam Parry",
+          "link": "https://webmasters.stackexchange.com/users/130138/cam-parry"
+        },
+        "answer_author": {
+          "display_name": "Stephen Ostermiller",
+          "link": "https://webmasters.stackexchange.com/users/14543/stephen-ostermiller"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1657234774,
+        "answer_creation": 1657276367,
+        "question_score": 8,
+        "answer_score": 10,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q132794",
+        "document_id": "a133021",
+        "question_url": "https://webmasters.stackexchange.com/questions/132794/should-i-hide-the-content-inside-the-cookies-law-compliance-banner-from-search-e",
+        "answer_url": "https://webmasters.stackexchange.com/a/133021",
+        "question_author": {
+          "display_name": "Raikish",
+          "link": "https://webmasters.stackexchange.com/users/116343/raikish"
+        },
+        "answer_author": {
+          "display_name": "GDVS",
+          "link": "https://webmasters.stackexchange.com/users/18004/gdvs"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1610413418,
+        "answer_creation": 1611774380,
+        "question_score": 7,
+        "answer_score": 4,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q131027",
+        "document_id": "a131030",
+        "question_url": "https://webmasters.stackexchange.com/questions/131027/would-it-help-seo-to-put-only-keywords-inside-header-tags-and-style-other-text-b",
+        "answer_url": "https://webmasters.stackexchange.com/a/131030",
+        "question_author": {
+          "display_name": "Deepak Yadav",
+          "link": "https://webmasters.stackexchange.com/users/54146/deepak-yadav"
+        },
+        "answer_author": {
+          "display_name": "FluffyKitten",
+          "link": "https://webmasters.stackexchange.com/users/113207/fluffykitten"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1597863842,
+        "answer_creation": 1597869223,
+        "question_score": 6,
+        "answer_score": 11,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q137681",
+        "document_id": "a137683",
+        "question_url": "https://webmasters.stackexchange.com/questions/137681/potential-concerns-or-gains-from-buying-and-hosting-content-on-a-domain-that-has",
+        "answer_url": "https://webmasters.stackexchange.com/a/137683",
+        "question_author": {
+          "display_name": "Lily Grozeva",
+          "link": "https://webmasters.stackexchange.com/users/111523/lily-grozeva"
+        },
+        "answer_author": {
+          "display_name": "Wolfy",
+          "link": "https://webmasters.stackexchange.com/users/54214/wolfy"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1638125063,
+        "answer_creation": 1638127597,
+        "question_score": 6,
+        "answer_score": 11,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q131888",
+        "document_id": "a131895",
+        "question_url": "https://webmasters.stackexchange.com/questions/131888/hsts-affect-on-seo",
+        "answer_url": "https://webmasters.stackexchange.com/a/131895",
+        "question_author": {
+          "display_name": "davidgo",
+          "link": "https://webmasters.stackexchange.com/users/35196/davidgo"
+        },
+        "answer_author": {
+          "display_name": "GDVS",
+          "link": "https://webmasters.stackexchange.com/users/18004/gdvs"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1603332105,
+        "answer_creation": 1603360536,
+        "question_score": 6,
+        "answer_score": 6,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q129848",
+        "document_id": "a129849",
+        "question_url": "https://webmasters.stackexchange.com/questions/129848/domcontentloaded-vs-load-event-vs-finish",
+        "answer_url": "https://webmasters.stackexchange.com/a/129849",
+        "question_author": {
+          "display_name": "marko-36",
+          "link": "https://webmasters.stackexchange.com/users/94755/marko-36"
+        },
+        "answer_author": {
+          "display_name": "Wolfy",
+          "link": "https://webmasters.stackexchange.com/users/54214/wolfy"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1591044895,
+        "answer_creation": 1591046012,
+        "question_score": 6,
+        "answer_score": 6,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q139583",
+        "document_id": "a139605",
+        "question_url": "https://webmasters.stackexchange.com/questions/139583/can-you-have-multiple-schemas-markups-of-the-same-type-on-one-page",
+        "answer_url": "https://webmasters.stackexchange.com/a/139605",
+        "question_author": {
+          "display_name": "jmona789",
+          "link": "https://webmasters.stackexchange.com/users/129639/jmona789"
+        },
+        "answer_author": {
+          "display_name": "Mike Ciffone",
+          "link": "https://webmasters.stackexchange.com/users/122139/mike-ciffone"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1654694987,
+        "answer_creation": 1654815897,
+        "question_score": 6,
+        "answer_score": 5,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q127408",
+        "document_id": "a127429",
+        "question_url": "https://webmasters.stackexchange.com/questions/127408/how-does-google-choose-desktop-or-smartphone-for-the-primary-crawler-of-a",
+        "answer_url": "https://webmasters.stackexchange.com/a/127429",
+        "question_author": {
+          "display_name": "Keivan Ghazalbash",
+          "link": "https://webmasters.stackexchange.com/users/107719/keivan-ghazalbash"
+        },
+        "answer_author": {
+          "display_name": "Tony McCreath",
+          "link": "https://webmasters.stackexchange.com/users/4322/tony-mccreath"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1579953888,
+        "answer_creation": 1580079834,
+        "question_score": 6,
+        "answer_score": 3,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q136326",
+        "document_id": "a136330",
+        "question_url": "https://webmasters.stackexchange.com/questions/136326/how-to-allow-googlebot-unlimited-crawling-but-to-have-a-limit-on-individual-user",
+        "answer_url": "https://webmasters.stackexchange.com/a/136330",
+        "question_author": {
+          "display_name": "VII",
+          "link": "https://webmasters.stackexchange.com/users/122079/vii"
+        },
+        "answer_author": {
+          "display_name": "Stephen Ostermiller",
+          "link": "https://webmasters.stackexchange.com/users/14543/stephen-ostermiller"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1628170827,
+        "answer_creation": 1628177658,
+        "question_score": 5,
+        "answer_score": 10,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q132656",
+        "document_id": "a132657",
+        "question_url": "https://webmasters.stackexchange.com/questions/132656/how-to-avoid-robots-from-indexing-pages-of-my-app-through-alternate-urls",
+        "answer_url": "https://webmasters.stackexchange.com/a/132657",
+        "question_author": {
+          "display_name": "cbdeveloper",
+          "link": "https://webmasters.stackexchange.com/users/103372/cbdeveloper"
+        },
+        "answer_author": {
+          "display_name": "Itai",
+          "link": "https://webmasters.stackexchange.com/users/5806/itai"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1609343217,
+        "answer_creation": 1609346787,
+        "question_score": 5,
+        "answer_score": 10,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q136881",
+        "document_id": "a136884",
+        "question_url": "https://webmasters.stackexchange.com/questions/136881/is-the-meta-name-author-tag-actually-good-for-seo",
+        "answer_url": "https://webmasters.stackexchange.com/a/136884",
+        "question_author": {
+          "display_name": "Steve",
+          "link": "https://webmasters.stackexchange.com/users/23364/steve"
+        },
+        "answer_author": {
+          "display_name": "Stephen Ostermiller",
+          "link": "https://webmasters.stackexchange.com/users/14543/stephen-ostermiller"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1631887852,
+        "answer_creation": 1631902338,
+        "question_score": 5,
+        "answer_score": 7,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q140148",
+        "document_id": "a140163",
+        "question_url": "https://webmasters.stackexchange.com/questions/140148/do-com-websites-get-better-seo-results-than-a-net-website",
+        "answer_url": "https://webmasters.stackexchange.com/a/140163",
+        "question_author": {
+          "display_name": "Robin",
+          "link": "https://webmasters.stackexchange.com/users/130736/robin"
+        },
+        "answer_author": {
+          "display_name": "Mike Ciffone",
+          "link": "https://webmasters.stackexchange.com/users/122139/mike-ciffone"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1660664009,
+        "answer_creation": 1660756597,
+        "question_score": 5,
+        "answer_score": 4,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q138260",
+        "document_id": "a138264",
+        "question_url": "https://webmasters.stackexchange.com/questions/138260/should-you-use-nofollow-links-to-original-sources",
+        "answer_url": "https://webmasters.stackexchange.com/a/138264",
+        "question_author": {
+          "display_name": "noddie",
+          "link": "https://webmasters.stackexchange.com/users/126553/noddie"
+        },
+        "answer_author": {
+          "display_name": "Wolfy",
+          "link": "https://webmasters.stackexchange.com/users/54214/wolfy"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1642122844,
+        "answer_creation": 1642141544,
+        "question_score": 5,
+        "answer_score": 7,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q137431",
+        "document_id": "a137433",
+        "question_url": "https://webmasters.stackexchange.com/questions/137431/should-i-be-more-specific-when-naming-my-business-in-google-my-business-profile",
+        "answer_url": "https://webmasters.stackexchange.com/a/137433",
+        "question_author": {
+          "display_name": "Rod",
+          "link": "https://webmasters.stackexchange.com/users/107678/rod"
+        },
+        "answer_author": {
+          "display_name": "Mike Ciffone",
+          "link": "https://webmasters.stackexchange.com/users/122139/mike-ciffone"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1636413182,
+        "answer_creation": 1636422775,
+        "question_score": 5,
+        "answer_score": 7,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q137151",
+        "document_id": "a137152",
+        "question_url": "https://webmasters.stackexchange.com/questions/137151/figure-or-div-which-should-i-use",
+        "answer_url": "https://webmasters.stackexchange.com/a/137152",
+        "question_author": {
+          "display_name": "awaken",
+          "link": "https://webmasters.stackexchange.com/users/123430/awaken"
+        },
+        "answer_author": {
+          "display_name": "ardacarofficial",
+          "link": "https://webmasters.stackexchange.com/users/122353/ardacarofficial"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1633707818,
+        "answer_creation": 1633708368,
+        "question_score": 5,
+        "answer_score": 6,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q132551",
+        "document_id": "a132557",
+        "question_url": "https://webmasters.stackexchange.com/questions/132551/will-creating-dofollow-links-in-the-comments-on-sites-with-high-domain-authority",
+        "answer_url": "https://webmasters.stackexchange.com/a/132557",
+        "question_author": {
+          "display_name": "Johan",
+          "link": "https://webmasters.stackexchange.com/users/101281/johan"
+        },
+        "answer_author": {
+          "display_name": "Stephen Ostermiller",
+          "link": "https://webmasters.stackexchange.com/users/14543/stephen-ostermiller"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1608396664,
+        "answer_creation": 1608465616,
+        "question_score": 5,
+        "answer_score": 6,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q134534",
+        "document_id": "a136960",
+        "question_url": "https://webmasters.stackexchange.com/questions/134534/does-googlebot-crawl-js-or-json-inside-an-html-page",
+        "answer_url": "https://webmasters.stackexchange.com/a/136960",
+        "question_author": {
+          "display_name": "Ayman Safadi",
+          "link": "https://webmasters.stackexchange.com/users/12338/ayman-safadi"
+        },
+        "answer_author": {
+          "display_name": "Stephen Ostermiller",
+          "link": "https://webmasters.stackexchange.com/users/14543/stephen-ostermiller"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1622058777,
+        "answer_creation": 1632393074,
+        "question_score": 5,
+        "answer_score": 5,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q134123",
+        "document_id": "a134202",
+        "question_url": "https://webmasters.stackexchange.com/questions/134123/is-there-any-seo-benefit-in-having-a-site-archived-by-archive-orgs-wayback-mac",
+        "answer_url": "https://webmasters.stackexchange.com/a/134202",
+        "question_author": {
+          "display_name": "Michael Rogers",
+          "link": "https://webmasters.stackexchange.com/users/54583/michael-rogers"
+        },
+        "answer_author": {
+          "display_name": "Henry Visotski",
+          "link": "https://webmasters.stackexchange.com/users/78970/henry-visotski"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1619167137,
+        "answer_creation": 1619710059,
+        "question_score": 5,
+        "answer_score": 5,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q131747",
+        "document_id": "a131875",
+        "question_url": "https://webmasters.stackexchange.com/questions/131747/could-google-penalize-randomized-owner-generated-content-or-is-it-good-for-seo",
+        "answer_url": "https://webmasters.stackexchange.com/a/131875",
+        "question_author": {
+          "display_name": "mrb",
+          "link": "https://webmasters.stackexchange.com/users/114238/mrb"
+        },
+        "answer_author": {
+          "display_name": "GDVS",
+          "link": "https://webmasters.stackexchange.com/users/18004/gdvs"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1602191848,
+        "answer_creation": 1603210676,
+        "question_score": 5,
+        "answer_score": 5,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q126989",
+        "document_id": "a127014",
+        "question_url": "https://webmasters.stackexchange.com/questions/126989/does-google-index-hidden-pages-based-on-direct-visits-on-chrome",
+        "answer_url": "https://webmasters.stackexchange.com/a/127014",
+        "question_author": {
+          "display_name": "Quangdao Nguyen",
+          "link": "https://webmasters.stackexchange.com/users/107498/quangdao-nguyen"
+        },
+        "answer_author": {
+          "display_name": "Alexis Wilke",
+          "link": "https://webmasters.stackexchange.com/users/9808/alexis-wilke"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1577995311,
+        "answer_creation": 1578102916,
+        "question_score": 5,
+        "answer_score": 4,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q136912",
+        "document_id": "a136915",
+        "question_url": "https://webmasters.stackexchange.com/questions/136912/is-it-harmful-for-seo-to-repeat-the-same-call-to-action-at-the-bottom-of-every-p",
+        "answer_url": "https://webmasters.stackexchange.com/a/136915",
+        "question_author": {
+          "display_name": "ardacarofficial",
+          "link": "https://webmasters.stackexchange.com/users/122353/ardacarofficial"
+        },
+        "answer_author": {
+          "display_name": "Mike Ciffone",
+          "link": "https://webmasters.stackexchange.com/users/122139/mike-ciffone"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1632160377,
+        "answer_creation": 1632163560,
+        "question_score": 4,
+        "answer_score": 5,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q136331",
+        "document_id": "a136333",
+        "question_url": "https://webmasters.stackexchange.com/questions/136331/do-seo-analysis-bots-have-any-advantage-in-terms-of-website-traffic",
+        "answer_url": "https://webmasters.stackexchange.com/a/136333",
+        "question_author": {
+          "display_name": "Googlebot",
+          "link": "https://webmasters.stackexchange.com/users/10261/googlebot"
+        },
+        "answer_author": {
+          "display_name": "Matthew Edgar",
+          "link": "https://webmasters.stackexchange.com/users/53408/matthew-edgar"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1628180497,
+        "answer_creation": 1628183872,
+        "question_score": 4,
+        "answer_score": 7,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q137104",
+        "document_id": "a137117",
+        "question_url": "https://webmasters.stackexchange.com/questions/137104/creating-a-blog-hurts-my-product-page",
+        "answer_url": "https://webmasters.stackexchange.com/a/137117",
+        "question_author": {
+          "display_name": "Steve",
+          "link": "https://webmasters.stackexchange.com/users/23364/steve"
+        },
+        "answer_author": {
+          "display_name": "Mike Ciffone",
+          "link": "https://webmasters.stackexchange.com/users/122139/mike-ciffone"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1633472298,
+        "answer_creation": 1633544624,
+        "question_score": 4,
+        "answer_score": 5,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q137741",
+        "document_id": "a137742",
+        "question_url": "https://webmasters.stackexchange.com/questions/137741/do-i-still-need-to-ping-google-after-changing-a-sitemap-nowadays",
+        "answer_url": "https://webmasters.stackexchange.com/a/137742",
+        "question_author": {
+          "display_name": "Artur Haddad",
+          "link": "https://webmasters.stackexchange.com/users/117828/artur-haddad"
+        },
+        "answer_author": {
+          "display_name": "Trav",
+          "link": "https://webmasters.stackexchange.com/users/11734/trav"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1638385719,
+        "answer_creation": 1638386606,
+        "question_score": 4,
+        "answer_score": 5,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q136541",
+        "document_id": "a136544",
+        "question_url": "https://webmasters.stackexchange.com/questions/136541/keyword-stuffing-what-is-the-seo-impact-of-adding-company-name-to-all-title-and",
+        "answer_url": "https://webmasters.stackexchange.com/a/136544",
+        "question_author": {
+          "display_name": "davidgo",
+          "link": "https://webmasters.stackexchange.com/users/35196/davidgo"
+        },
+        "answer_author": {
+          "display_name": "Stephen Ostermiller",
+          "link": "https://webmasters.stackexchange.com/users/14543/stephen-ostermiller"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1629783889,
+        "answer_creation": 1629799206,
+        "question_score": 4,
+        "answer_score": 3,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q132847",
+        "document_id": "a132921",
+        "question_url": "https://webmasters.stackexchange.com/questions/132847/does-the-src-attribute-count-as-a-backlink",
+        "answer_url": "https://webmasters.stackexchange.com/a/132921",
+        "question_author": {
+          "display_name": "Chris Collins",
+          "link": "https://webmasters.stackexchange.com/users/37687/chris-collins"
+        },
+        "answer_author": {
+          "display_name": "Stephen Ostermiller",
+          "link": "https://webmasters.stackexchange.com/users/14543/stephen-ostermiller"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1610700444,
+        "answer_creation": 1611144136,
+        "question_score": 4,
+        "answer_score": 5,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q128655",
+        "document_id": "a128712",
+        "question_url": "https://webmasters.stackexchange.com/questions/128655/how-to-limit-google-crawling-certain-url-patterns",
+        "answer_url": "https://webmasters.stackexchange.com/a/128712",
+        "question_author": {
+          "display_name": "Frodik",
+          "link": "https://webmasters.stackexchange.com/users/7598/frodik"
+        },
+        "answer_author": {
+          "display_name": "Stephen Ostermiller",
+          "link": "https://webmasters.stackexchange.com/users/14543/stephen-ostermiller"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1585828128,
+        "answer_creation": 1586088711,
+        "question_score": 4,
+        "answer_score": 5,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q140341",
+        "document_id": "a140342",
+        "question_url": "https://webmasters.stackexchange.com/questions/140341/using-urls-as-anchor-texts",
+        "answer_url": "https://webmasters.stackexchange.com/a/140342",
+        "question_author": {
+          "display_name": "Sybille Peters",
+          "link": "https://webmasters.stackexchange.com/users/84092/sybille-peters"
+        },
+        "answer_author": {
+          "display_name": "Luke Sawczak",
+          "link": "https://webmasters.stackexchange.com/users/105798/luke-sawczak"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1662895912,
+        "answer_creation": 1662900715,
+        "question_score": 4,
+        "answer_score": 6,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      },
+      {
+        "query_id": "q129861",
+        "document_id": "a129862",
+        "question_url": "https://webmasters.stackexchange.com/questions/129861/google-is-still-indexing-a-website-that-was-taken-down",
+        "answer_url": "https://webmasters.stackexchange.com/a/129862",
+        "question_author": {
+          "display_name": "Nxte",
+          "link": "https://webmasters.stackexchange.com/users/111576/nxte"
+        },
+        "answer_author": {
+          "display_name": "Wolfy",
+          "link": "https://webmasters.stackexchange.com/users/54214/wolfy"
+        },
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "question_creation": 1591129132,
+        "answer_creation": 1591132336,
+        "question_score": 4,
+        "answer_score": 6,
+        "changes": "Question title HTML-decoded and capped 400 characters; answer HTML converted to plain text with whitespace normalized, capped 1600 characters."
+      }
+    ],
+    "limitations": "Known accepted-answer retrieval, one positive per query; alternative answers unjudged, no adjudicated graded relevance or SEO factual accuracy. Group paraphrase is schema bucket, not classified language."
+  },
+  "result": {
+    "ok": true,
+    "data": {
+      "profile": "labelled_retrieval_v1",
+      "manifest_sha256": "87eff9d2812ec9603b1879d136116df29e09d80038e05d207266266ea5cd6d23",
+      "documents": 32,
+      "queries": 32,
+      "k": 5,
+      "lexical_profile": "fts5_unicode61_bm25_or_v1",
+      "lexical": {
+        "overall": {
+          "queries": 32,
+          "recall": 0.90625,
+          "mrr": 0.834375,
+          "ndcg": 0.8524888146234035
+        },
+        "groups": {
+          "paraphrase": {
+            "queries": 32,
+            "recall": 0.90625,
+            "mrr": 0.834375,
+            "ndcg": 0.8524888146234035
+          }
+        }
+      },
+      "embedding_model": "seo-qual-embedding",
+      "embedding_dimensions": 1024,
+      "embedding": {
+        "overall": {
+          "queries": 32,
+          "recall": 1.0,
+          "mrr": 0.9296875,
+          "ndcg": 0.9476083068371177
+        },
+        "groups": {
+          "paraphrase": {
+            "queries": 32,
+            "recall": 1.0,
+            "mrr": 0.9296875,
+            "ndcg": 0.9476083068371177
+          }
+        }
+      },
+      "ndcg_delta": 0.09511949221371419,
+      "model_promotion_authorized": false,
+      "rows": [
+        {
+          "query_id": "q126989",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a136992",
+              "a127014",
+              "a127429",
+              "a129862",
+              "a131895"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 0.5,
+              "ndcg": 0.6309297535714574
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a133021",
+              "a127014",
+              "a127429",
+              "a136960",
+              "a140252"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 0.5,
+              "ndcg": 0.6309297535714574
+            }
+          }
+        },
+        {
+          "query_id": "q127408",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a127429",
+              "a136915",
+              "a132657",
+              "a137117",
+              "a137433"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a127429",
+              "a137742",
+              "a136330",
+              "a132657",
+              "a133021"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q128655",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a128712",
+              "a140252",
+              "a141240",
+              "a136915",
+              "a136960"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a136330",
+              "a128712",
+              "a136960",
+              "a137742",
+              "a141240"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 0.5,
+              "ndcg": 0.6309297535714574
+            }
+          }
+        },
+        {
+          "query_id": "q129848",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a129849",
+              "a131895",
+              "a136992",
+              "a136960"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a129849",
+              "a127429",
+              "a140252",
+              "a136992",
+              "a139605"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q129861",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a140252",
+              "a127429",
+              "a134202",
+              "a137117",
+              "a141240"
+            ],
+            "metrics": {
+              "recall": 0.0,
+              "mrr": 0.0,
+              "ndcg": 0.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a129862",
+              "a137683",
+              "a127429",
+              "a137742",
+              "a140252"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q131027",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a137152",
+              "a141240",
+              "a140342",
+              "a136992",
+              "a139841"
+            ],
+            "metrics": {
+              "recall": 0.0,
+              "mrr": 0.0,
+              "ndcg": 0.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a137152",
+              "a131030",
+              "a133021",
+              "a136915",
+              "a132557"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 0.5,
+              "ndcg": 0.6309297535714574
+            }
+          }
+        },
+        {
+          "query_id": "q131747",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a131875",
+              "a136960",
+              "a136544",
+              "a131895",
+              "a141240"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a131875",
+              "a133021",
+              "a136915",
+              "a131030",
+              "a136330"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q131888",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a140163",
+              "a131895",
+              "a136333",
+              "a137152",
+              "a132557"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 0.5,
+              "ndcg": 0.6309297535714574
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a131895",
+              "a133021",
+              "a132657",
+              "a132557",
+              "a141240"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q132551",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a132557",
+              "a138264",
+              "a133021",
+              "a137683",
+              "a136915"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a132557",
+              "a138264",
+              "a132921",
+              "a134202",
+              "a131030"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q132656",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a132657",
+              "a128712",
+              "a136960",
+              "a134202",
+              "a131875"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a132657",
+              "a136960",
+              "a127429",
+              "a141240",
+              "a133021"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q132794",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a133021",
+              "a136330",
+              "a131875",
+              "a137433",
+              "a131030"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a133021",
+              "a129862",
+              "a136330",
+              "a131875",
+              "a131030"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q132847",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a132921",
+              "a137152",
+              "a138264",
+              "a129862",
+              "a131895"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a132921",
+              "a138264",
+              "a132557",
+              "a134202",
+              "a140342"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q134123",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a134202",
+              "a133021",
+              "a131030",
+              "a136544",
+              "a137683"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a134202",
+              "a132557",
+              "a140342",
+              "a137683",
+              "a132921"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q134534",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a136960",
+              "a140252",
+              "a128712",
+              "a129849",
+              "a132657"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a136960",
+              "a140252",
+              "a136330",
+              "a137742",
+              "a127429"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q136326",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a128712",
+              "a132657",
+              "a140252",
+              "a136960",
+              "a136330"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 0.2,
+              "ndcg": 0.38685280723454163
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a136330",
+              "a128712",
+              "a137742",
+              "a136960",
+              "a136333"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q136331",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a132657",
+              "a136992",
+              "a127429",
+              "a127014",
+              "a137152"
+            ],
+            "metrics": {
+              "recall": 0.0,
+              "mrr": 0.0,
+              "ndcg": 0.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a134202",
+              "a132557",
+              "a127429",
+              "a136333",
+              "a137117"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 0.25,
+              "ndcg": 0.4306765580733931
+            }
+          }
+        },
+        {
+          "query_id": "q136541",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a136544",
+              "a137433",
+              "a136884",
+              "a131030",
+              "a139841"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a136544",
+              "a131030",
+              "a136884",
+              "a132557",
+              "a136915"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q136881",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a136884",
+              "a136544",
+              "a141240",
+              "a137152",
+              "a137433"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a136884",
+              "a137152",
+              "a136544",
+              "a131030",
+              "a139841"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q136912",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a136915",
+              "a136544",
+              "a131875",
+              "a136330",
+              "a131030"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a136915",
+              "a131030",
+              "a133021",
+              "a131875",
+              "a137117"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q136990",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a136992",
+              "a132921",
+              "a137152",
+              "a136330",
+              "a139841"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a136992",
+              "a132921",
+              "a137152",
+              "a140163",
+              "a127429"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q137104",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a137117",
+              "a128712",
+              "a136884",
+              "a136544",
+              "a137152"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a137117",
+              "a139605",
+              "a136915",
+              "a139841",
+              "a132557"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q137151",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a137152",
+              "a136992",
+              "a139605",
+              "a140252",
+              "a136960"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a137152",
+              "a136992",
+              "a139605",
+              "a138264",
+              "a127429"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q137431",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a137433",
+              "a136333",
+              "a129849",
+              "a131030",
+              "a128712"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a137433",
+              "a136544",
+              "a140163",
+              "a136884",
+              "a133021"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q137681",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a137683",
+              "a136960",
+              "a138264",
+              "a133021",
+              "a140163"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a137683",
+              "a140163",
+              "a131875",
+              "a131030",
+              "a139841"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q137741",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a137742",
+              "a129849",
+              "a140252",
+              "a136330",
+              "a141240"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a137742",
+              "a129862",
+              "a127429",
+              "a141240",
+              "a131875"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q138260",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a138264",
+              "a136992",
+              "a128712",
+              "a129862",
+              "a136544"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a138264",
+              "a140342",
+              "a129862",
+              "a132557",
+              "a132657"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q139583",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a139605",
+              "a128712",
+              "a137683",
+              "a136544",
+              "a131030"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a139605",
+              "a136915",
+              "a137152",
+              "a136992",
+              "a136330"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q139836",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a139841",
+              "a136544",
+              "a136884",
+              "a132921",
+              "a136960"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a139841",
+              "a136544",
+              "a140163",
+              "a136960",
+              "a131030"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q140148",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a140163",
+              "a140342",
+              "a127014",
+              "a139841",
+              "a136992"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a140163",
+              "a134202",
+              "a132557",
+              "a136992",
+              "a127429"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q140250",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a140252",
+              "a131030",
+              "a137433",
+              "a128712",
+              "a131875"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a140252",
+              "a136960",
+              "a127429",
+              "a137742",
+              "a132921"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q140341",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a128712",
+              "a140342",
+              "a136960",
+              "a131895",
+              "a132657"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 0.5,
+              "ndcg": 0.6309297535714574
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a140342",
+              "a137152",
+              "a132657",
+              "a136960",
+              "a138264"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        },
+        {
+          "query_id": "q141237",
+          "group": "paraphrase",
+          "lexical": {
+            "ranking": [
+              "a141240",
+              "a132657",
+              "a139841",
+              "a131895",
+              "a132557"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          },
+          "embedding": {
+            "ranking": [
+              "a141240",
+              "a131875",
+              "a132657",
+              "a127429",
+              "a131895"
+            ],
+            "metrics": {
+              "recall": 1.0,
+              "mrr": 1.0,
+              "ndcg": 1.0
+            }
+          }
+        }
+      ]
+    },
+    "meta": {
+      "version": "0.18.0",
+      "total": 32,
+      "truncated": false,
+      "data_age_days": null,
+      "request_count": 8,
+      "limitations": [
+        "Caller-labelled bounded corpus; unlisted documents treated as nonrelevant.",
+        "Macro Recall/MRR/nDCG at K; not a search ranking or generalization claim.",
+        "Lexical FTS5 OR tokens and deterministic ID tie-break, no translation or stemming.",
+        "Optional explicitly selected loopback model receives document/query text, not labels.",
+        "No model revision attestation, cloud fallback, persistent index or promotion."
+      ]
+    },
+    "warnings": []
+  },
+  "manifest_retention": "Exact licensed text and attribution retained in isolated local independent-seo-018 directory; public repo keeps only IDs, attribution and metrics. Re-fetching mutable source revisions may differ from frozen manifest."
+}
