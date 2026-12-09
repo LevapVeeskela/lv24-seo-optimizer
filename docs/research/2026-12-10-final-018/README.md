@@ -112,3 +112,14 @@ It used the published engine 0.17.0 and ephemeral test signing key, not
 production signing credentials. See signed-lifecycle-017.json. Actual
 0.18.0 signed lifecycle and both macOS runtime checks in PR 86 remain
 separate gates; this evidence does not certify their outcome.
+
+## Exact-wheel Windows and macOS ARM64 runtime evidence
+
+Run 48422866194 completed the exact-wheel Windows job (148728559050)
+and macOS ARM64 job (148728559604) successfully. Downloaded evidence
+confirms the 0.18.0 wheel digest, all five Windows installer lifecycle
+steps including signed download/install, and the macOS ARM64 DMG,
+extracted engine version, ad-hoc code signature and native window.
+See exact-wheel-runtime-windows-arm64.json. Intel macOS remained
+in progress when these records were retained. No production trust root,
+notarization, automatic restart test or deployment.

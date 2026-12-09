@@ -1,0 +1,74 @@
+{
+  "run_id": 48422866194,
+  "backend_commit": "0946ad899ef0151ce54d78ac89c2a96793d9f9bc",
+  "wheel_sha256": "7bf16914b6543025987fee3a871d6d37e6399805d1dffba88925045493275bbf",
+  "results": {
+    "windows": {
+      "build_info": {
+        "builtAt": "2026-12-09T22:43:22.890121+00:00",
+        "engine": "lv24-seo",
+        "engineWheelSha256": "7bf16914b6543025987fee3a871d6d37e6399805d1dffba88925045493275bbf",
+        "executable": "lv24-seo/lv24-seo.exe",
+        "pyinstaller": "6.22.3",
+        "python": "3.12",
+        "qualificationOnly": true,
+        "schemaVersion": 1,
+        "sha256": "41e1296a91a9a0e5ce7eb6782d4c8350b07b79a572b9dbf6c3dee6584197add9",
+        "size": 12342594,
+        "target": "x86_64-pc-windows-msvc",
+        "version": "0.18.0"
+      },
+      "desktop_commit": "f786fdd49cef8902506f9ab1f5efa19d26cc589f",
+      "lifecycle": {
+        "baseline": "0.9.9",
+        "candidate": "0.10.0",
+        "engine": "0.18.0",
+        "installer_sha256": "3c1b01acf9c1b16b4a0e481f5c65de464f36a77321e33149c4bb06bb84e2d7e5",
+        "steps": [
+          "baseline_install",
+          "upgrade",
+          "manual_rollback",
+          "signed_check_download_install",
+          "uninstall_preserves_data"
+        ]
+      },
+      "job_id": 148728559050
+    },
+    "mac-arm64": {
+      "build_info": {
+        "builtAt": "2026-12-09T22:46:03.650951+00:00",
+        "engine": "lv24-seo",
+        "engineWheelSha256": "7bf16914b6543025987fee3a871d6d37e6399805d1dffba88925045493275bbf",
+        "executable": "lv24-seo/lv24-seo",
+        "pyinstaller": "6.22.3",
+        "python": "3.12",
+        "qualificationOnly": true,
+        "schemaVersion": 1,
+        "sha256": "73a2d93c816c754c559dd11c2a493f6953acaa2993df809ef1b5e9356610ba7a",
+        "size": 11750032,
+        "target": "aarch64-apple-darwin",
+        "version": "0.18.0"
+      },
+      "desktop_commit": "492c15555dfc7b84dd5203fbd28451c97852220d",
+      "dmg_sha256": "1b48696ef42bb79c15f06a780c9a3a7411072c666ffc290a63fa7d26d7ebf680",
+      "architecture": "arm64",
+      "extracted_engine": {
+        "ok": true,
+        "data": {
+          "name": "lv24-seo",
+          "version": "0.18.0"
+        },
+        "meta": {
+          "version": "0.18.0"
+        },
+        "warnings": []
+      },
+      "code_sign": "ad-hoc strict deep verification passed",
+      "native_window": "pass",
+      "job_id": 148728559604,
+      "hash_note": "build-info hash precedes ad-hoc signing; extracted executable checked against post-signing digest by CI"
+    }
+  },
+  "intel_status": "pending at retention time",
+  "limitations": "No production key, OS notarization or deployment. Windows automatic restart not tested. macOS native window smoke only, no UI interaction."
+}
