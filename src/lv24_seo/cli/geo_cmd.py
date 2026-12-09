@@ -230,6 +230,9 @@ def retrieval_benchmark(
     local_embedding_port: Annotated[
         int | None, typer.Option("--local-embedding-port", min=1, max=65535)
     ] = None,
+    hybrid: Annotated[
+        bool, typer.Option("--hybrid", help="Evaluate fixed reciprocal rank fusion.")
+    ] = False,
     as_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
     """Compare FTS5 lexical retrieval and optional local embeddings on fixed labels."""
@@ -241,6 +244,7 @@ def retrieval_benchmark(
             k=k,
             model=local_embedding_model,
             port=local_embedding_port,
+            hybrid=hybrid,
         )
     )
     lines: list[str] = []
@@ -250,6 +254,7 @@ def retrieval_benchmark(
             f"Documents: {data['documents']}; queries: {data['queries']}; K: {data['k']}",
             f"Lexical: {data['lexical']['overall']}",
             f"Embedding: {data['embedding']['overall'] if data['embedding'] else 'not evaluated'}",
+            *([f"Hybrid: {data['hybrid']['overall']}"] if hybrid else []),
             *payload["meta"]["limitations"],
         ]
     emit(payload, as_json=as_json, lines=lines)

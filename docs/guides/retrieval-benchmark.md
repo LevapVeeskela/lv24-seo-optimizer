@@ -48,3 +48,15 @@ document IDs, grouped means, input SHA-256, model/dimensions and delta
 nDCG. An omitted embedding run is null, not zero or a loss.
 No automatic promotion. Synthetic results are diagnostic, not real
 site retrieval quality, ranking, duplicate equivalence or gap proof.
+
+## Opt-in hybrid evaluation
+
+Pass `--hybrid` together with the explicit loopback model to evaluate
+equal-weight reciprocal rank fusion (RRF, constant 60) over the complete
+bounded candidate rankings, with document-ID tie-breaks. Missing lexical
+matches contribute no lexical score. The lexical and embedding top-K
+baselines and the default output remain unchanged. No additional embedding
+calls, label tuning, model promotion, or persistent hybrid index.
+
+The first frozen-corpus evaluation is recorded in
+[hybrid RRF diagnostic](../research/2026-12-10-hybrid-rrf/README.md).
