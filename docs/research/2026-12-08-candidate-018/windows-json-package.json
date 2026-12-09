@@ -1,0 +1,15 @@
+{
+  "portable_sha256": "82fda76fe9c758e3bf354ed06ef0641cea17bca7ce60295def76651fd6376a30",
+  "portable_bytes": 58591865,
+  "entries": 922,
+  "crc": "ok",
+  "extracted_version": "0.18.0",
+  "qualification_only": true,
+  "nsis_bytes": 38467310,
+  "nsis_sha256": "eacbb1ed60cd7ed8ee80bb6a61672c4542959c2cfb7951648083a33046d65a84",
+  "desktop_sha256": "6b652fe5237c088d4dba49f3e2ff97bcda6702782cbcc2658ec893761223eeb2",
+  "nsis_shell_delta_bytes": 3,
+  "sidecar_sha256_verified": true,
+  "desktop_commit": "1184229836bd55ade38ade3e271c182bc442846d",
+  "limits": "unsigned qualification, no install or updater execution"
+}
