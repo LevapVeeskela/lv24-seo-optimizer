@@ -64,3 +64,26 @@ Strict exit 5 indicates incomplete source scope or omitted matches/edges.
 Unverified source status is reported separately from truncation.
 Keep artifact and hash together; independently manage retention and
 deletion. No automatic refresh, cleanup, cross-graph joins or model calls.
+
+## Opt-in semantic and hybrid search
+
+```bash
+lv24-seo report knowledge-search --index knowledge.sqlite3 --graph-sha256 GRAPH_SHA --query "noindex canonical" --verify-source --local-embedding-model YOUR_MODEL_ID --local-embedding-port 1234 --hybrid --json
+```
+
+With a model explicitly selected, search the full verified graph (1–64 nodes)
+using cosine similarity of local embeddings, or add `--hybrid` for fixed
+equal-weight RRF (constant 60) with lexical ranking. Larger graphs are
+refused rather than silently sampled. The default lexical path is unchanged.
+The optional source match is checked before any inference. No provider
+credentials, cloud fallback, persisted vectors or artifact modifications.
+
+Only node type, rule ID, pairwise/current state, task kind and URL path
+are encoded, not URL authority, query parameters, fragment, HTML or task
+payloads. URL paths and caller query text can still contain sensitive
+information; use only a trusted explicitly selected loopback model.
+Model inputs are bounded; returned vectors are validated, dimensions
+consistent and nonzero. No attestation of model revision. FTS postings
+are still not attested in hybrid mode. The fused rank is experimental,
+not proof of relevance, correctness or causality. See
+[synthetic functional smoke](../research/2026-12-10-knowledge-semantic/README.md).

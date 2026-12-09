@@ -1,0 +1,27 @@
+from pathlib import Path
+import tempfile,runpy,hashlib,json,time
+from lv24_seo.analysis.knowledge_index import build_knowledge_index,search_knowledge_index
+test=runpy.run_path("tests/unit/test_evidence_graph.py")
+o=Path("../knowledge-semantic-cuda.json")
+assert not o.exists()
+def digest(f):return hashlib.sha256(f.read_bytes()).hexdigest()
+with tempfile.TemporaryDirectory(prefix="seo-knowledge-synthetic-") as t:
+ p=Path(t);db,ids,_,_=test["fixture"](p,receipt=False)
+ index=p/"knowledge.sqlite3"
+ preview=build_knowledge_index(db,*ids,test["A"],index=index)["data"]
+ sha=preview["graph_sha256"]
+ build_knowledge_index(db,*ids,test["A"],index=index,allow_write=True,expected_sha256=sha)
+ before=(digest(db),digest(index));rows=[]
+ for mode in ("lexical","semantic","hybrid"):
+  args={} if mode=="lexical" else dict(model="seo-qual-embedding",port=18090,hybrid=mode=="hybrid")
+  start=time.perf_counter()
+  r=search_knowledge_index(index,"noindex canonical",expected_sha256=sha,source_db=db,limit=5,**args)
+  assert r["ok"] and r["data"]["source_state"]=="matched"
+  assert (digest(db),digest(index))==before
+  if mode!="lexical":
+   assert r["meta"]["request_count"]>0 and not r["data"]["model_promotion_authorized"]
+   assert r["data"]["embedding_dimensions"]==1024
+  rows.append(dict(mode=mode,seconds=time.perf_counter()-start,request_count=r["meta"]["request_count"],total=r["meta"]["total"],dimensions=r["data"].get("embedding_dimensions"),hits=[{"type":h["node"]["type"],"id":h["node"]["id"],"rule_id":h["node"].get("rule_id")} for h in r["data"]["hits"]]))
+ report={"graph_sha256":sha,"nodes":preview["node_count"],"edges":preview["edge_count"],"model_sha256":"06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439","runtime":"llama.cpp v1.1.1 CUDA, Qwen3-Embedding-0.6B Q8_0","db_and_index_unchanged":True,"rows":rows,"limits":"Synthetic graph functional smoke, not independent relevance evaluation. No persistent vectors, cloud calls, or model promotion."}
+ o.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
+ print(json.dumps(report))
