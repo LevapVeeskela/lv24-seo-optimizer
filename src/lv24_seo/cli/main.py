@@ -3228,6 +3228,15 @@ def crawl(
         str | None, typer.Option("--start", help="Start URL (default: project base_url).")
     ] = None,
     max_urls: Annotated[int | None, typer.Option("--max-urls", min=1, help="URL budget.")] = None,
+    max_query_variants: Annotated[
+        int | None,
+        typer.Option(
+            "--max-query-variants",
+            min=1,
+            max=1000,
+            help="Opt-in query URL frontier limit per path.",
+        ),
+    ] = None,
     strict: Annotated[bool, typer.Option("--strict", help=_STRICT_HELP)] = False,
     config_path: Annotated[
         Path | None, typer.Option("--config", help="Config file to use.")
@@ -3250,6 +3259,16 @@ def crawl(
     token = CrawlCancellation() if cooperative_cancel else None
 
     def action(service: SeoService, config: SeoConfig) -> dict[str, Any]:
+        if max_query_variants is not None:
+            return service.crawl_and_store(
+                start_url=start,
+                max_urls=max_urls,
+                include_observations=observations,
+                page_policy=page_policy,
+                include_finding_observations=finding_observations,
+                cancellation=token,
+                max_query_variants=max_query_variants,
+            )
         if token is not None:
             return service.crawl_and_store(
                 start_url=start,

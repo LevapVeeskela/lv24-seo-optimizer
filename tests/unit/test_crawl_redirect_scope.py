@@ -532,3 +532,136 @@ def test_direct_fetcher_refuses_invalid_or_excessive_pacing(delay):
         f.politeness_delay = delay
         assert f.fetch(BASE).error == "crawl_delay_exceeds_budget"
         assert f.request_count == 0
+
+
+def test_off_origin_links_do_not_consume_frontier_slots():
+    requested = []
+
+    def handler(req):
+        requested.append(str(req.url))
+        if req.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        if req.url.path == "/sitemap.xml":
+            return httpx.Response(404)
+        if req.url.path == "/":
+            return httpx.Response(
+                200,
+                text=(
+                    '<a href="http://example.com/off">HTTP</a>'
+                    '<a href="https://example.com:8443/off">Port</a>'
+                    '<a href="/leaf">Leaf</a>'
+                ),
+                headers={"Content-Type": "text/html"},
+            )
+        assert req.url.path == "/leaf" and req.url.scheme == "https"
+        return httpx.Response(200, text="<html><title>Leaf</title></html>")
+
+    with Fetcher(transport=httpx.MockTransport(handler), resolver=_resolver) as f:
+        out = _service()._walk_site(f, BASE, 2)
+    assert requested == [BASE + "robots.txt", BASE + "sitemap.xml", BASE, BASE + "leaf"]
+    assert [page.url for page in out.pages] == [BASE, BASE + "leaf"]
+    assert out.graph.nodes == 2
+    assert out.graph.inbound[BASE + "leaf"] == 1
+    assert not out.truncated and not out.errors and not out.blocked
+    assert any("off-origin" in n for n in out.coverage_notes)
+
+
+@pytest.mark.parametrize("cap", [None, 2])
+def test_query_frontier_cap_shared_by_sitemap_and_links(cap):
+    requested = []
+
+    def handler(req):
+        requested.append(str(req.url))
+        if req.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        if req.url.path == "/sitemap.xml":
+            return httpx.Response(
+                200,
+                text=(
+                    "<urlset><url><loc>https://example.com/filter?q=1</loc></url>"
+                    "<url><loc>https://example.com/filter?q=2</loc></url></urlset>"
+                ),
+            )
+        if req.url.path == "/":
+            return httpx.Response(
+                200,
+                text=(
+                    '<a href="/filter?q=1">Duplicate</a>'
+                    '<a href="/filter?q=3">Third</a><a href="/filter?q=4">Fourth</a>'
+                    '<a href="/filter">Plain</a><a href="/other?q=1">Other</a>'
+                ),
+                headers={"Content-Type": "text/html"},
+            )
+        return httpx.Response(200, text="<html><title>Page</title></html>")
+
+    with Fetcher(transport=httpx.MockTransport(handler), resolver=_resolver) as f:
+        out = _service()._walk_site(f, BASE, 10, max_query_variants=cap)
+    assert out.sitemap_urls == [BASE + "filter?q=1", BASE + "filter?q=2"]
+    assert not out.sitemap_truncated
+    assert BASE + "filter" in requested and BASE + "other?q=1" in requested
+    assert requested.count(BASE + "filter?q=1") == 1
+    assert (BASE + "filter?q=3" in requested) == (cap is None)
+    assert (BASE + "filter?q=4" in requested) == (cap is None)
+    assert out.truncated == (cap is not None)
+    assert any("query-variant" in n for n in out.coverage_notes) == (cap is not None)
+
+
+@pytest.mark.parametrize("invalid", [0, -1, 1001, True])
+def test_invalid_query_cap_rejected_before_fetcher(monkeypatch, invalid):
+    monkeypatch.setattr("lv24_seo.services.Fetcher", lambda **_: pytest.fail("unexpected fetcher"))
+    result = _service().crawl_and_store(start_url=BASE, max_query_variants=invalid)
+    assert not result["ok"] and result["error"]["code"] == "INVALID_INPUT"
+
+
+def test_query_cap_cli_records_partial_run(tmp_path, monkeypatch):
+    import json
+
+    from typer.testing import CliRunner
+
+    from lv24_seo.cli.main import app
+    from lv24_seo.store import Store
+
+    def handler(req):
+        if req.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        if req.url.path == "/sitemap.xml":
+            return httpx.Response(404)
+        if req.url.path == "/":
+            return httpx.Response(
+                200,
+                text='<a href="/f?a=1">1</a><a href="/f?a=2">2</a>',
+                headers={"Content-Type": "text/html"},
+            )
+        assert str(req.url) == BASE + "f?a=1"
+        return httpx.Response(200, text="<html><title>Page</title></html>")
+
+    fetcher = Fetcher(transport=httpx.MockTransport(handler), resolver=_resolver)
+    monkeypatch.setattr("lv24_seo.services.Fetcher", lambda **_: fetcher)
+    cfg = tmp_path / "seo.toml"
+    cfg.write_text(
+        '[project]\nname="Test"\nbase_url="https://example.com/"\n[storage]\ndata_dir="."\n',
+        encoding="utf-8",
+    )
+    result = CliRunner().invoke(
+        app,
+        [
+            "crawl",
+            "--config",
+            str(cfg),
+            "--max-query-variants",
+            "1",
+            "--strict",
+            "--observations",
+            "--json",
+        ],
+    )
+    assert result.exit_code == 5, result.output
+    data = json.loads(result.stdout)
+    assert data["meta"]["truncated"] and data["meta"]["query_variant_cap_reached"]
+    assert data["meta"]["max_query_variants"] == 1
+    assert data["data"]["observations"]["truncated"]
+    with Store(tmp_path / "seo.sqlite3") as store:
+        row = store.conn.execute("SELECT status,stats_json FROM runs").fetchone()
+        assert row[0] == "partial"
+        stats = json.loads(row[1])
+        assert stats["query_variant_cap_reached"] and stats["max_query_variants"] == 1

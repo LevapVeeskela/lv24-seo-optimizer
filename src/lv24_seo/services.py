@@ -419,6 +419,8 @@ class _CrawlOutcome:
     finding_run_id: int | None = None
     cancelled: bool = False
     deferred_reason: str | None = None
+    max_query_variants: int | None = None
+    query_variant_cap_reached: bool = False
 
 
 class SeoService:
@@ -3349,6 +3351,7 @@ class SeoService:
         page_policy: Path | None = None,
         include_finding_observations: bool = False,
         cancellation: CrawlCancellation | None = None,
+        max_query_variants: int | None = None,
     ) -> dict[str, Any]:
         """Crawl one site within ``max_urls`` and persist pages and rule violations."""
         warnings: list[str] = []
@@ -3363,6 +3366,7 @@ class SeoService:
                 page_policy,
                 include_finding_observations,
                 cancellation,
+                max_query_variants,
             ),
         )
 
@@ -3375,6 +3379,7 @@ class SeoService:
         page_policy: Path | None = None,
         include_finding_observations: bool = False,
         cancellation: CrawlCancellation | None = None,
+        max_query_variants: int | None = None,
     ) -> dict[str, Any]:
         resolved_start = _start_url(start_url, self._config)
         limit = (
@@ -3382,6 +3387,10 @@ class SeoService:
             if max_urls is None
             else _positive_int(max_urls, name="max_urls")
         )
+        if max_query_variants is not None and (
+            type(max_query_variants) is not int or not 1 <= max_query_variants <= 1000
+        ):
+            raise SeoError(code=INVALID_INPUT, message="max_query_variants must be 1..1000")
         started_at = utc_now()
         collector = (
             FindingCollector(
@@ -3397,7 +3406,12 @@ class SeoService:
         fetcher = Fetcher(user_agent=self._config.crawl.user_agent)
         try:
             outcome = self._walk_site(
-                fetcher, resolved_start, limit, collector=collector, cancellation=cancellation
+                fetcher,
+                resolved_start,
+                limit,
+                collector=collector,
+                cancellation=cancellation,
+                max_query_variants=max_query_variants,
             )
         finally:
             close = getattr(fetcher, "close", None)
@@ -3535,6 +3549,9 @@ class SeoService:
             )
             data["observations"] = observation
             meta["truncated"] = bool(meta["truncated"] or observation["truncated"])
+        if outcome.max_query_variants is not None:
+            meta["max_query_variants"] = outcome.max_query_variants
+            meta["query_variant_cap_reached"] = outcome.query_variant_cap_reached
         if outcome.deferred_reason:
             meta["deferred_reason"] = outcome.deferred_reason
         if outcome.cancelled:
@@ -3554,6 +3571,7 @@ class SeoService:
         *,
         collector: FindingCollector | None = None,
         cancellation: CrawlCancellation | None = None,
+        max_query_variants: int | None = None,
     ) -> _CrawlOutcome:
         parts = urlsplit(start_url)
         site_url = f"{parts.scheme}://{parts.netloc}"
@@ -3599,12 +3617,38 @@ class SeoService:
         sitemap_truncated = False
         sitemap_errors: list[str] = []
 
-        def allow_url(target: str) -> bool:
+        origin = (parts.scheme.lower(), parts.netloc.lower())
+
+        def in_scope(target: str) -> bool:
             target_parts = urlsplit(target)
-            if (target_parts.scheme.lower(), target_parts.netloc.lower()) != (
-                parts.scheme.lower(),
-                parts.netloc.lower(),
-            ):
+            return (target_parts.scheme.lower(), target_parts.netloc.lower()) == origin
+
+        query_counts: dict[str, int] = {}
+        query_variant_cap_reached = False
+        if max_query_variants is not None and parts.query:
+            query_counts[parts.path or "/"] = 1
+
+        def admit_query_variant(target: str) -> bool:
+            nonlocal truncated, query_variant_cap_reached
+            if max_query_variants is None:
+                return True
+            target_parts = urlsplit(target)
+            if not target_parts.query:
+                return True
+            path = target_parts.path or "/"
+            count = query_counts.get(path, 0)
+            if count >= max_query_variants:
+                truncated = True
+                query_variant_cap_reached = True
+                note = "query-variant frontier cap reached; crawl coverage incomplete"
+                if note not in coverage_notes:
+                    coverage_notes.append(note)
+                return False
+            query_counts[path] = count + 1
+            return True
+
+        def allow_url(target: str) -> bool:
+            if not in_scope(target):
                 coverage_notes.append("off-origin URL excluded from crawl scope")
                 return False
             return not respect_robots or is_allowed(robots, _request_path(target))
@@ -3652,6 +3696,7 @@ class SeoService:
                 coverage_notes,
                 request_budget=request_budget,
                 cancellation=cancellation,
+                admit_seed=admit_query_variant,
             )
 
             while queue:
@@ -3730,11 +3775,18 @@ class SeoService:
                 for link in page.links:
                     if _host_of(link) != host:
                         continue
+                    if not in_scope(link):
+                        note = "off-origin URL excluded from crawl scope"
+                        if note not in coverage_notes:
+                            coverage_notes.append(note)
+                        continue
                     key = normalize_url(link)
                     if key in discovered:
                         continue
                     if len(discovered) >= max_urls:
                         truncated = True
+                        continue
+                    if not admit_query_variant(link):
                         continue
                     discovered.add(key)
                     queue.append(link)
@@ -3773,6 +3825,8 @@ class SeoService:
             graph=graph,
             robots=robots,
         )
+        outcome.max_query_variants = max_query_variants
+        outcome.query_variant_cap_reached = query_variant_cap_reached
         outcome.cancelled = cancelled
         outcome.deferred_reason = deferred_reason
         outcome.sitemap_urls = list(sitemap_urls)
@@ -3798,6 +3852,7 @@ class SeoService:
         *,
         request_budget: int | None = None,
         cancellation: CrawlCancellation | None = None,
+        admit_seed: Callable[[str], bool] | None = None,
     ) -> tuple[list[str], bool, list[str]]:
         """Seed the frontier with sitemap inventory (bounded; failures are notes)."""
         candidates = list(dict.fromkeys(robots.sitemaps))
@@ -3919,6 +3974,8 @@ class SeoService:
             if len(discovered) >= max_urls:
                 truncated = True
                 break
+            if admit_seed is not None and not admit_seed(url):
+                continue
             discovered.add(key)
             queue.append(url)
             added += 1
@@ -3965,7 +4022,10 @@ class SeoService:
 
             status = (
                 "partial"
-                if outcome.errors or outcome.cancelled or outcome.deferred_reason
+                if outcome.errors
+                or outcome.cancelled
+                or outcome.deferred_reason
+                or outcome.query_variant_cap_reached
                 else "ok"
             )
             run_id = store.record_run(
@@ -3980,6 +4040,14 @@ class SeoService:
                     "blocked": len(outcome.blocked),
                     "issues": len(outcome.issues),
                     "truncated": outcome.truncated,
+                    **(
+                        {
+                            "max_query_variants": outcome.max_query_variants,
+                            "query_variant_cap_reached": outcome.query_variant_cap_reached,
+                        }
+                        if outcome.max_query_variants is not None
+                        else {}
+                    ),
                     **({"cancelled": True} if outcome.cancelled else {}),
                     **(
                         {"deferred_reason": outcome.deferred_reason}

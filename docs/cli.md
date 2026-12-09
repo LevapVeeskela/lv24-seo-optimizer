@@ -237,8 +237,19 @@ lv24-seo yandex samples --kind indexing|events [--limit 100] [--offset 0] [--str
 lv24-seo yandex sitemaps [--id SITEMAP_ID] [--parent-id ID] [--limit 100] [--from ID] [--strict] [--json]
 lv24-seo yandex history --kind sqi|in-search|queries|query [--query-id ID] [--date-from D] [--date-to D] [--strict] [--json]
 lv24-seo yandex queue [--id TASK_ID] [--limit 100] [--offset 0] [--date-from D] [--date-to D] [--strict] [--json]
-lv24-seo crawl [--start URL] [--max-urls 500] [--strict] [--json]
+lv24-seo crawl [--start URL] [--max-urls 500] [--max-query-variants N] [--strict] [--json]
 ```
+
+For faceted navigation, opt in to `crawl --max-query-variants N` (1?1000).
+It caps distinct query-bearing URLs admitted per exact path across the start
+URL, sitemap seeds and discovered links. Plain URLs do not consume the cap.
+The first admitted variants win; no query parameters are rewritten or merged.
+When the cap excludes a URL, coverage is incomplete, the run is partial and
+`--strict` exits 5. Sitemap inventory itself remains distinct from crawl
+admission. This is a frontier guard, not a redirect-hop limit or a classifier
+of all crawl traps; path-based traps remain subject to the global URL/request
+budgets. Default behavior is unchanged unless the flag is passed. Same-host
+off-origin links are excluded before admission regardless of the flag.
 
 GSC needs explicit `--start/--end` (there is no `--days` shorthand and no `--property`
 override — the property comes from `seo.toml`). A GSC page that exactly fills the row cap is reported
