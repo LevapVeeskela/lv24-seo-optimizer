@@ -99,6 +99,30 @@ def test_single_redirect_is_recorded() -> None:
     assert result.error is None
 
 
+@pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+@pytest.mark.parametrize(
+    "headers",
+    [{}, {"Location": ""}, {"Location": "  "}, [("Location", "/one"), ("Location", "/two")]],
+)
+def test_malformed_redirect_is_a_typed_failure(status, headers) -> None:
+    with _fetcher(lambda _: httpx.Response(status, headers=headers)) as fetcher:
+        result = fetcher.fetch("https://example.com/start")
+        assert result.status == 0
+        assert result.error == "invalid_url"
+        assert result.body == b""
+        assert fetcher.request_count == 1
+
+
+@pytest.mark.parametrize("status", [300, 304, 305])
+def test_non_followable_3xx_is_an_http_observation(status) -> None:
+    with _fetcher(lambda _: httpx.Response(status)) as fetcher:
+        result = fetcher.fetch("https://example.com/start")
+        assert result.status == status
+        assert result.error is None
+        assert result.redirect_chain == ["https://example.com/start"]
+        assert fetcher.request_count == 1
+
+
 def test_relative_location_is_resolved_against_the_current_url() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/dir/start":

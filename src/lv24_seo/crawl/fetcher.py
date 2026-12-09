@@ -305,8 +305,15 @@ class Fetcher:
                         # Preserve the actual 429 observation, but no more requests
                         # in this crawl. Never shorten the server's requested delay.
                         self._rate_limit_deferred = True
-                    if response.is_redirect:
-                        target = _resolve_redirect(current, response.headers["Location"])
+                    # Only redirect statuses with standard automatic-follow semantics
+                    # are navigational. In particular, 304 is a bodyless observation.
+                    if response.status_code in (301, 302, 303, 307, 308):
+                        locations = response.headers.get_list("Location")
+                        target = (
+                            _resolve_redirect(current, locations[0])
+                            if len(locations) == 1 and locations[0].strip()
+                            else None
+                        )
                         if target is None:
                             return self._failure(url, current, chain, "invalid_url", started)
                         if allow_url is not None and not allow_url(str(target)):
@@ -366,11 +373,15 @@ class Fetcher:
         except BodyReadError as exc:
             return self._failure(url, current, chain, str(exc), started)
         except httpx.TimeoutException:
-            return self._failure(url, current, chain, "timeout", started)
+            # Synchronous socket reads cannot be interrupted by the cooperative
+            # token, but a stop requested while blocked still takes precedence.
+            reason = "cancelled" if self._cancelled() else "timeout"
+            return self._failure(url, current, chain, reason, started)
         except httpx.InvalidURL:
             return self._failure(url, current, chain, "invalid_url", started)
         except httpx.HTTPError:
-            return self._failure(url, current, chain, "connect_error", started)
+            reason = "cancelled" if self._cancelled() else "connect_error"
+            return self._failure(url, current, chain, reason, started)
         finally:
             self._last_end = time.perf_counter()
 
