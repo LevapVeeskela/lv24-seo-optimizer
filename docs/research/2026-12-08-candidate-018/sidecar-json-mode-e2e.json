@@ -1,0 +1,20 @@
+{
+  "status": "validated",
+  "usage": {
+    "prompt_tokens": 93,
+    "completion_tokens": 18,
+    "total_tokens": 111
+  },
+  "budget": {
+    "max_actions": 10,
+    "model_calls": 1,
+    "external_tool_calls": 0,
+    "writes": 0
+  },
+  "execution_authorized": false,
+  "database_unchanged": true,
+  "seconds": 2.647906400001375,
+  "sidecar_sha256": "d919832740720475f495f105bec22d6ecf455a3d39f0c07c4388a726ebf258dd",
+  "runtime": "stock v1.1.1 CUDA, Gemma 4 E2B IT Q4_K_M, reasoning off",
+  "scope": "single synthetic E2E via packaged executable"
+}

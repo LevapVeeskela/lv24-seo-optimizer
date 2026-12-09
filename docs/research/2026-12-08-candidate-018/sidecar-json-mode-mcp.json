@@ -1,0 +1,19 @@
+{
+  "protocol": "2025-11-25",
+  "tools": [
+    "gsc_search_analytics",
+    "seo_crawl_site",
+    "seo_evidence_analysis",
+    "seo_indexing_triage",
+    "seo_log_analysis",
+    "seo_opportunities",
+    "seo_properties",
+    "seo_recrawl_request",
+    "seo_report_diff",
+    "seo_sitemap_submit",
+    "seo_weekly_report",
+    "yandex_indexing_state",
+    "yandex_query_stats"
+  ],
+  "sidecar_sha256": "d919832740720475f495f105bec22d6ecf455a3d39f0c07c4388a726ebf258dd"
+}
