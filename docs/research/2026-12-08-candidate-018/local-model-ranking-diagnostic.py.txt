@@ -2,7 +2,7 @@ from pathlib import Path
 import json,random,time,statistics,sys
 from lv24_seo.analysis.local_review import _select
 from lv24_seo.analysis.action_plan import PRIORITY
-p=Path(r"C:\0project\lv24-seo-optimizer");o=p/"gpu-018-ranking-diagnostic.json"
+o=Path(sys.argv[1]).resolve()
 assert not o.exists()
 rng=random.Random(20261210)
 kinds=list(PRIORITY)
