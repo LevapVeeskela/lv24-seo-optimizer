@@ -1,0 +1,17 @@
+{
+  "desktop_commit": "1184229836bd55ade38ade3e271c182bc442846d",
+  "engine_version": "0.18.0",
+  "linux": "Ubuntu 24.04.4 LTS x86_64 under WSL2",
+  "deb_size": 49948150,
+  "deb_sha256": "15322b270b1ee2a155590c0922dbbabc080b01bcbce14e5f7852c7154211cdbe",
+  "extracted_desktop_sha256": "33ca892c515771e44e596431227788c0787cba32b27b3d6f6a41edf907f6820f",
+  "engine_sha256": "f9b6b08ab0698c8d36e8fdd799e700c09181c6d1dd79d38400f47ae40deaf7eb",
+  "cli_version_probe": "pass",
+  "frontend": "prebuilt on Windows from same Desktop commit; Linux CLI packages verified against package-lock",
+  "cargo_lock_unchanged": true,
+  "npm_lock_unchanged": true,
+  "gui_window": "pass",
+  "network_isolation": "bubblewrap unshare-net",
+  "home_isolation": true,
+  "limits": "unsigned DEB extracted, no system installation; window smoke only, no interaction or native dialogs; FUSE and desktop portal warnings; not a native Linux platform install or signed updater qualification"
+}
