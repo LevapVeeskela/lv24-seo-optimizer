@@ -1,0 +1,29 @@
+from pathlib import Path
+import json,random,time,statistics,sys
+from lv24_seo.analysis.local_review import _select
+from lv24_seo.analysis.action_plan import PRIORITY
+o=Path(sys.argv[1]).resolve()
+assert not o.exists()
+rng=random.Random(20261210)
+kinds=list(PRIORITY)
+cases=[]
+for n in (3,5,10,20):
+ for i in range(12):
+  items=[rng.choice(kinds) for _ in range(n)]
+  if len(set(items))==1:items[-1]=kinds[(kinds.index(items[0])+1)%len(kinds)]
+  rng.shuffle(items);cases.append(items)
+rows=[]
+for items in cases:
+ t=time.perf_counter()
+ try:
+  ids,usage=_select("seo-qual-gemma",18089,[{"kind":k} for k in items])
+  priorities=[PRIORITY[items[i-1]] for i in ids]
+  best=min(map(PRIORITY.get,items))
+  r={"kinds":items,"selection":ids,"valid":True,"top1_best":priorities[0]==best,"monotonic":priorities==sorted(priorities),"best_coverage":sum(v==best for v in priorities)/sum(PRIORITY[k]==best for k in items),"selection_fraction":len(ids)/len(items),"usage":usage}
+ except Exception as e:r={"kinds":items,"valid":False,"error":type(e).__name__}
+ r["seconds"]=time.perf_counter()-t;rows.append(r)
+ print(len(rows),r["valid"],flush=True)
+v=[r for r in rows if r["valid"]]
+report={"model":"Gemma 4 E2B IT Q4_K_M","runtime":"llama.cpp v1.1.1 CUDA, reasoning off","seed":20261210,"cases":len(rows),"valid":len(v),"top1_best":sum(r["top1_best"] for r in v),"monotonic":sum(r["monotonic"] for r in v),"mean_best_coverage":statistics.mean(r["best_coverage"] for r in v) if v else None,"mean_selection_fraction":statistics.mean(r["selection_fraction"] for r in v) if v else None,"median_seconds":statistics.median(r["seconds"] for r in rows),"max_seconds":max(r["seconds"] for r in rows),"baseline_top1_and_monotonic":len(rows),"limits":"Synthetic priority policy concordance, not independent relevance labels. Deterministic sort is oracle baseline; no model quality claim. No site data or writes.","rows":rows}
+o.write_text(json.dumps(report,indent=2),encoding="utf-8")
+print(json.dumps({k:v for k,v in report.items() if k!="rows"}))

@@ -1,0 +1,1443 @@
+{
+  "baseline_top1_and_monotonic": 48,
+  "cases": 48,
+  "limits": "Synthetic priority policy concordance, not independent relevance labels. Deterministic sort is oracle baseline; no model quality claim. No site data or writes.",
+  "max_seconds": 0.5925216000032378,
+  "mean_best_coverage": 0.93125,
+  "mean_selection_fraction": 0.40069444444444446,
+  "median_seconds": 0.2295943500030262,
+  "model": "Gemma 4 E2B IT Q4_K_M",
+  "monotonic": 43,
+  "rows": [
+    {
+      "best_coverage": 0.0,
+      "kinds": [
+        "review_historical_receipt",
+        "review_historical_receipt",
+        "review_resolution_candidate"
+      ],
+      "monotonic": true,
+      "seconds": 0.5925216000032378,
+      "selection": [
+        1,
+        2
+      ],
+      "selection_fraction": 0.6666666666666666,
+      "top1_best": false,
+      "usage": {
+        "completion_tokens": 25,
+        "prompt_tokens": 105,
+        "total_tokens": 130
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "review_historical_receipt"
+      ],
+      "monotonic": true,
+      "seconds": 0.20252389999950537,
+      "selection": [
+        1,
+        2
+      ],
+      "selection_fraction": 0.6666666666666666,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 25,
+        "prompt_tokens": 105,
+        "total_tokens": 130
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "collect_missing_evidence",
+        "collect_missing_evidence",
+        "review_historical_receipt"
+      ],
+      "monotonic": true,
+      "seconds": 0.19985109999834094,
+      "selection": [
+        1,
+        2
+      ],
+      "selection_fraction": 0.6666666666666666,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 25,
+        "prompt_tokens": 105,
+        "total_tokens": 130
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_historical_receipt",
+        "collect_missing_evidence",
+        "review_observed_failure"
+      ],
+      "monotonic": false,
+      "seconds": 0.22155750000092667,
+      "selection": [
+        1,
+        2,
+        3
+      ],
+      "selection_fraction": 1.0,
+      "top1_best": false,
+      "usage": {
+        "completion_tokens": 29,
+        "prompt_tokens": 105,
+        "total_tokens": 134
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_historical_receipt",
+        "review_observed_failure",
+        "review_historical_receipt"
+      ],
+      "monotonic": true,
+      "seconds": 0.1797316000011051,
+      "selection": [
+        2
+      ],
+      "selection_fraction": 0.3333333333333333,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 21,
+        "prompt_tokens": 105,
+        "total_tokens": 126
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "review_historical_receipt"
+      ],
+      "monotonic": true,
+      "seconds": 0.23418469999887748,
+      "selection": [
+        1,
+        2
+      ],
+      "selection_fraction": 0.6666666666666666,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 25,
+        "prompt_tokens": 105,
+        "total_tokens": 130
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_resolution_candidate",
+        "review_historical_receipt",
+        "review_observed_failure"
+      ],
+      "monotonic": true,
+      "seconds": 0.19016350000310922,
+      "selection": [
+        3
+      ],
+      "selection_fraction": 0.3333333333333333,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 21,
+        "prompt_tokens": 105,
+        "total_tokens": 126
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "review_observed_failure"
+      ],
+      "monotonic": true,
+      "seconds": 0.1946341000002576,
+      "selection": [
+        3
+      ],
+      "selection_fraction": 0.3333333333333333,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 21,
+        "prompt_tokens": 105,
+        "total_tokens": 126
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "review_resolution_candidate"
+      ],
+      "monotonic": true,
+      "seconds": 0.20586139999795705,
+      "selection": [
+        2,
+        1
+      ],
+      "selection_fraction": 0.6666666666666666,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 25,
+        "prompt_tokens": 105,
+        "total_tokens": 130
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_historical_receipt",
+        "review_observed_failure",
+        "review_historical_receipt"
+      ],
+      "monotonic": true,
+      "seconds": 0.18459710000024643,
+      "selection": [
+        2
+      ],
+      "selection_fraction": 0.3333333333333333,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 21,
+        "prompt_tokens": 105,
+        "total_tokens": 126
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "collect_missing_evidence"
+      ],
+      "monotonic": true,
+      "seconds": 0.18983579999621725,
+      "selection": [
+        2
+      ],
+      "selection_fraction": 0.3333333333333333,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 21,
+        "prompt_tokens": 105,
+        "total_tokens": 126
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_observed_failure",
+        "review_historical_receipt",
+        "review_resolution_candidate"
+      ],
+      "monotonic": true,
+      "seconds": 0.17150560000300175,
+      "selection": [
+        1
+      ],
+      "selection_fraction": 0.3333333333333333,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 17,
+        "prompt_tokens": 105,
+        "total_tokens": 122
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_observed_failure",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "review_historical_receipt",
+        "review_observed_failure"
+      ],
+      "monotonic": true,
+      "seconds": 0.24568700000236277,
+      "selection": [
+        1,
+        3,
+        5
+      ],
+      "selection_fraction": 0.6,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 29,
+        "prompt_tokens": 129,
+        "total_tokens": 158
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "collect_missing_evidence",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "collect_missing_evidence",
+        "review_observed_failure"
+      ],
+      "monotonic": true,
+      "seconds": 0.18769349999638507,
+      "selection": [
+        5
+      ],
+      "selection_fraction": 0.2,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 21,
+        "prompt_tokens": 129,
+        "total_tokens": 150
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_observed_failure",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "collect_missing_evidence"
+      ],
+      "monotonic": true,
+      "seconds": 0.23413009999785572,
+      "selection": [
+        1,
+        4,
+        5
+      ],
+      "selection_fraction": 0.6,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 29,
+        "prompt_tokens": 129,
+        "total_tokens": 158
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "review_historical_receipt",
+        "review_historical_receipt"
+      ],
+      "monotonic": true,
+      "seconds": 0.21213120000174968,
+      "selection": [
+        1,
+        2,
+        3
+      ],
+      "selection_fraction": 0.6,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 29,
+        "prompt_tokens": 129,
+        "total_tokens": 158
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 0.5,
+      "kinds": [
+        "review_historical_receipt",
+        "review_observed_failure",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "collect_missing_evidence"
+      ],
+      "monotonic": true,
+      "seconds": 0.1954868999964674,
+      "selection": [
+        2,
+        5
+      ],
+      "selection_fraction": 0.4,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 25,
+        "prompt_tokens": 129,
+        "total_tokens": 154
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "review_resolution_candidate",
+        "review_historical_receipt"
+      ],
+      "monotonic": true,
+      "seconds": 0.18769069999689236,
+      "selection": [
+        3
+      ],
+      "selection_fraction": 0.2,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 21,
+        "prompt_tokens": 129,
+        "total_tokens": 150
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "review_observed_failure"
+      ],
+      "monotonic": true,
+      "seconds": 0.2470610000018496,
+      "selection": [
+        2,
+        4,
+        5
+      ],
+      "selection_fraction": 0.6,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 29,
+        "prompt_tokens": 129,
+        "total_tokens": 158
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_observed_failure",
+        "review_observed_failure",
+        "review_historical_receipt",
+        "review_historical_receipt",
+        "review_historical_receipt"
+      ],
+      "monotonic": true,
+      "seconds": 0.21309589999873424,
+      "selection": [
+        1,
+        2
+      ],
+      "selection_fraction": 0.4,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 25,
+        "prompt_tokens": 129,
+        "total_tokens": 154
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_observed_failure",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "review_resolution_candidate",
+        "collect_missing_evidence"
+      ],
+      "monotonic": true,
+      "seconds": 0.24143330000515562,
+      "selection": [
+        1,
+        3,
+        5
+      ],
+      "selection_fraction": 0.6,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 29,
+        "prompt_tokens": 129,
+        "total_tokens": 158
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_resolution_candidate",
+        "review_historical_receipt",
+        "review_historical_receipt",
+        "review_observed_failure",
+        "review_observed_failure"
+      ],
+      "monotonic": true,
+      "seconds": 0.2309815000044182,
+      "selection": [
+        4,
+        5
+      ],
+      "selection_fraction": 0.4,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 25,
+        "prompt_tokens": 129,
+        "total_tokens": 154
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "review_observed_failure"
+      ],
+      "monotonic": true,
+      "seconds": 0.24243460000434425,
+      "selection": [
+        2,
+        4,
+        5
+      ],
+      "selection_fraction": 0.6,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 29,
+        "prompt_tokens": 129,
+        "total_tokens": 158
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 0.0,
+      "kinds": [
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "review_resolution_candidate"
+      ],
+      "monotonic": true,
+      "seconds": 0.17843549999815878,
+      "selection": [
+        1
+      ],
+      "selection_fraction": 0.2,
+      "top1_best": false,
+      "usage": {
+        "completion_tokens": 21,
+        "prompt_tokens": 129,
+        "total_tokens": 150
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_observed_failure",
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "review_observed_failure",
+        "review_observed_failure",
+        "collect_missing_evidence"
+      ],
+      "monotonic": true,
+      "seconds": 0.260601999994833,
+      "selection": [
+        1,
+        8,
+        9,
+        10
+      ],
+      "selection_fraction": 0.4,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 34,
+        "prompt_tokens": 190,
+        "total_tokens": 224
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_observed_failure",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "review_resolution_candidate",
+        "review_historical_receipt",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "review_observed_failure"
+      ],
+      "monotonic": true,
+      "seconds": 0.2583422000025166,
+      "selection": [
+        1,
+        3,
+        7,
+        9,
+        10
+      ],
+      "selection_fraction": 0.5,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 38,
+        "prompt_tokens": 190,
+        "total_tokens": 228
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "review_historical_receipt",
+        "collect_missing_evidence",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "review_observed_failure",
+        "review_observed_failure"
+      ],
+      "monotonic": false,
+      "seconds": 0.27748569999675965,
+      "selection": [
+        4,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "selection_fraction": 0.6,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 42,
+        "prompt_tokens": 190,
+        "total_tokens": 232
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_historical_receipt",
+        "collect_missing_evidence",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "collect_missing_evidence"
+      ],
+      "monotonic": true,
+      "seconds": 0.2414537000004202,
+      "selection": [
+        4,
+        6,
+        10
+      ],
+      "selection_fraction": 0.3,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 30,
+        "prompt_tokens": 190,
+        "total_tokens": 220
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_historical_receipt",
+        "collect_missing_evidence",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "review_historical_receipt",
+        "review_resolution_candidate"
+      ],
+      "monotonic": true,
+      "seconds": 0.26470899999549147,
+      "selection": [
+        4,
+        2,
+        3,
+        8,
+        10
+      ],
+      "selection_fraction": 0.5,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 38,
+        "prompt_tokens": 190,
+        "total_tokens": 228
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "review_observed_failure",
+        "review_observed_failure",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_historical_receipt"
+      ],
+      "monotonic": true,
+      "seconds": 0.2325247999979183,
+      "selection": [
+        2,
+        3,
+        4,
+        6
+      ],
+      "selection_fraction": 0.4,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 33,
+        "prompt_tokens": 190,
+        "total_tokens": 223
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "review_observed_failure",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "review_observed_failure",
+        "review_resolution_candidate",
+        "review_historical_receipt"
+      ],
+      "monotonic": true,
+      "seconds": 0.24346499999955995,
+      "selection": [
+        2,
+        4,
+        5,
+        8
+      ],
+      "selection_fraction": 0.4,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 33,
+        "prompt_tokens": 190,
+        "total_tokens": 223
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "collect_missing_evidence",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "collect_missing_evidence"
+      ],
+      "monotonic": true,
+      "seconds": 0.19202010000299197,
+      "selection": [
+        9
+      ],
+      "selection_fraction": 0.1,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 21,
+        "prompt_tokens": 190,
+        "total_tokens": 211
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "review_historical_receipt",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "review_observed_failure",
+        "review_historical_receipt",
+        "review_resolution_candidate"
+      ],
+      "monotonic": false,
+      "seconds": 0.24684420000266982,
+      "selection": [
+        4,
+        6,
+        8
+      ],
+      "selection_fraction": 0.3,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 29,
+        "prompt_tokens": 190,
+        "total_tokens": 219
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "review_resolution_candidate"
+      ],
+      "monotonic": true,
+      "seconds": 0.19852260000334354,
+      "selection": [
+        9,
+        6
+      ],
+      "selection_fraction": 0.2,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 25,
+        "prompt_tokens": 190,
+        "total_tokens": 215
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "collect_missing_evidence",
+        "collect_missing_evidence",
+        "collect_missing_evidence",
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "collect_missing_evidence",
+        "review_historical_receipt"
+      ],
+      "monotonic": true,
+      "seconds": 0.19534589999966556,
+      "selection": [
+        2,
+        8
+      ],
+      "selection_fraction": 0.2,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 25,
+        "prompt_tokens": 190,
+        "total_tokens": 215
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_observed_failure",
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "review_historical_receipt"
+      ],
+      "monotonic": true,
+      "seconds": 0.20339619999867864,
+      "selection": [
+        1,
+        4,
+        6
+      ],
+      "selection_fraction": 0.3,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 29,
+        "prompt_tokens": 190,
+        "total_tokens": 219
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "collect_missing_evidence",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_resolution_candidate",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "collect_missing_evidence",
+        "collect_missing_evidence"
+      ],
+      "monotonic": true,
+      "seconds": 0.21451099999831058,
+      "selection": [
+        3,
+        7,
+        9
+      ],
+      "selection_fraction": 0.15,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 29,
+        "prompt_tokens": 320,
+        "total_tokens": 349
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "review_historical_receipt",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "collect_missing_evidence",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "review_observed_failure",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "review_historical_receipt",
+        "review_historical_receipt",
+        "review_historical_receipt",
+        "review_observed_failure",
+        "review_resolution_candidate"
+      ],
+      "monotonic": false,
+      "seconds": 0.3254092999995919,
+      "selection": [
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        19
+      ],
+      "selection_fraction": 0.4,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 54,
+        "prompt_tokens": 320,
+        "total_tokens": 374
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 0.4,
+      "kinds": [
+        "review_observed_failure",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "collect_missing_evidence",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "review_historical_receipt",
+        "review_observed_failure",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "review_observed_failure",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "collect_missing_evidence"
+      ],
+      "monotonic": false,
+      "seconds": 0.3782314999989467,
+      "selection": [
+        1,
+        2,
+        4,
+        6,
+        7,
+        11,
+        15,
+        18,
+        19,
+        20
+      ],
+      "selection_fraction": 0.5,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 62,
+        "prompt_tokens": 320,
+        "total_tokens": 382
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_observed_failure",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "collect_missing_evidence",
+        "collect_missing_evidence",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "review_observed_failure",
+        "collect_missing_evidence",
+        "review_resolution_candidate",
+        "review_observed_failure"
+      ],
+      "monotonic": true,
+      "seconds": 0.2981061999962549,
+      "selection": [
+        1,
+        12,
+        16,
+        17,
+        20
+      ],
+      "selection_fraction": 0.25,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 41,
+        "prompt_tokens": 320,
+        "total_tokens": 361
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "collect_missing_evidence",
+        "review_resolution_candidate",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "review_historical_receipt",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "review_historical_receipt",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "review_observed_failure"
+      ],
+      "monotonic": true,
+      "seconds": 0.18420630000036908,
+      "selection": [
+        20
+      ],
+      "selection_fraction": 0.05,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 22,
+        "prompt_tokens": 320,
+        "total_tokens": 342
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_observed_failure",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "review_historical_receipt",
+        "review_historical_receipt",
+        "review_observed_failure",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "review_historical_receipt",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "review_historical_receipt",
+        "review_observed_failure",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "review_observed_failure"
+      ],
+      "monotonic": true,
+      "seconds": 0.28928199999791104,
+      "selection": [
+        1,
+        6,
+        8,
+        17,
+        19,
+        20
+      ],
+      "selection_fraction": 0.3,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 44,
+        "prompt_tokens": 320,
+        "total_tokens": 364
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "review_historical_receipt",
+        "review_historical_receipt",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "review_observed_failure",
+        "review_historical_receipt",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "review_historical_receipt"
+      ],
+      "monotonic": true,
+      "seconds": 0.225113100001181,
+      "selection": [
+        6,
+        7,
+        17
+      ],
+      "selection_fraction": 0.15,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 30,
+        "prompt_tokens": 320,
+        "total_tokens": 350
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "collect_missing_evidence",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "review_observed_failure",
+        "review_historical_receipt",
+        "review_historical_receipt",
+        "review_observed_failure",
+        "review_observed_failure",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "review_historical_receipt",
+        "collect_missing_evidence",
+        "review_historical_receipt"
+      ],
+      "monotonic": true,
+      "seconds": 0.24745130000519566,
+      "selection": [
+        4,
+        5,
+        8,
+        9,
+        17
+      ],
+      "selection_fraction": 0.25,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 38,
+        "prompt_tokens": 320,
+        "total_tokens": 358
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 0.8,
+      "kinds": [
+        "collect_missing_evidence",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "review_observed_failure",
+        "review_historical_receipt",
+        "review_observed_failure",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "collect_missing_evidence",
+        "collect_missing_evidence",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "collect_missing_evidence",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "review_resolution_candidate"
+      ],
+      "monotonic": true,
+      "seconds": 0.2282072000016342,
+      "selection": [
+        3,
+        4,
+        6,
+        8
+      ],
+      "selection_fraction": 0.2,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 33,
+        "prompt_tokens": 320,
+        "total_tokens": 353
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "review_observed_failure",
+        "review_resolution_candidate",
+        "review_historical_receipt",
+        "review_historical_receipt",
+        "review_observed_failure",
+        "review_observed_failure",
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "review_historical_receipt",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "collect_missing_evidence"
+      ],
+      "monotonic": true,
+      "seconds": 0.277532500003872,
+      "selection": [
+        5,
+        6,
+        10,
+        11,
+        16,
+        19
+      ],
+      "selection_fraction": 0.3,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 45,
+        "prompt_tokens": 320,
+        "total_tokens": 365
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_historical_receipt",
+        "review_observed_failure",
+        "review_observed_failure",
+        "review_observed_failure",
+        "review_historical_receipt",
+        "review_historical_receipt",
+        "review_observed_failure",
+        "review_observed_failure",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "review_observed_failure",
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "review_observed_failure"
+      ],
+      "monotonic": true,
+      "seconds": 0.37332320000132313,
+      "selection": [
+        2,
+        3,
+        4,
+        7,
+        8,
+        11,
+        13,
+        16,
+        19,
+        20
+      ],
+      "selection_fraction": 0.5,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 62,
+        "prompt_tokens": 320,
+        "total_tokens": 382
+      },
+      "valid": true
+    },
+    {
+      "best_coverage": 1.0,
+      "kinds": [
+        "review_resolution_candidate",
+        "review_historical_receipt",
+        "collect_missing_evidence",
+        "review_resolution_candidate",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_resolution_candidate",
+        "review_observed_failure",
+        "review_historical_receipt",
+        "review_observed_failure",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "collect_missing_evidence",
+        "collect_missing_evidence",
+        "review_historical_receipt",
+        "review_resolution_candidate",
+        "collect_missing_evidence",
+        "review_observed_failure",
+        "review_historical_receipt",
+        "review_observed_failure"
+      ],
+      "monotonic": true,
+      "seconds": 0.26955399999860674,
+      "selection": [
+        8,
+        10,
+        12,
+        18,
+        20
+      ],
+      "selection_fraction": 0.25,
+      "top1_best": true,
+      "usage": {
+        "completion_tokens": 41,
+        "prompt_tokens": 320,
+        "total_tokens": 361
+      },
+      "valid": true
+    }
+  ],
+  "runtime": "llama.cpp v1.1.1 CUDA, reasoning off",
+  "seed": 20261210,
+  "top1_best": 45,
+  "valid": 48
+}
