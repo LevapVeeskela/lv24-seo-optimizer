@@ -19,11 +19,30 @@ SCALE = 1.4826
 SIGMA_MULTIPLIER = 4.0
 
 
+def _trend_forecast(values: list[int]) -> tuple[float, float, float]:
+    """Theil-Sen slope on eight chronological same-weekday counts.
+
+    Forecast one week ahead; residual MAD is computed from training only.
+    A nonpositive forecast is not silently clipped into a scored baseline.
+    """
+    slope = median(
+        (values[j] - values[i]) / (j - i)
+        for i in range(len(values))
+        for j in range(i + 1, len(values))
+    )
+    intercept = median(value - slope * i for i, value in enumerate(values))
+    residuals = [value - (intercept + slope * i) for i, value in enumerate(values)]
+    residual_center = median(residuals)
+    mad = median(abs(value - residual_center) for value in residuals)
+    return intercept + slope * len(values), mad, slope
+
+
 def robust_daily_anomalies(
     previous: Mapping[str, Any],
     current: Mapping[str, Any],
     *,
     strict: bool = False,
+    trend: bool = False,
 ) -> dict[str, Any]:
     """Frozen 56-day baseline, 7-day holdout; no adaptation using holdout."""
     old, new = validate_pair(
@@ -53,9 +72,13 @@ def robust_daily_anomalies(
                 values = [v[metric] for v in baseline if v is not None]
                 center = median(values)
                 mad = median(abs(v - center) for v in values)
-                relative = SCALE * mad / center if center else None
-                delta = row[metric] - center
-                threshold = max(10.0, RELATIVE_FLOOR * center, SIGMA_MULTIPLIER * SCALE * mad)
+                forecast = float(center)
+                if trend:
+                    forecast, mad, slope = _trend_forecast(list(reversed(values)))
+                    item.update(expected=forecast, weekly_slope=slope, residual_mad=mad)
+                relative = SCALE * mad / forecast if forecast > 0 else None
+                delta = row[metric] - forecast
+                threshold = max(10.0, RELATIVE_FLOOR * forecast, SIGMA_MULTIPLIER * SCALE * mad)
                 item.update(
                     observed=row[metric],
                     weekday_median=center,
@@ -64,7 +87,9 @@ def robust_daily_anomalies(
                     delta=delta,
                     threshold=threshold,
                 )
-                if center < MIN_CENTER:
+                if trend and forecast <= 0:
+                    item.update(state="abstained", reason="nonpositive_trend_forecast")
+                elif forecast < MIN_CENTER or center < MIN_CENTER:
                     item.update(state="low_volume", reason="baseline_below_minimum")
                 elif relative is not None and relative > MAX_RELATIVE_MAD:
                     item.update(state="abstained", reason="high_baseline_volatility")
@@ -76,7 +101,11 @@ def robust_daily_anomalies(
     scored = sum(r["state"] in {"alert", "within_threshold"} for r in results)
     return partial(
         {
-            "profile": "weekday_mad_abstention_experimental_v2",
+            "profile": (
+                "weekday_theil_sen_mad_experimental_v3"
+                if trend
+                else "weekday_mad_abstention_experimental_v2"
+            ),
             "dataset_id": current["dataset_id"],
             "training": provenance(previous),
             "holdout": provenance(current),
@@ -96,9 +125,20 @@ def robust_daily_anomalies(
         },
         meta={"complete": False, "truncated": scored != 14, "request_count": 0},
         limitations=[
-            "Experimental eight-week weekday median/MAD; no holdout adaptation.",
+            (
+                "Experimental eight-week same-weekday Theil-Sen forecast and residual MAD."
+                if trend
+                else "Experimental eight-week weekday median/MAD; no holdout adaptation."
+            ),
             "High relative baseline variability causes abstention, not a clean result.",
-            "No real-site calibration, trend adjustment, causality or automated alerts.",
+            *(
+                [
+                    "Linear trend extrapolation can fail at regime changes.",
+                    "No real-site calibration, causality or automated alerts.",
+                ]
+                if trend
+                else ["No real-site calibration, trend adjustment, causality or automated alerts."]
+            ),
         ],
         strict=strict,
     )
