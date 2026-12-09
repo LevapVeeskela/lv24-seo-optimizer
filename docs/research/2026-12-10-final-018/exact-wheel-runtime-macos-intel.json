@@ -1,0 +1,36 @@
+{
+  "run_id": 48422866194,
+  "job_id": 148728559576,
+  "backend_commit": "0946ad899ef0151ce54d78ac89c2a96793d9f9bc",
+  "desktop_commit": "492c15555dfc7b84dd5203fbd28451c97852220d",
+  "build_info": {
+    "builtAt": "2026-12-09T22:49:52.202580+00:00",
+    "engine": "lv24-seo",
+    "engineWheelSha256": "7bf16914b6543025987fee3a871d6d37e6399805d1dffba88925045493275bbf",
+    "executable": "lv24-seo/lv24-seo",
+    "pyinstaller": "6.22.3",
+    "python": "3.12",
+    "qualificationOnly": true,
+    "schemaVersion": 1,
+    "sha256": "5b2c986e3de2dd9b3c80d2e772c704cb952f4a12b228b417436072ce9879f48e",
+    "size": 11721312,
+    "target": "x86_64-apple-darwin",
+    "version": "0.18.0"
+  },
+  "dmg_sha256": "8a80ba3041e338a1e05b6123a55768b1f37dac178247b4c99f8bf7dd356d0615",
+  "extracted_engine": {
+    "ok": true,
+    "data": {
+      "name": "lv24-seo",
+      "version": "0.18.0"
+    },
+    "meta": {
+      "version": "0.18.0"
+    },
+    "warnings": []
+  },
+  "architecture": "x86_64",
+  "code_sign": "ad-hoc strict deep verification passed",
+  "native_window": "pass",
+  "limits": "No notarization, actual signed macOS upgrade or GUI interaction."
+}
