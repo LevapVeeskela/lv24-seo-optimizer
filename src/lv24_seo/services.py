@@ -3748,7 +3748,8 @@ class SeoService:
         if cancelled:
             truncated = True
             coverage_notes.append("crawl cancelled; completed observations only")
-        graph = build_graph(pages, site_host=host, root_url=start_url)
+        # Preserve non-default ports: graph compares normalized host/port keys.
+        graph = build_graph(pages, site_host=site_url, root_url=start_url)
         issues = run_all(
             RuleContext(
                 pages=pages,

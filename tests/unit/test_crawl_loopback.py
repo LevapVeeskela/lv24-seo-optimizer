@@ -9,8 +9,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
+from lv24_seo.core.config import CrawlConfig, ProjectConfig, SeoConfig
+from lv24_seo.core.secrets import SecretStore
 from lv24_seo.crawl.cancellation import CrawlCancellation
 from lv24_seo.crawl.fetcher import Fetcher
+from lv24_seo.services import SeoService
+from lv24_seo.store import Store
 
 
 @pytest.fixture
@@ -28,7 +32,17 @@ def local_server():
             body = b"ok"
             headers = {}
             status = 200
-            if self.path == "/redirect":
+            if self.path == "/robots.txt":
+                body = b"User-agent: *\nDisallow:\n"
+            elif self.path == "/sitemap.xml":
+                status, body = 404, b"missing"
+            elif self.path == "/":
+                body = b'<html><title>Home</title><a href="/leaf">Leaf</a></html>'
+                headers["Content-Type"] = "text/html"
+            elif self.path == "/leaf":
+                body = b"<html><title>Leaf</title></html>"
+                headers["Content-Type"] = "text/html"
+            elif self.path == "/redirect":
                 status, headers = 302, {"Location": "/ok"}
             elif self.path == "/missing":
                 status = 302
@@ -122,3 +136,24 @@ def test_real_transport_stalled_read(local_server, cancel):
         assert result.status == 0 and result.body == b""
         assert fetcher.request_count == 1
     assert requests == ["/stall"]
+
+
+def test_real_crawl_graph_preserves_nondefault_port(local_server, tmp_path, monkeypatch):
+    base, requests, _, _ = local_server
+    root = base + "/"
+    config = SeoConfig(
+        project=ProjectConfig(name="Local graph", base_url=root),
+        crawl=CrawlConfig(max_urls=10),
+    )
+    fetcher = Fetcher(allow_private=True, timeout=2)
+    monkeypatch.setattr("lv24_seo.services.Fetcher", lambda **kwargs: fetcher)
+    with Store(tmp_path / "seo.sqlite3") as store:
+        service = SeoService(config, store=store, secrets=SecretStore(env={}))
+        result = service.crawl_and_store(start_url=root)
+        assert result["ok"]
+        graph = result["data"]["graph"]
+        assert graph["nodes"] == 2 and graph["edges"] == 1
+        assert graph["orphans"] == []
+        assert store.conn.execute("SELECT count(*) FROM pages").fetchone()[0] == 2
+        assert store.conn.execute("PRAGMA quick_check").fetchone()[0] == "ok"
+    assert requests == ["/robots.txt", "/sitemap.xml", "/", "/leaf"]
