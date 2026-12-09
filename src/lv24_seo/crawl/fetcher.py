@@ -28,11 +28,13 @@ import socket
 import ssl
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from functools import lru_cache
 from itertools import pairwise
+from threading import Lock
 from types import TracebackType
 from typing import Any
 from urllib.parse import urlsplit
@@ -58,6 +60,7 @@ _MAX_RATE_LIMIT_RETRIES = 1
 _DEFAULT_RATE_LIMIT_DELAY = 1.0
 _MAX_RETRY_AFTER_SECONDS = 30.0
 MAX_CRAWL_DELAY_SECONDS = 30.0
+MAX_CRAWL_WORKERS = 8
 
 # robots.txt patterns are attacker-controlled. Matching is linear (no regex backtracking) and
 # the pattern is capped so a hostile file cannot burn CPU: consecutive ``*`` collapse to one
@@ -145,6 +148,8 @@ class Fetcher:
         self._allow_private = allow_private
         self._resolver = resolver or _resolve_host
         self._sleep = sleep
+        self._attempt_lock = Lock()
+        self._parallel_mode = False
         self._request_count = 0
         self._request_budget: int | None = None
         self._rate_limit_deferred = False
@@ -172,17 +177,19 @@ class Fetcher:
     @property
     def request_count(self) -> int:
         """HTTP requests issued so far (page fetches, robots.txt, redirect hops)."""
-        return self._request_count
+        with self._attempt_lock:
+            return self._request_count
 
     def limit_requests(self, budget: int) -> int:
         """Tighten the lifetime HTTP attempt budget of this synchronous fetcher."""
         if type(budget) is not int or budget <= 0:
             raise SeoError(code=INVALID_INPUT, message="request budget must be a positive integer")
-        if self._request_budget is None:
-            self._request_budget = budget
-        else:
-            self._request_budget = min(self._request_budget, budget)
-        return self._request_budget
+        with self._attempt_lock:
+            if self._request_budget is None:
+                self._request_budget = budget
+            else:
+                self._request_budget = min(self._request_budget, budget)
+            return self._request_budget
 
     def set_cancellation(self, cancellation: CrawlCancellation) -> None:
         """Attach the caller's single-use stop token."""
@@ -198,12 +205,30 @@ class Fetcher:
             self._cancellation.wait(seconds)
 
     def _budget_exhausted(self) -> bool:
-        return self._request_budget is not None and self._request_count >= self._request_budget
+        with self._attempt_lock:
+            return self._request_budget is not None and self._request_count >= self._request_budget
+
+    def _reserve_attempt(self) -> str | None:
+        # Atomic admission across all parallel workers and every redirect hop.
+        with self._attempt_lock:
+            if self._cancelled():
+                return "cancelled"
+            if self._rate_limit_deferred:
+                return "rate_limit_deferred"
+            if self._request_budget is not None and self._request_count >= self._request_budget:
+                return "request_budget_exhausted"
+            self._request_count += 1
+            return None
+
+    def _defer(self) -> None:
+        with self._attempt_lock:
+            self._rate_limit_deferred = True
 
     @property
     def rate_limit_deferred(self) -> bool:
         """A terminal throttle stops further requests for this fetcher lifetime."""
-        return self._rate_limit_deferred
+        with self._attempt_lock:
+            return self._rate_limit_deferred
 
     @property
     def max_redirects(self) -> int:
@@ -233,7 +258,7 @@ class Fetcher:
 
         if self._cancelled():
             return self._failure(url, current, chain, "cancelled", started)
-        if self._rate_limit_deferred:
+        if self.rate_limit_deferred:
             return self._failure(url, current, chain, "rate_limit_deferred", started)
         if (
             not math.isfinite(self.politeness_delay)
@@ -272,12 +297,17 @@ class Fetcher:
                     )
                 self._pace()
                 checkpoint()
-                self._request_count += 1
+                refusal = self._reserve_attempt()
+                if refusal is not None:
+                    return self._failure(url, current, chain, refusal, started)
                 target_url = httpx.URL(current)
                 request_url = (
                     target_url.copy_with(host=address) if self._pin_addresses else target_url
                 )
                 headers = {"Host": target_url.netloc.decode("ascii")}
+                if self._parallel_mode:
+                    # Batch acquisition is deliberately stateless, including redirects.
+                    headers["Cookie"] = ""
                 extensions = {"sni_hostname": target_url.host}
                 with self._client.stream(
                     "GET",
@@ -286,11 +316,14 @@ class Fetcher:
                     extensions=extensions,
                     timeout=min(self._timeout_seconds, max(0.001, deadline - self._clock())),
                 ) as response:
+                    if self._parallel_mode and response.status_code == 429:
+                        self._defer()
                     checkpoint()
                     if response.status_code == 429:
                         delay = _retry_after_seconds(response.headers.get("Retry-After"))
                         if (
-                            rate_limit_retries < _MAX_RATE_LIMIT_RETRIES
+                            not self._parallel_mode
+                            and rate_limit_retries < _MAX_RATE_LIMIT_RETRIES
                             and delay <= _MAX_RETRY_AFTER_SECONDS
                             and delay < deadline - self._clock()
                         ):
@@ -304,7 +337,7 @@ class Fetcher:
                             continue
                         # Preserve the actual 429 observation, but no more requests
                         # in this crawl. Never shorten the server's requested delay.
-                        self._rate_limit_deferred = True
+                        self._defer()
                     # Only redirect statuses with standard automatic-follow semantics
                     # are navigational. In particular, 304 is a bodyless observation.
                     if response.status_code in (301, 302, 303, 307, 308):
@@ -384,6 +417,35 @@ class Fetcher:
             return self._failure(url, current, chain, reason, started)
         finally:
             self._last_end = time.perf_counter()
+
+    def fetch_batch(
+        self,
+        urls: list[str],
+        *,
+        workers: int,
+        allow_url: Callable[[str], bool] | None = None,
+    ) -> list[FetchResult]:
+        """One bounded batch, results in input order; call from the crawl owner only.
+
+        Positive pacing stays serial. Parallel requests do not send cookies or retry
+        429; already admitted attempts may finish, but no new attempt is reserved
+        after a throttle is observed. No concurrent direct calls or configuration
+        changes are supported while this batch runs.
+        """
+        if type(workers) is not int or not 1 <= workers <= MAX_CRAWL_WORKERS:
+            raise SeoError(code=INVALID_INPUT, message="crawl workers must be 1..8")
+        if len(urls) > workers:
+            raise SeoError(code=INVALID_INPUT, message="batch exceeds worker limit")
+        if workers == 1 or self.politeness_delay != 0:
+            return [self.fetch(url, allow_url=allow_url) for url in urls]
+        saved_cookies = httpx.Cookies(self._client.cookies)
+        self._parallel_mode = True
+        try:
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                return list(pool.map(lambda url: self.fetch(url, allow_url=allow_url), urls))
+        finally:
+            self._parallel_mode = False
+            self._client.cookies = saved_cookies
 
     def fetch_robots(self, base_url: str) -> RobotsPolicy:
         """Load ``{base_url}/robots.txt``.

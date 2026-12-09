@@ -318,6 +318,18 @@ class FindingCollector:
         )
         self.facts: dict[str, dict[str, Any] | None] = {}
 
+    def bind_acquisition(self, *, workers: int, max_query_variants: int | None) -> None:
+        """Distinguish opt-in acquisition modes before serializing evidence."""
+        if workers > 1 or max_query_variants is not None:
+            self.settings_sha256 = fingerprint(
+                {
+                    "base_settings_sha256": self.settings_sha256,
+                    "workers": workers,
+                    "cookie_profile": "stateless_batch_v1" if workers > 1 else "serial_v1",
+                    "max_query_variants": max_query_variants,
+                }
+            )
+
     def capture(self, page: PageData, result: object) -> None:
         try:
             url, host = _identity(page.url)
