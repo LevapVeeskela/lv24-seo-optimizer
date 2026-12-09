@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from lv24_seo.analysis.robust_anomalies import robust_daily_anomalies
+from lv24_seo.analysis.robust_anomalies import _trend_forecast, robust_daily_anomalies
 from lv24_seo.core.envelope import envelope_exit_code
 from lv24_seo.core.errors import SeoError
 from lv24_seo.store import Store
@@ -14,7 +14,9 @@ from lv24_seo.store.datasets import DatasetIdentity
 DAY = date(2026, 9, 1)
 
 
-def pair(tmp_path, *, volatile=False, missing=False, capped=False, days=56, low=False):
+def pair(
+    tmp_path, *, volatile=False, missing=False, capped=False, days=56, low=False, slope=0, drop=True
+):
     db = tmp_path / "seo.sqlite3"
     identity = DatasetIdentity.gsc("sc-domain:example.com", ("date",))
     rows = []
@@ -22,7 +24,8 @@ def pair(tmp_path, *, volatile=False, missing=False, capped=False, days=56, low=
         clicks = 10 if low else 100
         if volatile and i < days:
             clicks = 50 if (i // 7) % 2 else 150
-        if i == days:
+        clicks = max(0, clicks + slope * (i // 7))
+        if i == days and drop:
             clicks = 0
         rows.append(
             {"date": (DAY + timedelta(days=i)).isoformat(), "clicks": clicks, "impressions": 1000}
@@ -76,3 +79,39 @@ def test_abstention_unknown_and_low_volume(tmp_path, kind):
 def test_wrong_history_rejected(tmp_path):
     with pytest.raises(SeoError, match="56 training days"):
         robust_daily_anomalies(*pair(tmp_path, days=28))
+
+
+def test_theil_sen_forecast_exact_and_robust():
+    assert _trend_forecast([100, 110, 120, 130, 140, 150, 160, 170]) == (180, 0, 10)
+    assert _trend_forecast([100, 110, 120, 900, 140, 150, 160, 170]) == (180, 0, 10)
+
+
+def test_trend_uses_training_only(tmp_path):
+    p = robust_daily_anomalies(*pair(tmp_path, slope=10), trend=True)
+    data = p["data"]
+    assert data["profile"] == "weekday_theil_sen_mad_experimental_v3"
+    assert data["alerts"] == 1
+    assert data["automatic_alerts_authorized"] is False
+    clicks = [x for x in data["observations"] if x["metric"] == "clicks"]
+    assert all(x["expected"] == 180 and x["weekly_slope"] == 10 for x in clicks)
+    assert clicks[0]["state"] == "alert"
+    assert all(x["state"] == "within_threshold" for x in clicks[1:])
+
+
+def test_trend_nonpositive_forecast_abstains(tmp_path):
+    # Training weekday values 100, 86, ..., 2 extrapolate to -12.
+    p = robust_daily_anomalies(*pair(tmp_path, slope=-14, drop=False), trend=True, strict=True)
+    assert all(
+        x["reason"] == "nonpositive_trend_forecast"
+        for x in p["data"]["observations"]
+        if x["metric"] == "clicks"
+    )
+    assert envelope_exit_code(p) == 5
+
+
+@pytest.mark.parametrize("kind", ["missing", "capped", "low"])
+def test_trend_preserves_fail_closed_evidence(tmp_path, kind):
+    p = robust_daily_anomalies(*pair(tmp_path, **{kind: True}), trend=True, strict=True)
+    assert p["data"]["scored_cells"] < 14
+    assert envelope_exit_code(p) == 5
+    assert not p["data"]["automatic_alerts_authorized"]

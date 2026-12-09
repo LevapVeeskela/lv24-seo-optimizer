@@ -1197,3 +1197,5 @@ with `--attempt-id`, `--claimed-at`, `--status`, `--resolution confirmed_sent|co
 a nonsecret `--evidence-ref`, `--allow-write` and `--confirm-workers-stopped`.
 Reconciliation only changes local evidence. It never sends a report or proves provider
 acceptance. Partial recipient outcomes must remain unresolved.
+
+Experimental trend-aware anomaly comparison: `report robust-anomalies --previous ID --current ID --trend --json`. See [diagnostic](research/2026-12-10-trend-mad/README.md); default unchanged, no automatic alerts.

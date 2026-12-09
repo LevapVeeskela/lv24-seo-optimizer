@@ -3531,6 +3531,9 @@ def report_daily_anomalies(
 def report_robust_anomalies(
     previous: Annotated[str, typer.Option("--previous")],
     current: Annotated[str, typer.Option("--current")],
+    trend: Annotated[
+        bool, typer.Option("--trend", help="Experimental Theil-Sen trend forecast.")
+    ] = False,
     strict: Annotated[bool, typer.Option("--strict")] = False,
     config_path: Annotated[Path | None, typer.Option("--config")] = None,
     as_json: Annotated[bool, typer.Option("--json")] = False,
@@ -3544,7 +3547,7 @@ def report_robust_anomalies(
 
         db = data_dir_path(load_config(config_path)) / DB_FILENAME
         old, new = read_collection_pair(db, previous, current)
-        return robust_daily_anomalies(old, new, strict=strict)
+        return robust_daily_anomalies(old, new, strict=strict, trend=trend)
 
     payload = run_envelope(action)
     lines = []
