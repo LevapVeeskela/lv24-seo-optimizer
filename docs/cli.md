@@ -237,7 +237,7 @@ lv24-seo yandex samples --kind indexing|events [--limit 100] [--offset 0] [--str
 lv24-seo yandex sitemaps [--id SITEMAP_ID] [--parent-id ID] [--limit 100] [--from ID] [--strict] [--json]
 lv24-seo yandex history --kind sqi|in-search|queries|query [--query-id ID] [--date-from D] [--date-to D] [--strict] [--json]
 lv24-seo yandex queue [--id TASK_ID] [--limit 100] [--offset 0] [--date-from D] [--date-to D] [--strict] [--json]
-lv24-seo crawl [--start URL] [--max-urls 500] [--max-query-variants N] [--strict] [--json]
+lv24-seo crawl [--start URL] [--max-urls 500] [--max-query-variants N] [--workers N] [--strict] [--json]
 ```
 
 For faceted navigation, opt in to `crawl --max-query-variants N` (1?1000).
@@ -250,6 +250,20 @@ admission. This is a frontier guard, not a redirect-hop limit or a classifier
 of all crawl traps; path-based traps remain subject to the global URL/request
 budgets. Default behavior is unchanged unless the flag is passed. Same-host
 off-origin links are excluded before admission regardless of the flag.
+
+Experimental parallel page acquisition: `crawl --workers 2..8`.
+Default remains one worker; the legacy concurrency config is still reserved.
+Robots/sitemap discovery is serial, positive Crawl-delay forces serial
+execution, and all page/redirect attempts share an atomic HTTP budget.
+Only one bounded batch is active; a first 429 in parallel mode prevents
+new admissions (already admitted attempts may finish), with no retry.
+The stateless batch never sends cookies and restores the serial cookie jar
+afterward. Completed observations are processed in frontier order and
+retained on cooperative cancellation; a blocked socket still waits for
+its read timeout. The effective limit is recorded in run metadata.
+Finding-evidence fingerprints distinguish stateless acquisition and
+query-variant caps from the previous default. No JS rendering or claims
+of safe speedup on arbitrary external sites.
 
 GSC needs explicit `--start/--end` (there is no `--days` shorthand and no `--property`
 override — the property comes from `seo.toml`). A GSC page that exactly fills the row cap is reported

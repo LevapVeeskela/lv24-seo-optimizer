@@ -3237,6 +3237,9 @@ def crawl(
             help="Opt-in query URL frontier limit per path.",
         ),
     ] = None,
+    workers: Annotated[
+        int, typer.Option("--workers", min=1, max=8, help="Opt-in bounded parallel page fetches.")
+    ] = 1,
     strict: Annotated[bool, typer.Option("--strict", help=_STRICT_HELP)] = False,
     config_path: Annotated[
         Path | None, typer.Option("--config", help="Config file to use.")
@@ -3259,7 +3262,7 @@ def crawl(
     token = CrawlCancellation() if cooperative_cancel else None
 
     def action(service: SeoService, config: SeoConfig) -> dict[str, Any]:
-        if max_query_variants is not None:
+        if max_query_variants is not None or workers != 1:
             return service.crawl_and_store(
                 start_url=start,
                 max_urls=max_urls,
@@ -3268,6 +3271,7 @@ def crawl(
                 include_finding_observations=finding_observations,
                 cancellation=token,
                 max_query_variants=max_query_variants,
+                workers=workers,
             )
         if token is not None:
             return service.crawl_and_store(

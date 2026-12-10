@@ -32,6 +32,7 @@ from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from itertools import islice
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlsplit
@@ -65,7 +66,13 @@ from lv24_seo.core.secrets import SecretStore
 from lv24_seo.core.timeutil import compare_period, days_between, local_today, utc_now
 from lv24_seo.core.write_gate import WRITE_SECRET_ENV
 from lv24_seo.crawl.cancellation import CrawlCancellation
-from lv24_seo.crawl.fetcher import MAX_CRAWL_DELAY_SECONDS, Fetcher, RobotsPolicy, is_allowed
+from lv24_seo.crawl.fetcher import (
+    MAX_CRAWL_DELAY_SECONDS,
+    MAX_CRAWL_WORKERS,
+    Fetcher,
+    RobotsPolicy,
+    is_allowed,
+)
 from lv24_seo.crawl.graph import GraphStats, build_graph, normalize_url
 from lv24_seo.crawl.html import parse_html
 from lv24_seo.crawl.models import FetchResult, Issue, PageData, RuleContext
@@ -421,6 +428,8 @@ class _CrawlOutcome:
     deferred_reason: str | None = None
     max_query_variants: int | None = None
     query_variant_cap_reached: bool = False
+    workers_requested: int = 1
+    workers_effective: int = 1
 
 
 class SeoService:
@@ -3352,6 +3361,7 @@ class SeoService:
         include_finding_observations: bool = False,
         cancellation: CrawlCancellation | None = None,
         max_query_variants: int | None = None,
+        workers: int = 1,
     ) -> dict[str, Any]:
         """Crawl one site within ``max_urls`` and persist pages and rule violations."""
         warnings: list[str] = []
@@ -3367,6 +3377,7 @@ class SeoService:
                 include_finding_observations,
                 cancellation,
                 max_query_variants,
+                workers,
             ),
         )
 
@@ -3380,6 +3391,7 @@ class SeoService:
         include_finding_observations: bool = False,
         cancellation: CrawlCancellation | None = None,
         max_query_variants: int | None = None,
+        workers: int = 1,
     ) -> dict[str, Any]:
         resolved_start = _start_url(start_url, self._config)
         limit = (
@@ -3391,6 +3403,8 @@ class SeoService:
             type(max_query_variants) is not int or not 1 <= max_query_variants <= 1000
         ):
             raise SeoError(code=INVALID_INPUT, message="max_query_variants must be 1..1000")
+        if type(workers) is not int or not 1 <= workers <= MAX_CRAWL_WORKERS:
+            raise SeoError(code=INVALID_INPUT, message="crawl workers must be 1..8")
         started_at = utc_now()
         collector = (
             FindingCollector(
@@ -3412,6 +3426,7 @@ class SeoService:
                 collector=collector,
                 cancellation=cancellation,
                 max_query_variants=max_query_variants,
+                workers=workers,
             )
         finally:
             close = getattr(fetcher, "close", None)
@@ -3421,6 +3436,9 @@ class SeoService:
 
         property_id = self._crawl_property_id(resolved_start)
         if collector is not None:
+            collector.bind_acquisition(
+                workers=outcome.workers_effective, max_query_variants=outcome.max_query_variants
+            )
             outcome.finding_observations, outcome.issues = collector.finish(
                 outcome.pages,
                 outcome.issues,
@@ -3549,6 +3567,9 @@ class SeoService:
             )
             data["observations"] = observation
             meta["truncated"] = bool(meta["truncated"] or observation["truncated"])
+        if outcome.workers_requested > 1:
+            meta["workers_requested"] = outcome.workers_requested
+            meta["workers_effective"] = outcome.workers_effective
         if outcome.max_query_variants is not None:
             meta["max_query_variants"] = outcome.max_query_variants
             meta["query_variant_cap_reached"] = outcome.query_variant_cap_reached
@@ -3572,6 +3593,7 @@ class SeoService:
         collector: FindingCollector | None = None,
         cancellation: CrawlCancellation | None = None,
         max_query_variants: int | None = None,
+        workers: int = 1,
     ) -> _CrawlOutcome:
         parts = urlsplit(start_url)
         site_url = f"{parts.scheme}://{parts.netloc}"
@@ -3613,6 +3635,7 @@ class SeoService:
         deferred_reason: str | None = None
         coverage_notes: list[str] = []
         downgrades = 0
+        workers_effective = 1
         sitemap_urls: list[str] = []
         sitemap_truncated = False
         sitemap_errors: list[str] = []
@@ -3699,32 +3722,67 @@ class SeoService:
                 admit_seed=admit_query_variant,
             )
 
+            batch_fetch = getattr(fetcher, "fetch_batch", None)
+            parallel = (
+                workers > 1
+                and callable(batch_fetch)
+                and getattr(fetcher, "politeness_delay", 0) == 0
+                and not (respect_robots and robots.crawl_delay)
+            )
+            if parallel:
+                workers_effective = workers
+                coverage_notes.append("parallel stateless batches; first 429 stops new attempts")
+            elif workers > 1:
+                coverage_notes.append("parallel workers disabled by pacing or transport capability")
+            batch: dict[str, FetchResult | None] = {}
+
             while queue:
-                if _throttled():
-                    truncated = True
-                    break
-                if _cancelled():
-                    truncated = True
-                    break
-                if _request_count() >= request_budget:
-                    truncated = True
-                    coverage_notes.append(
-                        f"request budget exhausted ({_request_count()}/{request_budget})"
-                    )
-                    break
+                # Drain completed observations in frontier order even if a sibling
+                # encounters a terminal throttle. No new batch is started afterward.
+                if not batch:
+                    if _throttled() or _cancelled():
+                        truncated = True
+                        break
+                    if _request_count() >= request_budget:
+                        truncated = True
+                        coverage_notes.append(
+                            f"request budget exhausted ({_request_count()}/{request_budget})"
+                        )
+                        break
+                    if parallel:
+                        urls = list(islice(queue, workers_effective))
+                        eligible = [
+                            u
+                            for u in urls
+                            if not respect_robots or is_allowed(robots, _request_path(u))
+                        ]
+                        batch = dict.fromkeys(urls)
+                        if eligible:
+                            assert callable(batch_fetch)
+                            results = batch_fetch(
+                                eligible, workers=workers_effective, allow_url=allow_url
+                            )
+                            batch.update(zip(eligible, results, strict=True))
                 url = queue.popleft()
+                prefetched = batch.pop(url) if parallel else None
                 path = _request_path(url)
                 if respect_robots and not is_allowed(robots, path):
                     blocked.append(url)
                     pages.append(_blocked_page(url))
                     continue
 
-                if supports_allow_url:
+                if parallel:
+                    if prefetched is None:
+                        raise RuntimeError("parallel transport omitted a result")
+                    result = prefetched
+                elif supports_allow_url:
                     result = fetcher.fetch(url, allow_url=allow_url)
                 else:
                     result = fetcher.fetch(url)
-                if _cancelled() or result.error == "cancelled":
+                if result.error == "cancelled" or (not parallel and _cancelled()):
                     truncated = True
+                    if parallel:
+                        continue
                     break
                 if _request_count() > request_budget:
                     truncated = True
@@ -3757,21 +3815,28 @@ class SeoService:
                 if page.status == 429:
                     truncated = True
                     deferred_reason = "rate_limit_deferred"
+                    if parallel:
+                        continue
                     break
                 if result.error in ("rate_limit_deferred", "crawl_delay_exceeds_budget"):
                     truncated = True
                     deferred_reason = result.error
+                    if parallel:
+                        continue
                     break
                 if result.error:
                     errors.append(f"{url}: {result.error}")
                     if result.error == "request_budget_exhausted":
                         truncated = True
                         coverage_notes.append("HTTP request budget exhausted inside fetch")
-                        break
+                        if not parallel:
+                            break
                     continue
                 if not 200 <= page.status < 300:
                     continue
 
+                if parallel and (_cancelled() or _throttled()):
+                    continue
                 for link in page.links:
                     if _host_of(link) != host:
                         continue
@@ -3825,6 +3890,8 @@ class SeoService:
             graph=graph,
             robots=robots,
         )
+        outcome.workers_requested = workers
+        outcome.workers_effective = workers_effective
         outcome.max_query_variants = max_query_variants
         outcome.query_variant_cap_reached = query_variant_cap_reached
         outcome.cancelled = cancelled
@@ -4040,6 +4107,14 @@ class SeoService:
                     "blocked": len(outcome.blocked),
                     "issues": len(outcome.issues),
                     "truncated": outcome.truncated,
+                    **(
+                        {
+                            "workers_requested": outcome.workers_requested,
+                            "workers_effective": outcome.workers_effective,
+                        }
+                        if outcome.workers_requested > 1
+                        else {}
+                    ),
                     **(
                         {
                             "max_query_variants": outcome.max_query_variants,
