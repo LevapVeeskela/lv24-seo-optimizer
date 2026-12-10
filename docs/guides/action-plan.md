@@ -174,3 +174,13 @@ not covered by this check. See [negative CUDA diagnostic](../research/2026-12-10
 The contextual profile remains experimental, not quality-promoted.
 
 Mistral uses the [native Chat Completion endpoint](https://docs.mistral.ai/api/endpoint/chat), JSON object response format and max_tokens (256). Explicit consent, exact returned model identity and token accounting are mandatory; no tool/connector parameters are sent. Transport tests use synthetic credentials and MockTransport, not a live paid request. Compatible model availability, billing and provider retention policies are not attested.
+
+### Bind a review to a previously inspected catalogue
+
+Pass both `--expected-graph-sha256 GRAPH_SHA` and
+`--expected-catalogue-sha256 CATALOGUE_SHA` to agent-review to refuse a
+stale snapshot before any model calls, including a cloud call. The hashes
+are taken from the previously inspected deterministic action-plan. Both
+are optional together for older callers, and must be exact lowercase
+SHA-256 if provided. Existing post-call evidence checks still apply.
+This is a snapshot identity check, not an authorization to act.

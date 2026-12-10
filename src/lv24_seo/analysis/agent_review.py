@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +31,15 @@ def review_agents(
     max_actions: int = 10,
     strict: bool = False,
     evidence_context: bool = False,
+    expected_graph_sha256: str | None = None,
+    expected_catalogue_sha256: str | None = None,
 ) -> dict[str, Any]:
+    if (expected_graph_sha256 is None) != (expected_catalogue_sha256 is None) or any(
+        not isinstance(value, str) or not re.fullmatch(r"[a-f0-9]{64}", value)
+        for value in (expected_graph_sha256, expected_catalogue_sha256)
+        if value is not None
+    ):
+        raise _invalid("require both exact expected review snapshot SHA-256 values")
     adapters = [planner] if reviewer is None else [planner, reviewer]
     for adapter in adapters:
         adapter.validate(allow_cloud=allow_cloud)
@@ -58,6 +67,11 @@ def review_agents(
 
     initial = fresh()
     data = initial["data"]
+    if expected_graph_sha256 is not None and (
+        data["graph_sha256"] != expected_graph_sha256
+        or data["catalogue_sha256"] != expected_catalogue_sha256
+    ):
+        raise _invalid("stale expected review snapshot; refresh before model calls")
     candidates = data["candidates"]
     context = data["review_context"] if evidence_context else None
     profile = "typed_evidence_consensus_v1" if evidence_context else "bounded_review_consensus_v1"

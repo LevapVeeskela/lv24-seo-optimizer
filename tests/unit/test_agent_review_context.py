@@ -83,6 +83,8 @@ def test_context_review_and_abstention(tmp_path, monkeypatch, selections):
         planner=ReviewAdapter("local", "planner"),
         reviewer=ReviewAdapter("local", "reviewer"),
         evidence_context=True,
+        expected_graph_sha256=base["graph_sha256"],
+        expected_catalogue_sha256=base["catalogue_sha256"],
         strict=True,
     )
     data = p["data"]
@@ -147,3 +149,72 @@ def test_context_rejects_untyped_payload_before_network(tmp_path, monkeypatch):
     )
     assert cli.exit_code == 5, cli.output
     assert json.loads(cli.stdout)["data"]["agent_review"]["status"] == "skipped_strict_incomplete"
+
+
+def test_expected_snapshot_preflight_no_model_on_stale(tmp_path, monkeypatch):
+    db, ids, issue, _ = fixture(tmp_path, receipt=False)
+    data = build_action_plan(db, *ids, A)["data"]
+    monkeypatch.setattr(
+        "lv24_seo.analysis.local_review._client", lambda: pytest.fail("unexpected model call")
+    )
+    args = {
+        "planner": ReviewAdapter("local", "planner"),
+        "reviewer": ReviewAdapter("local", "reviewer"),
+        "evidence_context": True,
+    }
+    bound = {
+        "expected_graph_sha256": data["graph_sha256"],
+        "expected_catalogue_sha256": data["catalogue_sha256"],
+    }
+    for kwargs in (
+        {"expected_graph_sha256": data["graph_sha256"]},
+        {"expected_graph_sha256": "bad", "expected_catalogue_sha256": "0" * 64},
+    ):
+        with pytest.raises(SeoError, match="both exact"):
+            review_agents(db, *ids, A, **args, **kwargs)
+    with pytest.raises(SeoError, match="stale expected"):
+        review_agents(db, *ids, A, **args, **{**bound, "expected_catalogue_sha256": "0" * 64})
+    with Store(db) as store:
+        store.set_issue_state(issue, "ignored")
+    with pytest.raises(SeoError, match="stale expected"):
+        review_agents(db, *ids, A, **args, **bound)
+
+
+def test_bound_cli_skips_incomplete_without_model(tmp_path, monkeypatch):
+    db, ids, _, _ = fixture(tmp_path, receipt=False)
+    data = build_action_plan(db, *ids, A, max_actions=1)["data"]
+    monkeypatch.setattr(
+        "lv24_seo.analysis.local_review._client", lambda: pytest.fail("unexpected model call")
+    )
+    cfg = tmp_path / "seo.toml"
+    cfg.write_text('[storage]\ndata_dir = "."\n')
+    argv = [
+        "report",
+        "agent-review",
+        "--previous-run",
+        str(ids[0]),
+        "--current-run",
+        str(ids[1]),
+        "--url",
+        A,
+        "--config",
+        str(cfg),
+        "--planner",
+        "planner",
+        "--reviewer",
+        "reviewer",
+        "--evidence-context",
+        "--max-actions",
+        "1",
+        "--strict",
+        "--json",
+        "--expected-graph-sha256",
+        data["graph_sha256"],
+        "--expected-catalogue-sha256",
+        data["catalogue_sha256"],
+    ]
+    result = CliRunner().invoke(app, argv)
+    assert result.exit_code == 5, result.output
+    assert (
+        json.loads(result.stdout)["data"]["agent_review"]["status"] == "skipped_strict_incomplete"
+    )
