@@ -1234,3 +1234,7 @@ Experimental trend-aware anomaly comparison: `report robust-anomalies --previous
 Optional local experiment archive: `report experiment-register --protocol PATH --protocol-sha256 SHA --archive-dir DIR [--allow-write] --json`; add `--archive-dir DIR --allow-write` to an evaluation to retain its exact result. See [experiment archive](guides/seo-experiments.md#local-immutable-experiment-archive).
 
 Optional weekly aggregate evidence: `report robust-anomalies --previous ID --current ID --weekly [--trend] --json`. Eight disjoint training weeks, complete seven-day holdout, no imputation or automatic alerts. See [weekly diagnostic](research/2026-12-10-weekly-mad/README.md).
+
+### Engine capability discovery
+
+The version --json data.capabilities object declares schema_version 1 and sorted feature IDs. It describes CLI interfaces, not runtime availability, credentials, consent, model quality or write authorization. Clients must treat absent, malformed or unsupported manifests as unknown; do not infer new interfaces from the version number alone.

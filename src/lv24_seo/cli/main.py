@@ -332,9 +332,11 @@ def version(
     ] = None,
 ) -> None:
     """Print the tool version."""
+    from lv24_seo.cli.capabilities import capability_manifest
+
     del config_path
     emit(
-        ok({"name": "lv24-seo", "version": tool_version()}),
+        ok({"name": "lv24-seo", "version": tool_version(), "capabilities": capability_manifest()}),
         as_json=as_json,
         lines=[f"lv24-seo {tool_version()}"],
     )
