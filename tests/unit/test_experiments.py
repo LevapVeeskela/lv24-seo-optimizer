@@ -177,3 +177,104 @@ def test_heterogeneous_effect_interval_is_inconclusive(tmp_path):
     assert "interval_too_wide" in p["data"]["limitations_reasons"]
     assert p["data"]["verdict"] == "inconclusive"
     assert envelope_exit_code(p) == 5
+
+
+def test_experiment_archive_preview_registration_and_receipts(tmp_path):
+    from lv24_seo.analysis.experiment_archive import archive_protocol, archive_result
+    from lv24_seo.analysis.page_policy import encoded
+
+    db, raw, sha, ids = fixture(tmp_path)
+    protocol = tmp_path / "protocol.json"
+    protocol.write_bytes(raw)
+    root = tmp_path / "archive"
+    root.mkdir()
+    before = db.read_bytes()
+    preview = archive_protocol(protocol, root, expected_sha256=sha)
+    assert not preview["data"]["registered"] and not list(root.iterdir())
+    first = archive_protocol(protocol, root, expected_sha256=sha, allow_write=True)
+    again = archive_protocol(protocol, root, expected_sha256=sha, allow_write=True)
+    assert first["data"]["created"] and not again["data"]["created"]
+    assert not first["data"]["trusted_preregistration_timestamp"]
+    registered = root / first["data"]["artifact_name"]
+    assert registered.read_bytes() == raw
+    report = evaluate(db, raw, sha, ids)
+    receipt = archive_result(root, report)
+    result_path = root / receipt["artifact_name"]
+    assert receipt["created"] and result_path.read_bytes() == encoded(report)
+    assert hashlib.sha256(result_path.read_bytes()).hexdigest() == receipt["result_sha256"]
+    assert not archive_result(root, report)["created"]
+    assert db.read_bytes() == before and protocol.read_bytes() == raw
+    result_path.write_bytes(b"tampered")
+    with pytest.raises(SeoError, match="collision"):
+        archive_result(root, report)
+    assert result_path.read_bytes() == b"tampered"
+    registered.write_bytes(b"changed")
+    with pytest.raises(SeoError, match="collision"):
+        archive_protocol(protocol, root, expected_sha256=sha, allow_write=True)
+    with pytest.raises(SeoError, match="SHA-256 mismatch"):
+        archive_result(root, report)
+
+
+def test_archive_cli_retains_inconclusive_and_requires_explicit_write(tmp_path):
+    db, raw, sha, ids = fixture(tmp_path, missing=True)
+    protocol = tmp_path / "protocol.json"
+    protocol.write_bytes(raw)
+    root = tmp_path / "archive"
+    root.mkdir()
+    cfg = tmp_path / "seo.toml"
+    cfg.write_text('[storage]\ndata_dir = "."\n', encoding="utf-8")
+    before = db.read_bytes()
+    register = [
+        "report",
+        "experiment-register",
+        "--protocol",
+        str(protocol),
+        "--protocol-sha256",
+        sha,
+        "--archive-dir",
+        str(root),
+        "--json",
+    ]
+    runner = CliRunner()
+    result = runner.invoke(app, register)
+    assert result.exit_code == 0 and not list(root.iterdir())
+    args = [
+        "report",
+        "seo-experiment",
+        "--protocol",
+        str(protocol),
+        "--protocol-sha256",
+        sha,
+        "--pre1",
+        ids[0],
+        "--pre2",
+        ids[1],
+        "--post",
+        ids[2],
+        "--config",
+        str(cfg),
+        "--strict",
+        "--json",
+    ]
+    for key in CONFOUNDERS:
+        args.extend(["--" + key.replace("_", "-"), "clear"])
+    for extra in (
+        ["--archive-dir", str(root)],
+        ["--allow-write"],
+        ["--archive-dir", str(root), "--allow-write"],
+    ):
+        result = runner.invoke(app, [*args, *extra])
+        assert result.exit_code == 2, result.output
+        assert not list(root.iterdir())
+    result = runner.invoke(app, [*register, "--allow-write"])
+    assert result.exit_code == 0, result.output
+    result = runner.invoke(app, [*args, "--archive-dir", str(root), "--allow-write"])
+    assert result.exit_code == 5, result.output
+    data = json.loads(result.stdout)["data"]
+    assert data["verdict"] == "inconclusive"
+    receipt = data["archive_receipt"]
+    stored = json.loads((root / receipt["artifact_name"]).read_bytes())
+    assert stored["data"]["verdict"] == "inconclusive"
+    assert "archive_receipt" not in stored["data"]
+    assert stored["meta"]["strict"] and stored["meta"]["truncated"]
+    assert db.read_bytes() == before and len(list(root.iterdir())) == 2

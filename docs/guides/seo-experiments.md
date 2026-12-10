@@ -2,8 +2,7 @@
 
 Before any intervention, define and archive the exact protocol bytes and
 SHA-256 in an independently dated record. The command verifies bytes, not
-that they actually existed before the intervention. It does not create an
-experiment ledger, choose cohorts, modify a site or verify the change.
+that they actually existed before the intervention. The default evaluation does not create a ledger, choose cohorts, modify a site or verify the change.
 
 Example protocol (abbreviated: at least 20 eligible pairs needed for a
 conclusive descriptive report):
@@ -72,8 +71,8 @@ may fail for pages on one site; aggregate windows cannot test all trends.
 No correction for repeated attempts; do not cherry-pick or rerun to stop
 early. No automatic action is authorized, technical_fix_verified is false.
 No network or database writes/migration; URLs may contain sensitive query
-parameters, review output before sharing. Real calibration, persistent
-preregistration/attestation, interrupted time series, and power analysis
+parameters, review output before sharing. Real calibration, trusted
+preregistration attestation, interrupted time series, and power analysis
 remain future work.
 
 The [synthetic dependence diagnostic](../research/2026-12-07-pair-bootstrap-diagnostic/README.md)
@@ -81,3 +80,42 @@ found nominal coverage near 94–95% for independent Gaussian pairs but only
 40–42% with shared shocks. This is not a calibrated confidence interval for
 a site-level causal effect. Even a favorable descriptive verdict cannot
 authorize deployment or a claim of statistically established uplift.
+
+## Local immutable experiment archive
+
+Choose an existing private archive directory. Preview exact protocol bytes,
+then confirm the write with the independently recorded SHA-256:
+
+```bash
+lv24-seo report experiment-register --protocol protocol.json --protocol-sha256 PROTOCOL_SHA --archive-dir experiments --json
+lv24-seo report experiment-register --protocol protocol.json --protocol-sha256 PROTOCOL_SHA --archive-dir experiments --allow-write --json
+```
+
+The artifact is named `protocol-PROTOCOL_SHA.json`. Its bytes are identical
+to the original protocol. Use the same hash and archived file for evaluation,
+and opt in to retaining the full result:
+
+```bash
+lv24-seo report seo-experiment --protocol experiments/protocol-PROTOCOL_SHA.json --protocol-sha256 PROTOCOL_SHA --pre1 SHA1 --pre2 SHA2 --post SHA3 --archive-dir experiments --allow-write --strict --json
+```
+
+Confounder flags still default to unknown. The archive requires that the
+protocol was already registered; no automatic registration after evaluation.
+The full result envelope (including collection IDs, dataset, method, version,
+confounder attestations, pair results and limitations) is serialized to
+canonical JSON before adding the output receipt. The receipt gives the
+exact SHA-256 and filename `result-PROTOCOL_SHA-RESULT_SHA.json`.
+Valid inconclusive results are archived too, including strict exit 5.
+Failed evaluations are not archived. Identical retries are idempotent.
+A different result is stored separately rather than overwriting evidence.
+Do not use the archive to cherry-pick or repeatedly stop experiments.
+
+Artifacts are staged in a private temporary directory and atomically
+hard-linked without overwriting. Conflicts and altered artifacts fail
+closed, including symlinks. Requires a trusted local filesystem supporting
+hard links; Unix mode 0600, Windows relies on the directory ACL.
+No workspace DB migration, trusted timestamp, tamper-proof external ledger,
+cross-experiment power calculation, lifecycle UI or automatic deployment.
+Keep the hashes independently, archive before intervening, and protect the
+sensitive hypotheses and URL identities. Local storage alone cannot prove
+that a protocol existed before an intervention.

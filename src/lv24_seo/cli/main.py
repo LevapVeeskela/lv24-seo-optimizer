@@ -3584,6 +3584,33 @@ def report_robust_anomalies(
     emit(payload, as_json=as_json, lines=lines)
 
 
+@report_app.command("experiment-register")
+def report_experiment_register(
+    protocol: Annotated[Path, typer.Option("--protocol")],
+    protocol_sha256: Annotated[str, typer.Option("--protocol-sha256")],
+    archive_dir: Annotated[Path, typer.Option("--archive-dir")],
+    allow_write: Annotated[bool, typer.Option("--allow-write")] = False,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Preview or archive exact experiment protocol bytes in a local directory."""
+    from lv24_seo.analysis.experiment_archive import archive_protocol
+
+    payload = run_envelope(
+        lambda: archive_protocol(
+            protocol, archive_dir, expected_sha256=protocol_sha256, allow_write=allow_write
+        )
+    )
+    lines = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"Protocol: {data['artifact_name']}",
+            f"Registered: {data['registered']}; created: {data['created']}",
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
 @report_app.command("seo-experiment")
 def report_seo_experiment(
     protocol: Annotated[Path, typer.Option("--protocol")],
@@ -3595,6 +3622,8 @@ def report_seo_experiment(
     algorithm_change: Annotated[str, typer.Option("--algorithm-change")] = "unknown",
     tracking_change: Annotated[str, typer.Option("--tracking-change")] = "unknown",
     cohort_interference: Annotated[str, typer.Option("--cohort-interference")] = "unknown",
+    archive_dir: Annotated[Path | None, typer.Option("--archive-dir")] = None,
+    allow_write: Annotated[bool, typer.Option("--allow-write")] = False,
     strict: Annotated[bool, typer.Option("--strict")] = False,
     config_path: Annotated[Path | None, typer.Option("--config")] = None,
     as_json: Annotated[bool, typer.Option("--json")] = False,
@@ -3602,11 +3631,19 @@ def report_seo_experiment(
     """Evaluate an explicitly frozen paired experiment using three stored GSC windows."""
 
     def action() -> dict[str, Any]:
+        from lv24_seo.analysis.experiment_archive import archive_result, registered_protocol
         from lv24_seo.analysis.experiments import evaluate_experiment_file
         from lv24_seo.composition import DB_FILENAME
 
+        if (archive_dir is not None) != allow_write:
+            raise SeoError(
+                code=INVALID_INPUT,
+                message="experiment archive requires --archive-dir and --allow-write",
+            )
+        if archive_dir is not None:
+            registered_protocol(archive_dir, protocol_sha256)
         db = data_dir_path(load_config(config_path)) / DB_FILENAME
-        return evaluate_experiment_file(
+        result = evaluate_experiment_file(
             protocol,
             protocol_sha256,
             db,
@@ -3619,6 +3656,9 @@ def report_seo_experiment(
             },
             strict=strict,
         )
+        if archive_dir is not None:
+            result["data"]["archive_receipt"] = archive_result(archive_dir, result)
+        return result
 
     payload = run_envelope(action)
     lines = []
@@ -3628,6 +3668,11 @@ def report_seo_experiment(
             f"Verdict: {data['verdict']}",
             f"Effect (clicks/page/day): {data['effect_mean']}",
             f"Nominal bootstrap interval: {data['effect_bootstrap95']}",
+            *(
+                [f"Archived result: {data['archive_receipt']['artifact_name']}"]
+                if archive_dir is not None
+                else []
+            ),
             *data["limitations_reasons"],
             *payload["meta"]["limitations"],
         ]

@@ -1224,3 +1224,5 @@ Reconciliation only changes local evidence. It never sends a report or proves pr
 acceptance. Partial recipient outcomes must remain unresolved.
 
 Experimental trend-aware anomaly comparison: `report robust-anomalies --previous ID --current ID --trend --json`. See [diagnostic](research/2026-12-10-trend-mad/README.md); default unchanged, no automatic alerts.
+
+Optional local experiment archive: `report experiment-register --protocol PATH --protocol-sha256 SHA --archive-dir DIR [--allow-write] --json`; add `--archive-dir DIR --allow-write` to an evaluation to retain its exact result. See [experiment archive](guides/seo-experiments.md#local-immutable-experiment-archive).
