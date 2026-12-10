@@ -1,0 +1,11 @@
+# Real accepted-answer ANN scale diagnostic (W4)
+
+The original frozen protocol (0c12f81) required 96..192 pairs from up to four chronological question pages. Six successful public API requests returned 77 eligible pairs, below the minimum. Acquisition stopped with exit 1; no model inference. See acquisition-failure.json. The original protocol remains unchanged.
+
+A separate, frozen extension (1e6029b) retained those exact 77 pairs and requested pages 5..12, at most 11 additional calls. It required 128..192 pairs, excluded all IDs from the prior 32-pair benchmark and deduplicated the initial cohort. Eight additional requests were sufficient for 192 pairs; all returned HTTP 200, no API backoff. The manifest identity and source links were committed in 5814783 before inference. Original texts and full author attribution remain in the local corpus directory; Git retains only source links, IDs, licence, transformation notes and hashes. Mutable pagination may omit records; this is not a representative SEO sample.
+
+The fixed scoring reproducer uses Qwen3-Embedding-0.6B Q8_0 (verified model SHA-256), trusted loopback llama.cpp 9294, CPU only, 4 threads, 1024 dimensions, raw text, batch 8. Compare exact cosine with sign-sketch shortlist budgets 8/16/32/64/96/192; require full-coverage equality. Embedding time and rank-only times are separate. One known accepted answer per query; alternatives are unjudged. Do not infer expert relevance, factual correctness, or general production performance. No threshold tuning or production promotion.
+
+Corpus acquisition is complete. Final scoring evidence is not yet in this branch; this is a research draft, not a successful benchmark report.
+
+Reproduction: first run acquire.py.txt with the original protocol, previous frozen manifest and fresh local destination; the retained failure is an actual observation, not a promise that a later mutable API response yields the same corpus. Use acquire-extension.py.txt with protocol-extension.json, the prior manifest and exact first 77-pair corpus, and a fresh destination. To score the frozen final corpus, run reproduce.py.txt with protocol-extension.json, the local extended corpus directory, verified llama-server executable, verified GGUF and fresh output directory. Do not re-fetch mutable data and describe it as the same frozen dataset.
