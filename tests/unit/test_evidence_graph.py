@@ -713,3 +713,124 @@ def test_index_rejects_existing_sidecar(tmp_path):
     with pytest.raises(SeoError, match="sidecars"):
         search_knowledge_index(index, "page", expected_sha256=sha)
     assert index.read_bytes() == original and sidecar.read_bytes() == b"untouched"
+
+
+def test_semantic_knowledge_search_is_opt_in_and_read_only(tmp_path, monkeypatch):
+    import httpx
+
+    from lv24_seo.analysis.knowledge_index import build_knowledge_index, search_knowledge_index
+
+    db, ids, _, _ = fixture(tmp_path)
+    index = tmp_path / "knowledge.sqlite3"
+    preview = build_knowledge_index(db, *ids, A, index=index)["data"]
+    sha = preview["graph_sha256"]
+    build_knowledge_index(db, *ids, A, index=index, allow_write=True, expected_sha256=sha)
+    before = db.read_bytes(), index.read_bytes()
+    calls = []
+
+    def handler(req):
+        assert str(req.url) == "http://127.0.0.1:1234/v1/embeddings"
+        body = json.loads(req.content)
+        assert set(body) == {"model", "input"} and body["model"] == "mock"
+        calls.extend(body["input"])
+        values = [[1, 0] if "noindex" in text else [0, 1] for text in body["input"]]
+        return httpx.Response(
+            200,
+            stream=httpx.ByteStream(
+                json.dumps(
+                    {
+                        "model": "mock",
+                        "data": [{"index": i, "embedding": v} for i, v in enumerate(values)],
+                    }
+                ).encode()
+            ),
+        )
+
+    monkeypatch.setattr(
+        "lv24_seo.analysis.retrieval._local_client",
+        lambda: httpx.Client(transport=httpx.MockTransport(handler), trust_env=False),
+    )
+    baseline = search_knowledge_index(index, "noindex", expected_sha256=sha, source_db=db)
+    assert not calls and "ranking_profile" not in baseline["data"]
+    result = search_knowledge_index(
+        index, "noindex", expected_sha256=sha, source_db=db, model="mock", limit=3
+    )
+    assert result["data"]["source_state"] == "matched"
+    assert result["data"]["ranking_profile"] == "knowledge_cosine_v1"
+    assert result["data"]["embedding_dimensions"] == 2
+    assert result["data"]["model_promotion_authorized"] is False
+    assert result["meta"]["request_count"] > 0
+    assert len(calls) == preview["node_count"] + 1 and calls[-1] == "noindex"
+    assert any(h["node"].get("rule_id") == RULE for h in result["data"]["hits"])
+    assert not any("example.com" in text for text in calls)
+    fused = search_knowledge_index(
+        index, "noindex", expected_sha256=sha, model="mock", hybrid=True, limit=3
+    )
+    assert fused["data"]["ranking_profile"] == "knowledge_rrf_k60_v1"
+    assert fused["meta"]["total"] == preview["node_count"]
+    cli = CliRunner().invoke(
+        app,
+        [
+            "report",
+            "knowledge-search",
+            "--index",
+            str(index),
+            "--graph-sha256",
+            sha,
+            "--query",
+            "noindex",
+            "--limit",
+            "3",
+            "--local-embedding-model",
+            "mock",
+            "--hybrid",
+            "--json",
+        ],
+    )
+    assert cli.exit_code == 0, cli.output
+    assert json.loads(cli.stdout)["data"] == fused["data"]
+    assert before == (db.read_bytes(), index.read_bytes())
+
+
+def test_semantic_documents_omit_url_authority_query_and_fragment():
+    from lv24_seo.analysis.knowledge_index import _semantic_documents
+
+    rows = _semantic_documents(
+        {
+            "data": {
+                "nodes": [
+                    {
+                        "id": "p",
+                        "type": "page",
+                        "url": "https://alice:secret@example.com/product?a=token#hidden",
+                    }
+                ]
+            }
+        }
+    )
+    assert rows == [{"id": "p", "text": "page product"}]
+
+
+def test_semantic_bounds_and_source_fail_before_encoding(tmp_path, monkeypatch):
+    from lv24_seo.analysis.knowledge_index import build_knowledge_index, search_knowledge_index
+
+    db, ids, _, _ = fixture(tmp_path)
+    index = tmp_path / "knowledge.sqlite3"
+    sha = build_knowledge_index(db, *ids, A, index=index)["data"]["graph_sha256"]
+    build_knowledge_index(db, *ids, A, index=index, allow_write=True, expected_sha256=sha)
+    monkeypatch.setattr(
+        "lv24_seo.analysis.knowledge_index._embedding",
+        lambda *args: pytest.fail("unexpected model call"),
+    )
+    with pytest.raises(SeoError, match="requires an explicit"):
+        search_knowledge_index(index, "noindex", expected_sha256=sha, hybrid=True)
+    with pytest.raises(SeoError, match="requires an explicit"):
+        search_knowledge_index(index, "noindex", expected_sha256=sha, port=1234)
+    with monkeypatch.context() as m:
+        m.setattr("lv24_seo.analysis.knowledge_index.MAX_SEMANTIC_NODES", 1)
+        with pytest.raises(SeoError, match="select a smaller graph"):
+            search_knowledge_index(index, "noindex", expected_sha256=sha, model="mock")
+    with Store(db) as store:
+        store.upsert_issue(RULE, "high", "property", A)
+    with pytest.raises(SeoError, match="source graph changed"):
+        search_knowledge_index(index, "noindex", expected_sha256=sha, model="mock", source_db=db)

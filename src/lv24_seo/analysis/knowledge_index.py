@@ -9,11 +9,12 @@ import tempfile
 from contextlib import closing
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from lv24_seo.analysis.clusters import _invalid, _unique_pairs
 from lv24_seo.analysis.evidence_graph import inspect_evidence_graph
 from lv24_seo.analysis.page_policy import encoded, fingerprint
-from lv24_seo.analysis.retrieval import _tokens
+from lv24_seo.analysis.retrieval import _embedding, _rrf, _text, _tokens
 from lv24_seo.core.envelope import partial
 from lv24_seo.core.errors import CONFIRM_REQUIRED, UPSTREAM_UNAVAILABLE, WRITE_DISABLED, SeoError
 
@@ -23,6 +24,7 @@ MAX_NODES = 1024
 MAX_EDGES = 4096
 MAX_HITS = 20
 MAX_HIT_EDGES = 20
+MAX_SEMANTIC_NODES = 64
 PROFILE = "typed_knowledge_index_v1"
 _SIDECARS = ("-wal", "-shm", "-journal")
 
@@ -203,6 +205,23 @@ def _read_snapshot(conn: sqlite3.Connection, expected_sha256: str) -> dict[str, 
     return snapshot
 
 
+def _semantic_documents(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
+    nodes = snapshot["data"]["nodes"]
+    if not 1 <= len(nodes) <= MAX_SEMANTIC_NODES:
+        raise _invalid("semantic knowledge search requires 1..64 nodes; select a smaller graph")
+    docs = []
+    for node in sorted(nodes, key=lambda n: n["id"]):
+        # Never pass URL authority, query, fragment, raw HTML or task payload.
+        path = urlsplit(node.get("url") or "").path
+        fields = [
+            str(node.get(key, "") or "")
+            for key in ("type", "rule_id", "pairwise_state", "current_state", "task_kind")
+        ]
+        text = " ".join(_tokens(" ".join([*fields, path]).replace("-", " ")))[:1600]
+        docs.append({"id": node["id"], "text": text or "node"})
+    return docs
+
+
 def search_knowledge_index(
     index: Path,
     query: str,
@@ -211,6 +230,9 @@ def search_knowledge_index(
     source_db: Path | None = None,
     limit: int = 10,
     strict: bool = False,
+    model: str | None = None,
+    port: int | None = None,
+    hybrid: bool = False,
 ) -> dict[str, Any]:
     if (
         not isinstance(query, str)
@@ -222,6 +244,10 @@ def search_knowledge_index(
         or any(c not in "0123456789abcdef" for c in expected_sha256)
     ):
         raise _invalid("invalid knowledge search selection")
+    if model is None and (port is not None or hybrid):
+        raise _invalid("semantic port or hybrid search requires an explicit embedding model")
+    if model is not None:
+        _text(query, 400)
     terms = sorted(set(_tokens(query)))
     if not terms:
         raise _invalid("knowledge query contains no searchable tokens")
@@ -240,26 +266,22 @@ def search_knowledge_index(
             snapshot = _read_snapshot(conn, expected_sha256)
             data = snapshot["data"]
             nodes = {n["id"]: n for n in data["nodes"]}
-            total = conn.execute(
-                "SELECT count(*) FROM search WHERE search MATCH ?", (match,)
-            ).fetchone()[0]
-            rows = conn.execute(
-                "SELECT node_id FROM search WHERE search MATCH ? "
-                "ORDER BY bm25(search),node_id LIMIT ?",
-                (match, limit),
-            ).fetchall()
-            hits = []
-            omitted_edges = 0
-            for (ident,) in rows:
-                edges = [e for e in data["edges"] if ident in (e["source"], e["target"])]
-                omitted_edges += max(0, len(edges) - MAX_HIT_EDGES)
-                hits.append(
-                    {
-                        "node": nodes[ident],
-                        "edges": edges[:MAX_HIT_EDGES],
-                        "incident_edge_count": len(edges),
-                    }
-                )
+            lexical: list[str] = []
+            total = 0
+            if model is None or hybrid:
+                total = conn.execute(
+                    "SELECT count(*) FROM search WHERE search MATCH ?", (match,)
+                ).fetchone()[0]
+                lexical = [
+                    r[0]
+                    for r in conn.execute(
+                        "SELECT node_id FROM search WHERE search MATCH ? "
+                        "ORDER BY bm25(search),node_id LIMIT ?",
+                        (match, len(nodes) if hybrid else limit),
+                    )
+                ]
+                if len(set(lexical)) != len(lexical) or any(x not in nodes for x in lexical):
+                    raise _invalid("invalid knowledge index ranking")
         source_state = "unverified"
         if source_db is not None:
             current = inspect_evidence_graph(
@@ -273,6 +295,41 @@ def search_knowledge_index(
             if fingerprint(_snapshot(current)) != expected_sha256:
                 raise _invalid("knowledge index source graph changed; rebuild artifact")
             source_state = "matched"
+        requests = 0
+        embedding_metadata: dict[str, Any] = {}
+        ranking = lexical
+        if model is not None:
+            docs = _semantic_documents(snapshot)
+            embedded, requests, dimensions = _embedding(
+                docs,
+                [{"id": "query", "text": query}],
+                model,
+                port if port is not None else 1234,
+                len(docs),
+            )
+            semantic = embedded["query"]
+            if len(semantic) != len(nodes) or set(semantic) != set(nodes):
+                raise _invalid("invalid semantic knowledge ranking")
+            total = len(nodes)
+            ranking = _rrf(lexical, semantic, limit) if hybrid else semantic[:limit]
+            embedding_metadata = {
+                "ranking_profile": "knowledge_rrf_k60_v1" if hybrid else "knowledge_cosine_v1",
+                "embedding_model": model,
+                "embedding_dimensions": dimensions,
+                "model_promotion_authorized": False,
+            }
+        hits = []
+        omitted_edges = 0
+        for ident in ranking:
+            edges = [e for e in data["edges"] if ident in (e["source"], e["target"])]
+            omitted_edges += max(0, len(edges) - MAX_HIT_EDGES)
+            hits.append(
+                {
+                    "node": nodes[ident],
+                    "edges": edges[:MAX_HIT_EDGES],
+                    "incident_edge_count": len(edges),
+                }
+            )
         return partial(
             {
                 "profile": PROFILE,
@@ -284,19 +341,36 @@ def search_knowledge_index(
                 "hits": hits,
                 "omitted_incident_edges": omitted_edges,
                 "site_wide_complete": False,
+                **embedding_metadata,
             },
             meta={
                 "total": total,
                 "truncated": bool(snapshot["truncated"] or total > len(hits) or omitted_edges),
-                "request_count": 0,
+                "request_count": requests,
                 "data_age_days": None,
             },
             limitations=[
-                "Read-only lexical search of one immutable graph, not semantic ranking.",
+                (
+                    "Read-only on-demand semantic search of one immutable graph."
+                    if model is not None
+                    else "Read-only lexical search of one immutable graph, not semantic ranking."
+                ),
                 "Hash and stored text checked; internal FTS postings are not attested.",
                 "Source match verifies the selected graph at read time, not live website state.",
                 "Without source verification currentness is unknown; no cross-graph search.",
-                "Local URLs may contain sensitive query parameters; no external calls or writes.",
+                *(
+                    [
+                        "Explicit loopback model receives typed fields, URL paths and query text.",
+                        "URL query parameters omitted; paths and caller query may be sensitive.",
+                        "No persistent vectors, revision attestation, cloud fallback or writes.",
+                        "Hybrid RRF is experimental; semantic relevance is not causal evidence.",
+                    ]
+                    if model is not None
+                    else [
+                        "Local URLs may contain sensitive query parameters; "
+                        "no external calls or writes."
+                    ]
+                ),
             ],
             strict=strict,
         )

@@ -1,0 +1,114 @@
+{
+  "graph_sha256": "8ef1339415f61e46c8bf0b13c8dda910b08953bc3077a47b792e258b5f6d3779",
+  "nodes": 13,
+  "edges": 26,
+  "model_sha256": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
+  "runtime": "llama.cpp v1.1.1 CUDA, Qwen3-Embedding-0.6B Q8_0",
+  "db_and_index_unchanged": true,
+  "rows": [
+    {
+      "mode": "lexical",
+      "seconds": 0.004689000001235399,
+      "request_count": 0,
+      "total": 6,
+      "dimensions": null,
+      "hits": [
+        {
+          "type": "finding",
+          "id": "finding:6e6003ff427772c47d88ba020e90641268d0e7361938d4c307301e880041a43e",
+          "rule_id": "canonical-mismatch"
+        },
+        {
+          "type": "finding",
+          "id": "finding:5b2956630a1639bb64547f59b6bd7dab51f56fadc5c61cac5fbf2b77758a7f4a",
+          "rule_id": "noindex-on-200"
+        },
+        {
+          "type": "finding",
+          "id": "finding:ef1ebd466ab5ece9d9b14a1321e207562817186852a077363b59a5b81018fcce",
+          "rule_id": "noindex-on-200"
+        },
+        {
+          "type": "finding",
+          "id": "finding:fa5091b95ea1f93ffc8b75c9d63b6fea875170d5f3cb24858b97e0c175edab1b",
+          "rule_id": "canonical-mismatch"
+        },
+        {
+          "type": "finding",
+          "id": "finding:6d448a449598ea778a270c038b31566cc8966beba51fe50f5ce9334e01a17d9f",
+          "rule_id": "noindex-on-200"
+        }
+      ]
+    },
+    {
+      "mode": "semantic",
+      "seconds": 0.37318010000308277,
+      "request_count": 2,
+      "total": 13,
+      "dimensions": 1024,
+      "hits": [
+        {
+          "type": "finding",
+          "id": "finding:ef1ebd466ab5ece9d9b14a1321e207562817186852a077363b59a5b81018fcce",
+          "rule_id": "noindex-on-200"
+        },
+        {
+          "type": "finding",
+          "id": "finding:5b2956630a1639bb64547f59b6bd7dab51f56fadc5c61cac5fbf2b77758a7f4a",
+          "rule_id": "noindex-on-200"
+        },
+        {
+          "type": "finding",
+          "id": "finding:6d448a449598ea778a270c038b31566cc8966beba51fe50f5ce9334e01a17d9f",
+          "rule_id": "noindex-on-200"
+        },
+        {
+          "type": "page",
+          "id": "page:c10b87f5ae3ea6c0714011e606476aee516b3ea593d67c13d23c771ce4f63409",
+          "rule_id": null
+        },
+        {
+          "type": "page",
+          "id": "page:7831da58d3135d9401f6d2c03a30e1c273b69501ee56124723e138738aa13774",
+          "rule_id": null
+        }
+      ]
+    },
+    {
+      "mode": "hybrid",
+      "seconds": 0.13293790000170702,
+      "request_count": 2,
+      "total": 13,
+      "dimensions": 1024,
+      "hits": [
+        {
+          "type": "finding",
+          "id": "finding:ef1ebd466ab5ece9d9b14a1321e207562817186852a077363b59a5b81018fcce",
+          "rule_id": "noindex-on-200"
+        },
+        {
+          "type": "finding",
+          "id": "finding:5b2956630a1639bb64547f59b6bd7dab51f56fadc5c61cac5fbf2b77758a7f4a",
+          "rule_id": "noindex-on-200"
+        },
+        {
+          "type": "finding",
+          "id": "finding:6d448a449598ea778a270c038b31566cc8966beba51fe50f5ce9334e01a17d9f",
+          "rule_id": "noindex-on-200"
+        },
+        {
+          "type": "finding",
+          "id": "finding:6e6003ff427772c47d88ba020e90641268d0e7361938d4c307301e880041a43e",
+          "rule_id": "canonical-mismatch"
+        },
+        {
+          "type": "finding",
+          "id": "finding:c7bbf2878d9e81ebee139bf806f3a56474586d99ec3c95742ca9ff5a98930ac8",
+          "rule_id": "canonical-mismatch"
+        }
+      ]
+    }
+  ],
+  "limits": "Synthetic graph functional smoke, not independent relevance evaluation. No persistent vectors, cloud calls, or model promotion.",
+  "candidate_module_sha256": "c7b4d951b3c99790c2c1d2f952b6a4dccd4cb68fef1e333005909feb7413d4b9"
+}
