@@ -1,0 +1,115 @@
+{
+  "seed": 2026121019,
+  "replicates": 200,
+  "impressions_per_bin": 600,
+  "source": "7dd1d9e2355a4abf0c17953390cdeb6e883b87e6 + pooled candidate",
+  "script_sha256": "f213642ef78479559f7834c1c85dd0d8704dc97a8662be9c6ddea3c5cf8c1ad2",
+  "scenarios": [
+    {
+      "scenario": "stable",
+      "models": {
+        "1": {
+          "wins": 0,
+          "folds": 800,
+          "mean_brier": 0.18320248459201388,
+          "win_fraction_vs_one": 0.0,
+          "relative_gain_vs_one": 0.0
+        },
+        "2": {
+          "wins": 685,
+          "folds": 800,
+          "mean_brier": 0.18278683340419494,
+          "win_fraction_vs_one": 0.85625,
+          "relative_gain_vs_one": 0.002268807591472277
+        },
+        "4": {
+          "wins": 703,
+          "folds": 800,
+          "mean_brier": 0.18261787232905996,
+          "win_fraction_vs_one": 0.87875,
+          "relative_gain_vs_one": 0.003191071694556074
+        }
+      }
+    },
+    {
+      "scenario": "alternating",
+      "models": {
+        "1": {
+          "wins": 0,
+          "folds": 800,
+          "mean_brier": 0.1641968722569445,
+          "win_fraction_vs_one": 0.0,
+          "relative_gain_vs_one": 0.0
+        },
+        "2": {
+          "wins": 800,
+          "folds": 800,
+          "mean_brier": 0.15575974574829923,
+          "win_fraction_vs_one": 1.0,
+          "relative_gain_vs_one": 0.05138420965438589
+        },
+        "4": {
+          "wins": 800,
+          "folds": 800,
+          "mean_brier": 0.15571425675953315,
+          "win_fraction_vs_one": 1.0,
+          "relative_gain_vs_one": 0.051661248967868646
+        }
+      }
+    },
+    {
+      "scenario": "step",
+      "models": {
+        "1": {
+          "wins": 0,
+          "folds": 800,
+          "mean_brier": 0.12354241200520834,
+          "win_fraction_vs_one": 0.0,
+          "relative_gain_vs_one": 0.0
+        },
+        "2": {
+          "wins": 291,
+          "folds": 800,
+          "mean_brier": 0.12488919538446888,
+          "win_fraction_vs_one": 0.36375,
+          "relative_gain_vs_one": -0.010901384855621612
+        },
+        "4": {
+          "wins": 7,
+          "folds": 800,
+          "mean_brier": 0.1275882803870808,
+          "win_fraction_vs_one": 0.00875,
+          "relative_gain_vs_one": -0.03274882136591202
+        }
+      }
+    },
+    {
+      "scenario": "gradual_decline",
+      "models": {
+        "1": {
+          "wins": 0,
+          "folds": 800,
+          "mean_brier": 0.13585859037326392,
+          "win_fraction_vs_one": 0.0,
+          "relative_gain_vs_one": 0.0
+        },
+        "2": {
+          "wins": 129,
+          "folds": 800,
+          "mean_brier": 0.1361572322535786,
+          "win_fraction_vs_one": 0.16125,
+          "relative_gain_vs_one": -0.002198181796927001
+        },
+        "4": {
+          "wins": 3,
+          "folds": 800,
+          "mean_brier": 0.13738054528270877,
+          "win_fraction_vs_one": 0.00375,
+          "relative_gain_vs_one": -0.011202493013237943
+        }
+      }
+    }
+  ],
+  "limits": "Synthetic independent Bernoulli clicks; fixed changes; identical holdouts; no real-site inference, model selection or significance claim.",
+  "candidate_module_sha256": "a6f641d7253b21d5ef16c58bebb0a5183a17ecfbc71e11e0c09ca5fe408aa1f6"
+}
