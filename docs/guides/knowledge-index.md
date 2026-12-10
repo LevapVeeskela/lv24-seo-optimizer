@@ -110,7 +110,7 @@ in one request, rejects a dimension mismatch or probe cosine below
 compatibility check, not model revision attestation; a changed model
 must use a fresh artifact. No auto-refresh, cross-graph search or ANN.
 Keep the cache and trusted digest together; derived vectors are sensitive.
-64 nodes, 1024 dimensions, 2 MB artifact cap. Use a fresh destination.
+Default 64 nodes, 1024 dimensions and 2 MB artifact cap. Use a fresh destination.
 
 ## Multi-graph lexical search
 
@@ -139,3 +139,14 @@ Bounds: 8 graphs, 4096 total nodes, 64 MB aggregate index bytes, 20 hits.
 No persistent multi-graph database, graph-edge merging, multi-graph
 embeddings, or cross-workspace source mapping. All files remain unchanged.
 See [functional smoke](../research/2026-12-10-multi-graph/README.md).
+
+### Explicit larger vector cache
+
+Add `--max-nodes 256` to `report knowledge-vectors` preview and confirmed
+build. This supports up to 256 nodes and 1024 dimensions without changing
+the canonical v1 JSON artifact format. Byte budget scales in 2 MB steps
+per 64 nodes, capped at 8 MB. No partial sampling, automatic enlargement
+or on-demand encoding beyond the original 64-node limit. Cached search
+accepts the larger verified artifacts with the same exact digest and
+live compatibility probe. Build uses batches of eight under the existing
+cooperative deadline. See [256-node CUDA diagnostic](../research/2026-12-10-vector-scale/README.md).

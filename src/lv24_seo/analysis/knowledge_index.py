@@ -25,6 +25,7 @@ MAX_EDGES = 4096
 MAX_HITS = 20
 MAX_HIT_EDGES = 20
 MAX_SEMANTIC_NODES = 64
+MAX_CACHED_NODES = 256
 PROFILE = "typed_knowledge_index_v1"
 _SIDECARS = ("-wal", "-shm", "-journal")
 
@@ -205,10 +206,15 @@ def _read_snapshot(conn: sqlite3.Connection, expected_sha256: str) -> dict[str, 
     return snapshot
 
 
-def _semantic_documents(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
+def _semantic_documents(
+    snapshot: dict[str, Any], *, max_nodes: int | None = None
+) -> list[dict[str, Any]]:
     nodes = snapshot["data"]["nodes"]
-    if not 1 <= len(nodes) <= MAX_SEMANTIC_NODES:
-        raise _invalid("semantic knowledge search requires 1..64 nodes; select a smaller graph")
+    limit = MAX_SEMANTIC_NODES if max_nodes is None else max_nodes
+    if not 1 <= len(nodes) <= limit:
+        raise _invalid(
+            f"semantic knowledge search requires 1..{limit} nodes; select a smaller graph"
+        )
     docs = []
     for node in sorted(nodes, key=lambda n: n["id"]):
         # Never pass URL authority, query, fragment, raw HTML or task payload.
@@ -305,7 +311,9 @@ def search_knowledge_index(
         embedding_metadata: dict[str, Any] = {}
         ranking = lexical
         if model is not None:
-            docs = _semantic_documents(snapshot)
+            docs = _semantic_documents(
+                snapshot, max_nodes=MAX_CACHED_NODES if vector_cache is not None else None
+            )
             if vector_cache is not None and vector_sha256 is not None:
                 from lv24_seo.analysis.knowledge_vectors import cached_rank
 
