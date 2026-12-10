@@ -3500,6 +3500,10 @@ def report_ctr_evaluation(
     collections: Annotated[
         list[str], typer.Option("--collection", help="5..13 adjacent IDs, oldest first; repeat.")
     ],
+    history_windows: Annotated[
+        int,
+        typer.Option("--history-windows", min=1, max=4, help="Compare pooled training history."),
+    ] = 1,
     strict: Annotated[bool, typer.Option("--strict")] = False,
     config_path: Annotated[Path | None, typer.Option("--config")] = None,
     as_json: Annotated[bool, typer.Option("--json")] = False,
@@ -3512,7 +3516,9 @@ def report_ctr_evaluation(
         from lv24_seo.store.collection_reads import read_collection_series
 
         db = data_dir_path(load_config(config_path)) / DB_FILENAME
-        return ctr_walk_forward(read_collection_series(db, collections), strict=strict)
+        return ctr_walk_forward(
+            read_collection_series(db, collections), strict=strict, history_windows=history_windows
+        )
 
     payload = run_envelope(action)
     lines = []

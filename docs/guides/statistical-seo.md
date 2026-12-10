@@ -109,3 +109,14 @@ requires 56 training days followed by seven holdout days. It abstains for
 relative scaled MAD >0.20; abstention is incomplete (strict exit 5), not
 clean evidence. The [independent synthetic screen](../research/2026-12-07-robust-anomaly-screen/README.md)
 failed recall and coverage gates. No automatic alerts or default change.
+
+### Pooled training history (experimental)
+
+Add `--history-windows 2` (2–4 supported) to `report ctr-evaluation`,
+and supply at least history + 4 adjacent collections, oldest first.
+Pooled counts use the same fixed monotone curve and one set of priors.
+The single-window and pooled curves score the same supported holdout
+impressions; additional pooled-only support is reported separately.
+The screen compares pooled Brier to the single-window adaptive baseline.
+No automatic window selection, no promotion, no calibrated significance.
+See [paired synthetic diagnostic](../research/2026-12-10-ctr-pooled/README.md).
