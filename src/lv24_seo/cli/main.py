@@ -3833,6 +3833,48 @@ def report_knowledge_vectors(
     emit(payload, as_json=as_json, lines=lines)
 
 
+@report_app.command("knowledge-multi-search")
+def report_knowledge_multi_search(
+    manifest: Annotated[Path, typer.Option("--manifest")],
+    manifest_sha256: Annotated[str, typer.Option("--manifest-sha256")],
+    query: Annotated[str, typer.Option("--query")],
+    verify_source: Annotated[bool, typer.Option("--verify-source")] = False,
+    limit: Annotated[int, typer.Option("--limit", min=1, max=20)] = 10,
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Search explicit verified graph snapshots in one transient lexical corpus."""
+
+    def action() -> dict[str, Any]:
+        from lv24_seo.analysis.multi_graph import search_graphs
+        from lv24_seo.composition import DB_FILENAME
+
+        db = data_dir_path(load_config(config_path)) / DB_FILENAME if verify_source else None
+        return search_graphs(
+            manifest,
+            query,
+            manifest_sha256=manifest_sha256,
+            source_db=db,
+            limit=limit,
+            strict=strict,
+        )
+
+    payload = run_envelope(action)
+    lines = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"Graphs: {len(data['graphs'])}; hits: {len(data['hits'])}/{payload['meta']['total']}",
+            *[
+                f"{h['graph_sha256'][:12]} {h['node']['type']}: {h['node']['id']}"
+                for h in data["hits"]
+            ],
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
 @report_app.command("knowledge-search")
 def report_knowledge_search(
     index: Annotated[Path, typer.Option("--index")],

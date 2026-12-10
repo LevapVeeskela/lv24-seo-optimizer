@@ -111,3 +111,31 @@ compatibility check, not model revision attestation; a changed model
 must use a fresh artifact. No auto-refresh, cross-graph search or ANN.
 Keep the cache and trusted digest together; derived vectors are sensitive.
 64 nodes, 1024 dimensions, 2 MB artifact cap. Use a fresh destination.
+
+## Multi-graph lexical search
+
+Select 2–8 immutable graph artifacts in the same trusted directory.
+Create a manifest beside them:
+
+```json
+{"version":1,"graphs":[{"file":"first.sqlite3","graph_sha256":"GRAPH_SHA_1"},{"file":"second.sqlite3","graph_sha256":"GRAPH_SHA_2"}]}
+```
+
+Replace the placeholder hashes with actual lowercase SHA-256 values
+from each index creation. Compute the exact manifest file hash, then:
+
+```bash
+lv24-seo report knowledge-multi-search --manifest manifest.json --manifest-sha256 MANIFEST_SHA --query "noindex canonical" --verify-source --limit 20 --json
+```
+
+No implicit discovery, duplicate graphs, traversal or SQLite sidecars.
+The command verifies all snapshots and their stored text before building
+one transient in-memory FTS5 corpus. BM25 is calculated globally, rather
+than comparing scores computed with different per-graph corpora.
+Identical node IDs in separate graphs remain separate evidence, identified
+by graph digest and node ID. Source verification checks each graph
+against the configured DB sequentially, not one simultaneous snapshot.
+Bounds: 8 graphs, 4096 total nodes, 64 MB aggregate index bytes, 20 hits.
+No persistent multi-graph database, graph-edge merging, multi-graph
+embeddings, or cross-workspace source mapping. All files remain unchanged.
+See [functional smoke](../research/2026-12-10-multi-graph/README.md).
