@@ -1,0 +1,86 @@
+// Trusted synthetic probe only, not a production worker.
+import { chromium } from "playwright";
+import { readSync, writeSync, readFileSync, readdirSync, existsSync, readlinkSync } from "node:fs";
+import { createHash } from "node:crypto";
+import assert from "node:assert/strict";
+
+const root = "https://render-fixture.invalid/";
+const canary = process.argv[2];
+const hostFile = process.argv[3];
+let seq = 0;
+function readExact(n) {
+  const b = Buffer.alloc(n);
+  for (let i=0; i<n;) {
+    const k=readSync(0,b,i,n-i,null);
+    if(!k) throw Error("IPC EOF");
+    i+=k;
+  }
+  return b;
+}
+function send(obj) {
+  const b=Buffer.from(JSON.stringify(obj)), h=Buffer.alloc(4);
+  h.writeUInt32BE(b.length);
+  for(const data of [h,b]) {
+    for(let i=0;i<data.length;) {
+      const n=writeSync(1,data,i,data.length-i);
+      if(!n) throw Error("IPC write failure");
+      i+=n;
+    }
+  }
+}
+function request(req, page) {
+  const id=++seq;
+  send({version:1,id,method:req.method(),url:req.url(),
+        resource_type:req.resourceType(),main_frame:req.frame()===page.mainFrame(),
+        navigation:req.isNavigationRequest()});
+  const n=readExact(4).readUInt32BE();
+  assert.ok(n>0 && n<=670764);
+  const x=JSON.parse(readExact(n));
+  assert.equal(x.version,1); assert.equal(x.id,id);
+  return x;
+}
+const browser=await chromium.launch({headless:true,chromiumSandbox:true,timeout:8000});
+try {
+  const probeContext=await browser.newContext({serviceWorkers:"block",acceptDownloads:false});
+  let networkBlocked=false, fileBlocked=false;
+  try {
+    const p=await probeContext.newPage();
+    try { await p.goto(canary,{timeout:2000}); } catch { networkBlocked=true; }
+    try { await p.goto("file://"+hostFile,{timeout:2000}); } catch { fileBlocked=true; }
+  } finally { await probeContext.close(); }
+  assert.ok(networkBlocked && fileBlocked);
+  const context=await browser.newContext({serviceWorkers:"block",acceptDownloads:false});
+  const page=await context.newPage();
+  const reasons=[];
+  try {
+    await context.routeWebSocket("**/*",ws=>ws.close({code:1008,reason:"blocked"}));
+    await context.route("**/*",async route=>{
+      const x=request(route.request(),page);
+      reasons.push(x.reason);
+      if(x.response) await route.fulfill({status:200,headers:x.response.headers,
+                                          body:Buffer.from(x.response.body_base64,"base64")});
+      else await route.abort("blockedbyclient");
+    });
+    await page.goto(root,{waitUntil:"load",timeout:5000});
+    await page.waitForFunction(()=>window.__done===true,{},{timeout:2000});
+    assert.equal(await page.title(),"Hydrated fixture");
+    assert.equal(await page.locator("h1").textContent(),"Hydrated fixture");
+    const html=await page.content();
+    const processes=[];
+    for(const pid of readdirSync("/proc").filter(x=>/^\d+$/.test(x))) {
+      try {
+        const cmd=readFileSync("/proc/"+pid+"/cmdline","utf8");
+        if(!cmd.includes("chrome-headless-shell")) continue;
+        const status=readFileSync("/proc/"+pid+"/status","utf8");
+        processes.push({renderer:cmd.includes("--type=renderer"),noSandbox:cmd.split("\0").includes("--no-sandbox"),
+          seccomp:status.match(/^Seccomp:\s+(\d+)/m)?.[1]??null});
+      } catch {}
+    }
+    send({kind:"probe_result",browser:browser.version(),networkBlocked,fileBlocked,reasons,
+      title:await page.title(),domSha256:createHash("sha256").update(html).digest("hex"),domBytes:Buffer.byteLength(html),
+      netns:readlinkSync("/proc/self/ns/net"),pidns:readlinkSync("/proc/self/ns/pid"),
+      hostFileAbsent:!existsSync(hostFile),windowsMountAbsent:!existsSync("/mnt/c"),
+      environmentSecretAbsent:!process.env.SEO_SYNTHETIC_SECRET,
+      processes});
+  } finally { await context.close(); }
+} finally { await browser.close(); }
