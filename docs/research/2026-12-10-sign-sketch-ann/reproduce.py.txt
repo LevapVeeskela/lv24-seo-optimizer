@@ -1,0 +1,38 @@
+"""Deterministic synthetic ANN diagnostic, no model or external requests."""
+from pathlib import Path
+import hashlib, json, math, random, statistics, time
+from lv24_seo.analysis.ann import SignSketchIndex
+
+rng = random.Random(20261210)
+def normalize(v):
+    norm=math.sqrt(sum(x*x for x in v))
+    return [x/norm for x in v]
+dim=1024
+centers=[normalize([rng.gauss(0,1) for _ in range(dim)]) for _ in range(16)]
+rows=[(f"node-{i:04}",normalize([x+rng.gauss(0,0.02) for x in centers[i%16]])) for i in range(1024)]
+queries=[normalize([x+rng.gauss(0,0.012) for x in centers[i%16]]) for i in range(24)]
+t=time.perf_counter();index=SignSketchIndex(rows);build=time.perf_counter()-t
+records=[]
+for i,q in enumerate(queries):
+    t=time.perf_counter()
+    exact=[ident for ident,_ in sorted(rows,key=lambda row:(-sum(a*b for a,b in zip(q,row[1],strict=True)),row[0]))][:20]
+    dt=time.perf_counter()-t
+    for budget in (32,64,128,256,1024):
+        t=time.perf_counter();rank=index.rank(q,budget)[:20];elapsed=time.perf_counter()-t
+        assert rank==index.rank(q,budget)[:20]
+        if budget==1024:assert rank==exact
+        records.append(dict(query=i,budget=budget,recall_at_20=len(set(rank)&set(exact))/20,
+                            exact_seconds=dt,ann_seconds=elapsed,exact=exact,approximate=rank))
+summary=[]
+for budget in (32,64,128,256,1024):
+    rs=[r for r in records if r["budget"]==budget]
+    summary.append(dict(budget=budget,mean_recall=statistics.mean(r["recall_at_20"] for r in rs),
+                        min_recall=min(r["recall_at_20"] for r in rs),
+                        median_exact_seconds=statistics.median(r["exact_seconds"] for r in rs),
+                        median_indexed_seconds=statistics.median(r["ann_seconds"] for r in rs),
+                        median_one_shot_seconds=build+statistics.median(r["ann_seconds"] for r in rs)))
+result=dict(seed=20261210,nodes=1024,dimensions=dim,queries=24,build_seconds=build,summary=summary,records=records,
+            script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+            limitation="Clustered Gaussian synthetic vectors, recall against exact cosine only; no SEO relevance, model or production speed claim.")
+Path("../ann-1024-synthetic.json").write_text(json.dumps(result,indent=2)+"\n",encoding="utf-8")
+print(json.dumps(dict(build_seconds=build,summary=summary),indent=2))

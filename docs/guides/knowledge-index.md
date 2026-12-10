@@ -183,3 +183,17 @@ revision attestation or cross-workspace source mapping.
 See [CUDA comparison](../research/2026-12-10-multi-graph-cache/README.md).
 
 The full 1024-node aggregate bound was exercised in a [CUDA functional diagnostic](../research/2026-12-10-multi-graph-1024/README.md); the result is not a distinct-site or relevance benchmark.
+
+### Experimental ANN candidate ranking
+
+For a version-2 verified vector manifest and explicit local embedding model,
+`report knowledge-multi-search --ann-candidates 64` selects by deterministic
+sign-sketch Hamming distance, then reranks the shortlist by exact cosine.
+The budget must be at least the requested limit and at most 1024. It is
+incompatible with hybrid RRF, which needs the complete semantic ranking.
+The index is transient and built on each invocation; no disk artifacts
+or writes. All graph/cache validations and live compatibility probes
+remain mandatory. The default stays exact cosine. Full candidate coverage
+is exact. Approximate mode may omit relevant neighbors. See the [synthetic
+diagnostic](../research/2026-12-10-sign-sketch-ann/README.md) for negative
+one-shot performance results and recall limitations.

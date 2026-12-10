@@ -208,3 +208,68 @@ def test_cached_multi_rejects_bad_names(cached_graphs, name):
             cached, "noindex", manifest_sha256=hashlib.sha256(raw).hexdigest(), model="mock"
         )
     assert not calls
+
+
+def test_ann_cached_full_budget_matches_exact(cached_graphs, tmp_path):
+    db, _, _, cached, cs, _, calls = cached_graphs
+    args = {"source_db": db, "model": "mock", "limit": 10, "manifest_sha256": cs}
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir() if p.is_file()}
+    exact = search_graphs(cached, "noindex", **args)
+    full = search_graphs(cached, "noindex", **args, ann_candidates=1024)
+    short = search_graphs(cached, "noindex", **args, ann_candidates=10)
+    assert exact["data"]["hits"] == full["data"]["hits"]
+    assert full["data"]["ann"] == {
+        "candidate_budget": 1024,
+        "exact_scores": exact["data"]["candidate_nodes"],
+        "approximate": False,
+        "persistent_index": False,
+    }
+    assert short["data"]["ann"]["exact_scores"] == 10
+    assert short["data"]["ann"]["approximate"]
+    assert len(short["data"]["hits"]) == 10
+    assert short["data"]["ranking_profile"] == "multi_graph_sign_sketch_ann_v1"
+    assert not short["data"]["model_promotion_authorized"]
+    assert len(calls) == 3 and all(len(c) == 3 for c in calls)
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir() if p.is_file()} == before
+
+
+def test_ann_invalid_modes_refused_before_model(cached_graphs):
+    _, manifest, sha, cached, cs, _, calls = cached_graphs
+    for extra in (
+        {"ann_candidates": 1},
+        {"ann_candidates": 1025},
+        {"ann_candidates": 20, "hybrid": True},
+    ):
+        with pytest.raises(SeoError, match="ANN"):
+            search_graphs(cached, "page", manifest_sha256=cs, model="mock", **extra)
+    with pytest.raises(SeoError, match="ANN"):
+        search_graphs(manifest, "page", manifest_sha256=sha, model="mock", ann_candidates=20)
+    assert not calls
+
+
+def test_ann_cli_explicit_and_no_hybrid(cached_graphs):
+    _, _, _, cached, cs, _, calls = cached_graphs
+    argv = [
+        "report",
+        "knowledge-multi-search",
+        "--manifest",
+        str(cached),
+        "--manifest-sha256",
+        cs,
+        "--query",
+        "noindex",
+        "--limit",
+        "10",
+        "--local-embedding-model",
+        "mock",
+        "--ann-candidates",
+        "10",
+        "--json",
+    ]
+    runner = CliRunner()
+    result = runner.invoke(app, argv)
+    assert result.exit_code == 0, result.output
+    p = json.loads(result.stdout)
+    assert p["data"]["ann"]["approximate"] and p["data"]["ann"]["exact_scores"] == 10
+    assert runner.invoke(app, [*argv, "--hybrid"]).exit_code == 2
+    assert len(calls) == 1
