@@ -1,0 +1,2 @@
+{"case": "cancel_after_script_request", "elapsedSeconds": 1.568, "error": "isolated replay cancelled", "residualReplayScopes": 0, "publicNetwork": false}
+{"case": "fresh_replay_after_cancel", "sha256": "91b44e732561a26bc9a2a8043d38883626cef10c2597885782080203acc44a79", "bytes": 130, "complete": false, "residualReplayScopes": 0}

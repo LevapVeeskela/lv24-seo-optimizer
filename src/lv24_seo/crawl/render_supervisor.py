@@ -49,18 +49,36 @@ class ReplayCapture:
     complete: bool = False
 
 
-def _remaining(deadline: float) -> float:
+def _remaining(deadline: float, cancellation: CrawlCancellation | None = None) -> float:
+    if cancellation is not None and cancellation.requested:
+        raise _invalid("isolated replay cancelled")
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         raise _invalid("isolated replay wall-clock deadline")
     return remaining
 
 
-def _read_exact(pipe: IO[bytes], size: int, deadline: float) -> bytes:
+def _wait_ready(
+    pipe: IO[bytes], deadline: float, cancellation: CrawlCancellation | None, *, write: bool = False
+) -> None:
+    while True:
+        timeout = _remaining(deadline, cancellation)
+        if cancellation is not None:
+            timeout = min(timeout, 0.05)
+        readable, writable, _ = select.select(
+            [] if write else [pipe], [pipe] if write else [], [], timeout
+        )
+        _remaining(deadline, cancellation)
+        if writable if write else readable:
+            return
+
+
+def _read_exact(
+    pipe: IO[bytes], size: int, deadline: float, cancellation: CrawlCancellation | None = None
+) -> bytes:
     data = bytearray()
     while len(data) < size:
-        if not select.select([pipe], [], [], _remaining(deadline))[0]:
-            raise _invalid("isolated replay read deadline")
+        _wait_ready(pipe, deadline, cancellation)
         try:
             chunk = os.read(pipe.fileno(), size - len(data))
         except BlockingIOError:
@@ -71,18 +89,21 @@ def _read_exact(pipe: IO[bytes], size: int, deadline: float) -> bytes:
     return bytes(data)
 
 
-def _read_frame(pipe: IO[bytes], limit: int, deadline: float) -> bytes:
-    size = struct.unpack(">I", _read_exact(pipe, 4, deadline))[0]
+def _read_frame(
+    pipe: IO[bytes], limit: int, deadline: float, cancellation: CrawlCancellation | None = None
+) -> bytes:
+    size = struct.unpack(">I", _read_exact(pipe, 4, deadline, cancellation))[0]
     if not 1 <= size <= limit:
         raise _invalid("isolated replay frame size")
-    return _read_exact(pipe, size, deadline)
+    return _read_exact(pipe, size, deadline, cancellation)
 
 
-def _write(pipe: IO[bytes], data: bytes, deadline: float) -> None:
+def _write(
+    pipe: IO[bytes], data: bytes, deadline: float, cancellation: CrawlCancellation | None = None
+) -> None:
     view = memoryview(data)
     while view:
-        if not select.select([], [pipe], [], _remaining(deadline))[1]:
-            raise _invalid("isolated replay write deadline")
+        _wait_ready(pipe, deadline, cancellation, write=True)
         try:
             written = os.write(pipe.fileno(), view[:4096])
         except BlockingIOError:
@@ -252,6 +273,7 @@ def _protocol(
     unit: str,
     deadline: float,
     scope: list[Path],
+    cancellation: CrawlCancellation | None = None,
 ) -> ReplayCapture:
     if proc.stdin is None or proc.stdout is None:
         raise _invalid("isolated replay IPC unavailable")
@@ -260,7 +282,7 @@ def _protocol(
         raise _invalid("nonblocking IPC unavailable")
     set_blocking(proc.stdin.fileno(), False)
     set_blocking(proc.stdout.fileno(), False)
-    ready = _object(_read_frame(proc.stdout, MAX_REQUEST_FRAME, deadline))
+    ready = _object(_read_frame(proc.stdout, MAX_REQUEST_FRAME, deadline, cancellation))
     if (
         set(ready) != {"version", "kind", "browser", "netns", "pidns"}
         or ready["kind"] != "ready"
@@ -276,11 +298,12 @@ def _protocol(
     path = _scope_path(unit, deadline)
     scope.append(path)
     _verify_limits(path)
+    _remaining(deadline, cancellation)
     ack = b'{"version":1,"kind":"start"}'
-    _write(proc.stdin, struct.pack(">I", len(ack)) + ack, deadline)
+    _write(proc.stdin, struct.pack(">I", len(ack)) + ack, deadline, cancellation)
     session = ReplaySession(broker)
     for _ in range(MAX_REQUESTS + 1):
-        raw = _read_frame(proc.stdout, MAX_REQUEST_FRAME, deadline)
+        raw = _read_frame(proc.stdout, MAX_REQUEST_FRAME, deadline, cancellation)
         message = _object(raw)
         if message.get("kind") == "result":
             if (
@@ -290,16 +313,22 @@ def _protocol(
                 or not isinstance(message["sha256"], str)
             ):
                 raise _invalid("isolated replay result schema")
-            html = _read_frame(proc.stdout, MAX_RESOURCE_BYTES, deadline)
+            html = _read_frame(proc.stdout, MAX_RESOURCE_BYTES, deadline, cancellation)
             digest = hashlib.sha256(html).hexdigest()
             if len(html) != message["bytes"] or digest != message["sha256"] or session.incomplete:
                 raise _invalid("isolated replay result identity or incomplete session")
             html.decode("utf-8")
-            if proc.wait(timeout=_remaining(deadline)) != 0:
+            while True:
+                timeout = _remaining(deadline, cancellation)
+                try:
+                    code = proc.wait(timeout=min(timeout, 0.05) if cancellation else timeout)
+                    break
+                except subprocess.TimeoutExpired:
+                    continue
+            if code != 0:
                 raise _invalid("isolated replay worker failed")
             while True:
-                if not select.select([proc.stdout], [], [], _remaining(deadline))[0]:
-                    raise _invalid("isolated replay EOF deadline")
+                _wait_ready(proc.stdout, deadline, cancellation)
                 try:
                     trailing = os.read(proc.stdout.fileno(), 1)
                     break
@@ -308,10 +337,11 @@ def _protocol(
             if trailing:
                 raise _invalid("isolated replay trailing data")
             while not _empty(path):
-                time.sleep(min(0.025, _remaining(deadline)))
+                time.sleep(min(0.025, _remaining(deadline, cancellation)))
+            _remaining(deadline, cancellation)
             return ReplayCapture(html, digest, _BROWSER)
         response = session.exchange(io.BytesIO(struct.pack(">I", len(raw)) + raw))
-        _write(proc.stdin, response, deadline)
+        _write(proc.stdin, response, deadline, cancellation)
     raise _invalid("isolated replay request budget")
 
 
@@ -335,12 +365,15 @@ def _validated_runtime(runtime: Path) -> Path:
     return runtime
 
 
-def render_replay(broker: ReplayBroker, *, runtime: Path) -> ReplayCapture:
+def render_replay(
+    broker: ReplayBroker, *, runtime: Path, cancellation: CrawlCancellation | None = None
+) -> ReplayCapture:
     """Experimental explicit replay only; fail closed on unsupported environments."""
     runtime = _validated_runtime(runtime)
     unit = "lv24-seo-replay-" + uuid.uuid4().hex + ".scope"
     deadline = time.monotonic() + _WALL_SECONDS
     scope: list[Path] = []
+    _remaining(deadline, cancellation)
     try:
         proc = subprocess.Popen(  # noqa: S603
             _argv(runtime, broker.root, unit),
@@ -354,7 +387,7 @@ def render_replay(broker: ReplayBroker, *, runtime: Path) -> ReplayCapture:
         raise _invalid("isolated replay launcher unavailable") from exc
     try:
         try:
-            return _protocol(proc, broker, unit, deadline, scope)
+            capture = _protocol(proc, broker, unit, deadline, scope, cancellation)
         except (OSError, ValueError, RecursionError, subprocess.SubprocessError) as exc:
             raise _invalid("isolated replay failed") from exc
     finally:
@@ -368,6 +401,9 @@ def render_replay(broker: ReplayBroker, *, runtime: Path) -> ReplayCapture:
             proc.stdout.close()
         if not cleaned:
             raise _invalid("isolated replay scope cleanup not verified")
+    if cancellation is not None and cancellation.requested:
+        raise _invalid("isolated replay cancelled")
+    return capture
 
 
 def acquire_and_render_replay(
@@ -380,7 +416,8 @@ def acquire_and_render_replay(
     """Explicit trusted caller only; no automatic crawler or CLI activation.
 
     Acquisition uses the existing public-only Fetcher and cancellation token.
-    After launch the fixed supervisor wall-clock deadline applies.
+    After launch the same token is polled during IPC and worker exit.
+    Cancellation never skips verified scope cleanup.
     """
     runtime = _validated_runtime(runtime)
     if cancellation is not None and cancellation.requested:
@@ -390,4 +427,4 @@ def acquire_and_render_replay(
     broker = acquire_replay(root, resources, cancellation=cancellation)
     if cancellation is not None and cancellation.requested:
         raise _invalid("isolated replay cancelled before launch")
-    return render_replay(broker, runtime=runtime)
+    return render_replay(broker, runtime=runtime, cancellation=cancellation)
