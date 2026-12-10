@@ -4090,6 +4090,41 @@ def report_knowledge_vectors(
     emit(payload, as_json=as_json, lines=lines)
 
 
+@report_app.command("knowledge-ann-build")
+def report_knowledge_ann_build(
+    manifest: Annotated[Path, typer.Option("--manifest")],
+    manifest_sha256: Annotated[str, typer.Option("--manifest-sha256")],
+    output: Annotated[Path, typer.Option("--output")],
+    local_embedding_model: Annotated[str, typer.Option("--local-embedding-model")],
+    expected_sha256: Annotated[str | None, typer.Option("--expected-sha256")] = None,
+    allow_write: Annotated[bool, typer.Option("--allow-write")] = False,
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Preview or explicitly create offline sign sketches from verified vector caches."""
+    from lv24_seo.analysis.multi_graph import search_graphs
+
+    payload = run_envelope(
+        lambda: search_graphs(
+            manifest,
+            "index",
+            manifest_sha256=manifest_sha256,
+            model=local_embedding_model,
+            strict=strict,
+            _ann_build=(output, allow_write, expected_sha256),
+        )
+    )
+    lines = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"ANN artifact SHA-256: {data['artifact_sha256']}",
+            f"Nodes: {data['node_count']}; created: {data['created']}",
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
 @report_app.command("knowledge-multi-search")
 def report_knowledge_multi_search(
     manifest: Annotated[Path, typer.Option("--manifest")],
@@ -4101,6 +4136,8 @@ def report_knowledge_multi_search(
     local_embedding_port: Annotated[
         int | None, typer.Option("--local-embedding-port", min=1, max=65535)
     ] = None,
+    ann_index: Annotated[Path | None, typer.Option("--ann-index")] = None,
+    ann_index_sha256: Annotated[str | None, typer.Option("--ann-index-sha256")] = None,
     ann_candidates: Annotated[int | None, typer.Option("--ann-candidates", min=1, max=1024)] = None,
     hybrid: Annotated[bool, typer.Option("--hybrid")] = False,
     strict: Annotated[bool, typer.Option("--strict")] = False,
@@ -4125,6 +4162,8 @@ def report_knowledge_multi_search(
             port=local_embedding_port,
             hybrid=hybrid,
             ann_candidates=ann_candidates,
+            ann_index=ann_index,
+            ann_index_sha256=ann_index_sha256,
         )
 
     payload = run_envelope(action)

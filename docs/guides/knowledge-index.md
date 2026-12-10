@@ -197,3 +197,19 @@ remain mandatory. The default stays exact cosine. Full candidate coverage
 is exact. Approximate mode may omit relevant neighbors. See the [synthetic
 diagnostic](../research/2026-12-10-sign-sketch-ann/README.md) for negative
 one-shot performance results and recall limitations.
+
+### Persistent ANN sketch (opt-in)
+
+```bash
+lv24-seo report knowledge-ann-build --manifest manifest.json --manifest-sha256 MANIFEST_SHA --local-embedding-model MODEL --output sketch.json --json
+```
+
+Preview is offline and does not write. To create a new artifact, repeat with
+`--allow-write --expected-sha256 ARTIFACT_SHA` from the preview. The destination
+must be a new regular JSON filename beside the manifest. Then use
+`knowledge-multi-search --ann-candidates 64 --ann-index sketch.json --ann-index-sha256 ARTIFACT_SHA`
+with the same verified manifest and explicit local model. No overwrite, no
+cloud fallback, no hybrid RRF. Keep the trusted preview digest; loading checks
+the manifest, model, ordered identities and shape, not recomputed signs.
+The actual vectors are still loaded and validated for exact reranking.
+See [persistent microbenchmark](../research/2026-12-10-persistent-ann/README.md).
