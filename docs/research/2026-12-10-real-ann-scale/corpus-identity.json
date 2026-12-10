@@ -1,0 +1,1957 @@
+{
+  "documents": 192,
+  "initial_manifest_sha256": "c10062ed07fee2c4dcbfe83c609ac40de4bda0bfa058dece58efa5e5ab04bfe2",
+  "initial_requests": [
+    {
+      "backoff": null,
+      "count": 100,
+      "endpoint": "questions",
+      "params": {
+        "fromdate": 1577836800,
+        "order": "desc",
+        "page": 1,
+        "pagesize": 100,
+        "sort": "creation",
+        "tagged": "seo",
+        "todate": 1767225599
+      },
+      "quota": 299,
+      "response_sha256": "b1438c448e041f548b7873a78f22d925344c1d32568d9da144f85be327dfcd93",
+      "status": 200
+    },
+    {
+      "backoff": null,
+      "count": 100,
+      "endpoint": "questions",
+      "params": {
+        "fromdate": 1577836800,
+        "order": "desc",
+        "page": 2,
+        "pagesize": 100,
+        "sort": "creation",
+        "tagged": "seo",
+        "todate": 1767225599
+      },
+      "quota": 299,
+      "response_sha256": "1ca39194f8f432f7fd1c83820cd229f809fd86fbf88d76f9d6bd633d2dcf0c84",
+      "status": 200
+    },
+    {
+      "backoff": null,
+      "count": 100,
+      "endpoint": "questions",
+      "params": {
+        "fromdate": 1577836800,
+        "order": "desc",
+        "page": 3,
+        "pagesize": 100,
+        "sort": "creation",
+        "tagged": "seo",
+        "todate": 1767225599
+      },
+      "quota": 297,
+      "response_sha256": "b720212e57e2f855ed7815e304d9622021d5ee9d11c598604a881406f89302a9",
+      "status": 200
+    },
+    {
+      "backoff": null,
+      "count": 100,
+      "endpoint": "questions",
+      "params": {
+        "fromdate": 1577836800,
+        "order": "desc",
+        "page": 4,
+        "pagesize": 100,
+        "sort": "creation",
+        "tagged": "seo",
+        "todate": 1767225599
+      },
+      "quota": 296,
+      "response_sha256": "4709c9a0dfb033887a84c9a17659b0efc871b6744af5e41c8301832287d80bc2",
+      "status": 200
+    },
+    {
+      "backoff": null,
+      "count": 50,
+      "endpoint": "answers",
+      "params": {
+        "filter": "withbody",
+        "pagesize": 100
+      },
+      "quota": 296,
+      "response_sha256": "048ef63b4ab8a68d9ccbfa5852797fa1b2459dd8f979111369496a6579e2c22d",
+      "status": 200
+    },
+    {
+      "backoff": null,
+      "count": 27,
+      "endpoint": "answers",
+      "params": {
+        "filter": "withbody",
+        "pagesize": 100
+      },
+      "quota": 294,
+      "response_sha256": "c5ac798e4fd74b1d0d33556d7983bb1413a3e69208fc641848ea0e7f8ed710ff",
+      "status": 200
+    }
+  ],
+  "manifest_sha256": "1642e88a143ad1f25baf83b242175e82cc6367c905d02205ae55a4c2b8dd9c39",
+  "profile": "real_seo_accepted_answer_ann_extended_v1",
+  "protocol_sha256": "794ca5aec93c4316a93da1f8d041a034da3ccf9b8d04c34b4addfaf7a7dae648",
+  "queries": 192,
+  "requests": [
+    {
+      "backoff": null,
+      "count": 100,
+      "endpoint": "questions",
+      "params": {
+        "fromdate": 1577836800,
+        "order": "desc",
+        "page": 5,
+        "pagesize": 100,
+        "sort": "creation",
+        "tagged": "seo",
+        "todate": 1767225599
+      },
+      "quota": 293,
+      "response_sha256": "10402cb46354d2110f006731349354595bdc6929fd16d8d0d771d52b1fab98c3",
+      "status": 200
+    },
+    {
+      "backoff": null,
+      "count": 100,
+      "endpoint": "questions",
+      "params": {
+        "fromdate": 1577836800,
+        "order": "desc",
+        "page": 6,
+        "pagesize": 100,
+        "sort": "creation",
+        "tagged": "seo",
+        "todate": 1767225599
+      },
+      "quota": 293,
+      "response_sha256": "4f5b1e35f9034a2e8d65b6ab9d4e4ab83a3ccc5983e5be810d0ec4e88045d7d1",
+      "status": 200
+    },
+    {
+      "backoff": null,
+      "count": 100,
+      "endpoint": "questions",
+      "params": {
+        "fromdate": 1577836800,
+        "order": "desc",
+        "page": 7,
+        "pagesize": 100,
+        "sort": "creation",
+        "tagged": "seo",
+        "todate": 1767225599
+      },
+      "quota": 291,
+      "response_sha256": "891562aac321e2757f892d508b0644c1678791525a7c5e27bb83b92b9b87bfa8",
+      "status": 200
+    },
+    {
+      "backoff": null,
+      "count": 100,
+      "endpoint": "questions",
+      "params": {
+        "fromdate": 1577836800,
+        "order": "desc",
+        "page": 8,
+        "pagesize": 100,
+        "sort": "creation",
+        "tagged": "seo",
+        "todate": 1767225599
+      },
+      "quota": 291,
+      "response_sha256": "5a8de7fcef7531c553841db2a3beae80caa42a835ea2d7cbf28ebde149805c74",
+      "status": 200
+    },
+    {
+      "backoff": null,
+      "count": 100,
+      "endpoint": "questions",
+      "params": {
+        "fromdate": 1577836800,
+        "order": "desc",
+        "page": 9,
+        "pagesize": 100,
+        "sort": "creation",
+        "tagged": "seo",
+        "todate": 1767225599
+      },
+      "quota": 289,
+      "response_sha256": "c68dfbc827de51599485393ac62de603c47455b26edb5a70e15365eb18a0bd78",
+      "status": 200
+    },
+    {
+      "backoff": null,
+      "count": 50,
+      "endpoint": "answers",
+      "params": {
+        "filter": "withbody",
+        "pagesize": 100
+      },
+      "quota": 289,
+      "response_sha256": "67a70be9f608ab8553b76626f0a6c05b675beb45cc143921e1d56123f6913c10",
+      "status": 200
+    },
+    {
+      "backoff": null,
+      "count": 50,
+      "endpoint": "answers",
+      "params": {
+        "filter": "withbody",
+        "pagesize": 100
+      },
+      "quota": 287,
+      "response_sha256": "87bf1ab37f440fda7116ff89860569009022ab1c9851e7038783366aca906d53",
+      "status": 200
+    },
+    {
+      "backoff": null,
+      "count": 15,
+      "endpoint": "answers",
+      "params": {
+        "filter": "withbody",
+        "pagesize": 100
+      },
+      "quota": 287,
+      "response_sha256": "7cd42d95df8fb734e74ceec56544204e8f22ef193d4004ecc7e8017469229bb3",
+      "status": 200
+    }
+  ],
+  "retrieved_utc": "2026-12-10T19:15:55.920309+00:00",
+  "scoring_started": false,
+  "sources": [
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/148324",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a148324",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q148321",
+      "question_url": "https://webmasters.stackexchange.com/questions/148321/wrong-content-in-google-search-seo"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/148273",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a148273",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q148270",
+      "question_url": "https://webmasters.stackexchange.com/questions/148270/google-crawling-excessive-url-on-my-website"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/146604",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a146604",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q146598",
+      "question_url": "https://webmasters.stackexchange.com/questions/146598/is-one-long-post-better-for-seo-or-multiple-parts-posts"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/146494",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a146494",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q146493",
+      "question_url": "https://webmasters.stackexchange.com/questions/146493/google-search-console-unable-to-validate-legitimate-redirects-in-pages-with-r"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/146339",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a146339",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q146336",
+      "question_url": "https://webmasters.stackexchange.com/questions/146336/product-schema-ranks-lower-on-google"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/146315",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a146315",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q146307",
+      "question_url": "https://webmasters.stackexchange.com/questions/146307/302-redirects-for-synonyms"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/146551",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a146551",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q146299",
+      "question_url": "https://webmasters.stackexchange.com/questions/146299/how-to-prevent-duplicate-content-penalty-from-google-when-subject-title-differ"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/146189",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a146189",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q146188",
+      "question_url": "https://webmasters.stackexchange.com/questions/146188/can-i-list-multiple-user-agents-for-a-same-set-of-robots-txt-rules"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/146168",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a146168",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q146162",
+      "question_url": "https://webmasters.stackexchange.com/questions/146162/use-canonical-or-exact-url-in-hreflang-links"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/146090",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a146090",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q146081",
+      "question_url": "https://webmasters.stackexchange.com/questions/146081/two-different-meta-descriptions-are-showing-for-single-post-need-help"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/146056",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a146056",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q146055",
+      "question_url": "https://webmasters.stackexchange.com/questions/146055/what-hidden-content-can-google-accept"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/145915",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a145915",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q145903",
+      "question_url": "https://webmasters.stackexchange.com/questions/145903/what-strategy-would-you-recommend-for-a-web-page-with-300-reviews"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/145898",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a145898",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q145896",
+      "question_url": "https://webmasters.stackexchange.com/questions/145896/how-to-handle-query-strings-within-a-url-from-an-seo-standpoint"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/145837",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a145837",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q145831",
+      "question_url": "https://webmasters.stackexchange.com/questions/145831/is-it-a-good-idea-to-replace-part-of-the-h1-with-an-image-via-a-pseudo-element"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/145859",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a145859",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q145820",
+      "question_url": "https://webmasters.stackexchange.com/questions/145820/gsc-shows-that-there-many-urls-are-crawled-currently-not-indexed-i-checked"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/145644",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a145644",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q145641",
+      "question_url": "https://webmasters.stackexchange.com/questions/145641/why-is-google-indexing-both-versions-of-my-wordpress-urls-with-and-without-trai"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/145503",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a145503",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q145501",
+      "question_url": "https://webmasters.stackexchange.com/questions/145501/what-google-indexes-sitemap-table-of-contents-page-or-other"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/145384",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a145384",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q145383",
+      "question_url": "https://webmasters.stackexchange.com/questions/145383/how-does-the-browser-know-when-an-element-is-fully-rendered"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/145378",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a145378",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q145377",
+      "question_url": "https://webmasters.stackexchange.com/questions/145377/how-to-monitor-just-specific-type-of-urls-in-google-analytics-4"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/145560",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a145560",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q145362",
+      "question_url": "https://webmasters.stackexchange.com/questions/145362/condensing-size-for-language-variations-while-remaining-good-with-seo"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/145339",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a145339",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q145338",
+      "question_url": "https://webmasters.stackexchange.com/questions/145338/why-is-my-largest-contentful-paint-lcp-score-higher-than-my-speed-index-si-s"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/145347",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a145347",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q145332",
+      "question_url": "https://webmasters.stackexchange.com/questions/145332/best-practices-for-allowing-analytics-access-for-third-party-seo-sem-vendors"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/145141",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a145141",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q145123",
+      "question_url": "https://webmasters.stackexchange.com/questions/145123/how-to-handle-subtagline-on-landing-page-above-the-fold-for-mobile-without-ge"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/144979",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a144979",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q144977",
+      "question_url": "https://webmasters.stackexchange.com/questions/144977/seo-friendly-legacy-ssr-vs-using-spa-frameworks"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/144901",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a144901",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q144896",
+      "question_url": "https://webmasters.stackexchange.com/questions/144896/tell-gsc-my-site-has-moved-before-or-after-upgrade"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/144825",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a144825",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q144820",
+      "question_url": "https://webmasters.stackexchange.com/questions/144820/duplicate-content-concern-when-moving-from-free-wordpress-site-to-custom-domain"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/144829",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a144829",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q144802",
+      "question_url": "https://webmasters.stackexchange.com/questions/144802/seo-does-redirect-using-status-200-provide-accurate-signals-to-google"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/144630",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a144630",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q144629",
+      "question_url": "https://webmasters.stackexchange.com/questions/144629/deepl-translated-content-publish-before-or-after-having-it-proofread-by-a-nativ"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/144610",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a144610",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q144609",
+      "question_url": "https://webmasters.stackexchange.com/questions/144609/is-it-good-seo-to-meta-refresh-javascript-an-error-page-to-my-homepage"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/144480",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a144480",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q144479",
+      "question_url": "https://webmasters.stackexchange.com/questions/144479/does-deleting-domain-and-removing-property-from-google-search-console-remove-a-w"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/144350",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a144350",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q144349",
+      "question_url": "https://webmasters.stackexchange.com/questions/144349/will-google-frown-if-i-create-sites-to-create-backlinks"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/144335",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a144335",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q144327",
+      "question_url": "https://webmasters.stackexchange.com/questions/144327/google-search-console-my-indexed-and-not-indexed-pages-have-flipped-i-now"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/144270",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a144270",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q144232",
+      "question_url": "https://webmasters.stackexchange.com/questions/144232/duplicate-url-301-redirection-why-not-308"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/144216",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a144216",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q144209",
+      "question_url": "https://webmasters.stackexchange.com/questions/144209/shall-i-use-noindex-for-my-redirected-pages"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/144156",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a144156",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q144152",
+      "question_url": "https://webmasters.stackexchange.com/questions/144152/does-dropdown-navigational-menu-in-smaller-screen-crawlable-by-search-bots"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/144076",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a144076",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q144075",
+      "question_url": "https://webmasters.stackexchange.com/questions/144075/robot-txt-commands-and-re-indexing"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/144056",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a144056",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q144050",
+      "question_url": "https://webmasters.stackexchange.com/questions/144050/more-accurate-indexing"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/144007",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a144007",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q144005",
+      "question_url": "https://webmasters.stackexchange.com/questions/144005/are-dates-in-urls-going-to-cause-seo-problems-if-so-how-can-users-share-urls-w"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/143994",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a143994",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q143991",
+      "question_url": "https://webmasters.stackexchange.com/questions/143991/need-advice-on-seo-multiple-h1-tags"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/143900",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a143900",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q143895",
+      "question_url": "https://webmasters.stackexchange.com/questions/143895/should-pages-with-301-redirects-ever-be-deleted"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/143833",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a143833",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q143830",
+      "question_url": "https://webmasters.stackexchange.com/questions/143830/since-there-is-no-h-title-on-the-website-consisting-of-images-is-it-possible-to"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/143957",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a143957",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q143809",
+      "question_url": "https://webmasters.stackexchange.com/questions/143809/google-indexed-the-redirection-link-of-my-website"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/143789",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a143789",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q143778",
+      "question_url": "https://webmasters.stackexchange.com/questions/143778/how-to-remove-the-wildcard-subdomain-on-apache-to-prevent-google-from-indexing-s"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/143701",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a143701",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q143700",
+      "question_url": "https://webmasters.stackexchange.com/questions/143700/can-non-inclusive-language-cause-deindexing"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/143667",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a143667",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q143666",
+      "question_url": "https://webmasters.stackexchange.com/questions/143666/is-it-possible-to-make-your-website-to-be-searchable-with-specific-keywords"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/143674",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a143674",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q143663",
+      "question_url": "https://webmasters.stackexchange.com/questions/143663/should-the-meta-description-of-the-html-page-be-started-from-this-page-is-about"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/143648",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a143648",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q143647",
+      "question_url": "https://webmasters.stackexchange.com/questions/143647/are-links-like-rooms-6-30-one-bedroom-suite-bad-for-seo"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/143696",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a143696",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q143616",
+      "question_url": "https://webmasters.stackexchange.com/questions/143616/incorrect-rendering-of-site-name-under-google-videos"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/143464",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a143464",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q143463",
+      "question_url": "https://webmasters.stackexchange.com/questions/143463/how-can-i-add-alternate-tags-to-my-multilingual-site-in-hugo"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/143472",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a143472",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q143434",
+      "question_url": "https://webmasters.stackexchange.com/questions/143434/seo-process-for-new-wordpress-site-after-upgrading-from-old-html-site"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/143318",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a143318",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q143317",
+      "question_url": "https://webmasters.stackexchange.com/questions/143317/clicks-into-site-dropped-precipitously-after-internationalizing-canonical-url"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/143200",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a143200",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q143198",
+      "question_url": "https://webmasters.stackexchange.com/questions/143198/page-indexing-page-with-redirect-to-google-search-console"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/143150",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a143150",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q143147",
+      "question_url": "https://webmasters.stackexchange.com/questions/143147/best-seo-practices-for-for-multi-page-articles"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/143098",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a143098",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q143096",
+      "question_url": "https://webmasters.stackexchange.com/questions/143096/how-do-i-get-keywords-to-show-up-in-a-vue-website"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/143038",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a143038",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q143036",
+      "question_url": "https://webmasters.stackexchange.com/questions/143036/why-is-google-is-crawling-unsupported-languages"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/142976",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a142976",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q142967",
+      "question_url": "https://webmasters.stackexchange.com/questions/142967/tracking-links-going-to-404-pages"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/143035",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a143035",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q142875",
+      "question_url": "https://webmasters.stackexchange.com/questions/142875/validation-of-canonical-links-not-working-in-google-search-console"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/142776",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a142776",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q142775",
+      "question_url": "https://webmasters.stackexchange.com/questions/142775/how-to-handle-password-protected-page"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/142734",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a142734",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q142720",
+      "question_url": "https://webmasters.stackexchange.com/questions/142720/adding-ga4-using-tag-manager-causes-performance-issue"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/142701",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a142701",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q142689",
+      "question_url": "https://webmasters.stackexchange.com/questions/142689/how-to-best-position-the-keyword-combination-keyword-near-me-for-local-seo-a"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/142564",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a142564",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q142554",
+      "question_url": "https://webmasters.stackexchange.com/questions/142554/bing-and-duckduckgo-have-suddenly-stopped-indexing-my-website"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/142744",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a142744",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q142448",
+      "question_url": "https://webmasters.stackexchange.com/questions/142448/what-is-the-impact-on-seo-if-a-blog-post-has-both-a-published-date-and-a-last-up"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/142439",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a142439",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q142432",
+      "question_url": "https://webmasters.stackexchange.com/questions/142432/the-favicon-is-not-appearing-in-the-search-results-of-bing-and-google"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/142398",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a142398",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q142393",
+      "question_url": "https://webmasters.stackexchange.com/questions/142393/how-to-use-mod-rewrite-for-seo-friendly-get-params"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/142383",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a142383",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q142381",
+      "question_url": "https://webmasters.stackexchange.com/questions/142381/for-product-comparison-page-what-will-be-the-ideal-url-structure-in-terms-of-seo"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/142362",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a142362",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q142360",
+      "question_url": "https://webmasters.stackexchange.com/questions/142360/why-does-google-keep-deleting-urls-from-https-in-search-console"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/142222",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a142222",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q142221",
+      "question_url": "https://webmasters.stackexchange.com/questions/142221/how-can-i-get-google-to-rank-some-pages-on-my-website-higher-than-other-pages-on"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/142187",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a142187",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q142182",
+      "question_url": "https://webmasters.stackexchange.com/questions/142182/how-to-make-dynamic-website-seo-friendly"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/142120",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a142120",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q142109",
+      "question_url": "https://webmasters.stackexchange.com/questions/142109/can-a-sitemap-contain-urls-that-have-noindex-meta-tag"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141955",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141955",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141949",
+      "question_url": "https://webmasters.stackexchange.com/questions/141949/updating-the-wordpress-published-date"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141917",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141917",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141914",
+      "question_url": "https://webmasters.stackexchange.com/questions/141914/if-both-article-page-and-pdf-file-have-the-same-content-will-it-cause-seo-probl"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141909",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141909",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141907",
+      "question_url": "https://webmasters.stackexchange.com/questions/141907/yandex-ranking-leak-which-specific-ranking-signal-should-be-a-focus"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/142019",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a142019",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141856",
+      "question_url": "https://webmasters.stackexchange.com/questions/141856/can-randomly-generated-web-page-content-lead-to-search-engine-penalties"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141797",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141797",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141792",
+      "question_url": "https://webmasters.stackexchange.com/questions/141792/home-page-redirection-due-to-multiple-language-versions"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141724",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141724",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141712",
+      "question_url": "https://webmasters.stackexchange.com/questions/141712/how-do-i-correctly-use-h2-tags-given-that-google-says-to-not-overuse-them"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141738",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141738",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141697",
+      "question_url": "https://webmasters.stackexchange.com/questions/141697/can-a-banner-advertisement-make-my-site-be-marked-as-spam"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141699",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141699",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141694",
+      "question_url": "https://webmasters.stackexchange.com/questions/141694/how-did-google-crawler-view-my-password-protected-pages"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141634",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141634",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141632",
+      "question_url": "https://webmasters.stackexchange.com/questions/141632/canonical-copy-showing-way-above-the-original-in-search-results"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141608",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141608",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141607",
+      "question_url": "https://webmasters.stackexchange.com/questions/141607/301-redirects-seo"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141642",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141642",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141579",
+      "question_url": "https://webmasters.stackexchange.com/questions/141579/page-with-redirect-issue-for-index-document"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/142723",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a142723",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141564",
+      "question_url": "https://webmasters.stackexchange.com/questions/141564/seo-effect-for-blocking-entire-site-for-a-country-and-allowing-only-one-page"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141556",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141556",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141555",
+      "question_url": "https://webmasters.stackexchange.com/questions/141555/best-way-to-handle-link-for-login-protected-pages"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141443",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141443",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141440",
+      "question_url": "https://webmasters.stackexchange.com/questions/141440/seo-friendly-url-for-items-which-belongs-to-multiple-categories"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141419",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141419",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141408",
+      "question_url": "https://webmasters.stackexchange.com/questions/141408/how-to-remove-spam-url-from-google-search-console"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141299",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141299",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141294",
+      "question_url": "https://webmasters.stackexchange.com/questions/141294/if-articlepublished-time-and-articlemodified-time-have-the-same-dates-should"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141286",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141286",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141285",
+      "question_url": "https://webmasters.stackexchange.com/questions/141285/errant-urls-from-an-acquired-site"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141259",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141259",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141256",
+      "question_url": "https://webmasters.stackexchange.com/questions/141256/do-article-pages-need-to-have-an-rss-feed-page"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141206",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141206",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141205",
+      "question_url": "https://webmasters.stackexchange.com/questions/141205/seo-changing-product-name-and-domain-name-to-be-found-when-searching-for-the-ol"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141202",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141202",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141194",
+      "question_url": "https://webmasters.stackexchange.com/questions/141194/my-website-301-response-crawl-requests-has-risen-10-times"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141187",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141187",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141186",
+      "question_url": "https://webmasters.stackexchange.com/questions/141186/is-react-based-website-is-search-engine-friendly"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141144",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141144",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141127",
+      "question_url": "https://webmasters.stackexchange.com/questions/141127/would-changing-my-webpages-html-content-only-partially-affect-my-seo"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141111",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141111",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141100",
+      "question_url": "https://webmasters.stackexchange.com/questions/141100/what-actually-happen-when-you-repost-content-on-different-platforms"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141081",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141081",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141080",
+      "question_url": "https://webmasters.stackexchange.com/questions/141080/how-should-i-add-a-hreflang-to-the-existing-website"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141049",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141049",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141045",
+      "question_url": "https://webmasters.stackexchange.com/questions/141045/two-links-to-same-page-in-homepage"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141042",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141042",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q141041",
+      "question_url": "https://webmasters.stackexchange.com/questions/141041/i-changed-the-domain-name-will-my-articles-pass-as-duplicates"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141010",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141010",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140991",
+      "question_url": "https://webmasters.stackexchange.com/questions/140991/should-i-use-en-or-en-us-when-using-hreflang"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141007",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141007",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140988",
+      "question_url": "https://webmasters.stackexchange.com/questions/140988/302-or-301-redirect-for-this-scenario"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140950",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140950",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140945",
+      "question_url": "https://webmasters.stackexchange.com/questions/140945/do-canonicals-actually-negate-seo-impact-of-a-google-optimize-redirect-test"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140978",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140978",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140939",
+      "question_url": "https://webmasters.stackexchange.com/questions/140939/is-disallowing-all-useragents-sufficient-to-keep-a-site-from-being-crawled-by-se"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141014",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141014",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140896",
+      "question_url": "https://webmasters.stackexchange.com/questions/140896/how-to-remove-dots-in-the-site-description"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140875",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140875",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140869",
+      "question_url": "https://webmasters.stackexchange.com/questions/140869/having-city-specific-pages-with-same-content-bad-for-seo"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140874",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140874",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140846",
+      "question_url": "https://webmasters.stackexchange.com/questions/140846/is-duplicative-responsive-text-dilutive-to-seo"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140827",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140827",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140826",
+      "question_url": "https://webmasters.stackexchange.com/questions/140826/will-changing-urls-with-htaccess-impact-my-seo-negatively"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140809",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140809",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140808",
+      "question_url": "https://webmasters.stackexchange.com/questions/140808/seo-monthly-time-investment"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140716",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140716",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140714",
+      "question_url": "https://webmasters.stackexchange.com/questions/140714/how-to-detect-whether-a-hidden-content-will-cause-a-penalty-from-google-or-not"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140689",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140689",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140685",
+      "question_url": "https://webmasters.stackexchange.com/questions/140685/is-it-true-that-google-wont-index-my-site-if-i-do-not-use-a-fqdn"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140696",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140696",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140679",
+      "question_url": "https://webmasters.stackexchange.com/questions/140679/if-i-link-some-specific-words-on-my-website-to-wikipedia-will-it-increase-site-s"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140673",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140673",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140669",
+      "question_url": "https://webmasters.stackexchange.com/questions/140669/google-crawl-404-issue-for-different-links"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140654",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140654",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140652",
+      "question_url": "https://webmasters.stackexchange.com/questions/140652/does-using-web-analytics-tools-other-than-google-analytics-put-my-sites-at-a-dis"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140626",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140626",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140620",
+      "question_url": "https://webmasters.stackexchange.com/questions/140620/first-website-and-losing-hope-with-htaccess-and-regex-i-want-to-manipulate-mul"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140589",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140589",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140579",
+      "question_url": "https://webmasters.stackexchange.com/questions/140579/how-much-impact-do-css-pseudo-elements-as-overlays-that-cover-the-whole-page-on"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140756",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140756",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140570",
+      "question_url": "https://webmasters.stackexchange.com/questions/140570/google-thinks-my-webpage-has-a-video-when-it-doesnt-since-june-2022"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140590",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140590",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140553",
+      "question_url": "https://webmasters.stackexchange.com/questions/140553/use-of-canonical-tag-on-website-with-different-language-versions-and-separate-mo"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141055",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141055",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140517",
+      "question_url": "https://webmasters.stackexchange.com/questions/140517/what-is-the-impact-of-using-edge-workers-to-serve-static-versions-of-a-dynamic-a"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140525",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140525",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140514",
+      "question_url": "https://webmasters.stackexchange.com/questions/140514/html-markup-in-faq-structured-data"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140759",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140759",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140473",
+      "question_url": "https://webmasters.stackexchange.com/questions/140473/is-there-any-problem-with-circular-permanent-redirects"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140457",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140457",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140456",
+      "question_url": "https://webmasters.stackexchange.com/questions/140456/best-seo-sensible-way-of-forwarding-user-when-clicking-an-rel-shortlink"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140401",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140401",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140392",
+      "question_url": "https://webmasters.stackexchange.com/questions/140392/citing-or-embedding-a-summary-of-a-movie-review-from-another-website-on-my-blog"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140364",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140364",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140330",
+      "question_url": "https://webmasters.stackexchange.com/questions/140330/how-to-configure-robots-txt-to-disallow-any-url-file-directory-with-a-certain-wo"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/141051",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a141051",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140323",
+      "question_url": "https://webmasters.stackexchange.com/questions/140323/do-i-have-too-many-pages-with-canvas-svg-tags-on-them"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140336",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140336",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140246",
+      "question_url": "https://webmasters.stackexchange.com/questions/140246/page-load-speed-vs-requests"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140243",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140243",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140242",
+      "question_url": "https://webmasters.stackexchange.com/questions/140242/shopping-page-in-search-query"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140181",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140181",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140178",
+      "question_url": "https://webmasters.stackexchange.com/questions/140178/how-to-make-my-percent-encoded-url-work-with-the-google-rich-results-test-withou"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140071",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140071",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140066",
+      "question_url": "https://webmasters.stackexchange.com/questions/140066/both-my-http-and-https-version-of-website-are-available-in-google-search-console"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140040",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140040",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q140038",
+      "question_url": "https://webmasters.stackexchange.com/questions/140038/will-googlebot-click-on-tab-navigation-buttons-and-index-links"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139996",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139996",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139992",
+      "question_url": "https://webmasters.stackexchange.com/questions/139992/how-does-seo-tool-semrush-gets-the-traffic-and-ranked-keywords-report-of-any-web"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139971",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139971",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139969",
+      "question_url": "https://webmasters.stackexchange.com/questions/139969/creating-a-multilingual-page-or-two-different-versions-of-a-page"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139962",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139962",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139954",
+      "question_url": "https://webmasters.stackexchange.com/questions/139954/why-is-google-console-showing-url-as-anchor-text-instead-of-actual-anchor-text"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139956",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139956",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139953",
+      "question_url": "https://webmasters.stackexchange.com/questions/139953/other-text-tags-p-a-etc-before-h1-tag"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139964",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139964",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139948",
+      "question_url": "https://webmasters.stackexchange.com/questions/139948/recreating-content-for-404-backlinks"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139894",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139894",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139891",
+      "question_url": "https://webmasters.stackexchange.com/questions/139891/index-content-if-there-are-external-duplicates"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139885",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139885",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139879",
+      "question_url": "https://webmasters.stackexchange.com/questions/139879/finding-links-without-descriptive-text"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/140974",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a140974",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139813",
+      "question_url": "https://webmasters.stackexchange.com/questions/139813/301-or-302-redirect-for-regularly-changing-subsites"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139801",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139801",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139800",
+      "question_url": "https://webmasters.stackexchange.com/questions/139800/official-list-for-pagemap-dataobject-tags-and-values-for-rich-snippets"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139777",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139777",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139774",
+      "question_url": "https://webmasters.stackexchange.com/questions/139774/is-it-ok-for-seo-to-make-content-available-via-ajax-when-users-click-but-also-t"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139776",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139776",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139773",
+      "question_url": "https://webmasters.stackexchange.com/questions/139773/how-to-best-create-urls-for-google-and-other-search-engines-using-query-paramet"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139778",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139778",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139744",
+      "question_url": "https://webmasters.stackexchange.com/questions/139744/is-it-a-problem-if-site-and-domain-name-includes-hub"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139738",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139738",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139730",
+      "question_url": "https://webmasters.stackexchange.com/questions/139730/do-frameworks-like-vue-js-or-react-js-cause-seo-problems"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139749",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139749",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139714",
+      "question_url": "https://webmasters.stackexchange.com/questions/139714/which-has-better-seo-for-a-large-amount-of-similar-products-shorter-or-longer-p"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139654",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139654",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139648",
+      "question_url": "https://webmasters.stackexchange.com/questions/139648/does-googlebot-index-closed-html-details-element"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139612",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139612",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139610",
+      "question_url": "https://webmasters.stackexchange.com/questions/139610/using-a-redirect-link-in-rel-canonical-link-tag-bad-for-seo"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139571",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139571",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139565",
+      "question_url": "https://webmasters.stackexchange.com/questions/139565/can-google-index-page-that-is-login-required-and-redirects-to-login-page"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139525",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139525",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139522",
+      "question_url": "https://webmasters.stackexchange.com/questions/139522/site-doesnt-appear-for-a-specific-keyword-does-contain-keyword-is-indexed-is"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139505",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139505",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139503",
+      "question_url": "https://webmasters.stackexchange.com/questions/139503/why-is-google-indexing-my-robots-txt-file"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139390",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139390",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139388",
+      "question_url": "https://webmasters.stackexchange.com/questions/139388/getting-robots-txt-not-found-404-error-on-google-search-console"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139379",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139379",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139378",
+      "question_url": "https://webmasters.stackexchange.com/questions/139378/is-it-possible-to-redirect-cloudflares-pages-url-to-the-main-domain-from-someu"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139681",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139681",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139354",
+      "question_url": "https://webmasters.stackexchange.com/questions/139354/lighthouse-seo-score-does-not-improve-when-sitemap-xml-is-expanded"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139367",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139367",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139353",
+      "question_url": "https://webmasters.stackexchange.com/questions/139353/seo-friendly-duplicated-decorative-text"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139344",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139344",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139335",
+      "question_url": "https://webmasters.stackexchange.com/questions/139335/lighthouse-in-chrome-vs-pagespeed-insights-and-core-web-vital-metrics"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139357",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139357",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139330",
+      "question_url": "https://webmasters.stackexchange.com/questions/139330/should-canonical-links-for-pagination-include-the-page-number-or-are-they-not-n"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139682",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139682",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139287",
+      "question_url": "https://webmasters.stackexchange.com/questions/139287/temporary-domain-for-new-version-of-a-website"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139255",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139255",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139251",
+      "question_url": "https://webmasters.stackexchange.com/questions/139251/preventing-cannibalisation-across-content-mentioning-same-keywords-through-hyper"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139181",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139181",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139138",
+      "question_url": "https://webmasters.stackexchange.com/questions/139138/should-i-have-separate-sitemaps-for-each-brand-client-under-the-same-domain"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139128",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139128",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139127",
+      "question_url": "https://webmasters.stackexchange.com/questions/139127/best-practice-of-redirects-of-tempory-pages-joboffers"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139168",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139168",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139109",
+      "question_url": "https://webmasters.stackexchange.com/questions/139109/pagination-google-is-indexing-pages-that-do-not-exist-by-adding-pagination-para"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139041",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139041",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139039",
+      "question_url": "https://webmasters.stackexchange.com/questions/139039/does-using-github-pages-affect-your-seo"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139011",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139011",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q139009",
+      "question_url": "https://webmasters.stackexchange.com/questions/139009/302-response-code-isnt-causing-redirect"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/138979",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a138979",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q138977",
+      "question_url": "https://webmasters.stackexchange.com/questions/138977/use-noindex-for-url-with-parameters"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/138925",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a138925",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q138893",
+      "question_url": "https://webmasters.stackexchange.com/questions/138893/having-multiple-keywords-separated-by-comma-in-the-title-of-the-page"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139652",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139652",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q138722",
+      "question_url": "https://webmasters.stackexchange.com/questions/138722/in-a-client-side-rendered-app-some-pages-are-successfully-crawled-by-googlebot"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/138685",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a138685",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q138676",
+      "question_url": "https://webmasters.stackexchange.com/questions/138676/url-to-only-redirect-to-language-specific-urls-using-http-accept-language"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/138608",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a138608",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q138605",
+      "question_url": "https://webmasters.stackexchange.com/questions/138605/tk-domain-name-seo-effect"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/138723",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a138723",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q138490",
+      "question_url": "https://webmasters.stackexchange.com/questions/138490/cannot-upload-sitemap-from-other-domain-in-google-search-console"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/138487",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a138487",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q138486",
+      "question_url": "https://webmasters.stackexchange.com/questions/138486/seo-semrush-1-page-needs-more-than-3-clicks-to-be-reached-for-my-home-page"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/138389",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a138389",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q138378",
+      "question_url": "https://webmasters.stackexchange.com/questions/138378/does-linking-articles-from-the-homepage-help-their-seo"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/139822",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a139822",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q138347",
+      "question_url": "https://webmasters.stackexchange.com/questions/138347/how-to-make-markdown-files-in-git-repositories-indexable-by-search-engines"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/138312",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a138312",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q138255",
+      "question_url": "https://webmasters.stackexchange.com/questions/138255/how-can-google-search-console-traffic-google-analytics-traffic"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/138268",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a138268",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q138250",
+      "question_url": "https://webmasters.stackexchange.com/questions/138250/correct-use-of-canonical-tag-in-two-shops"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/138234",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a138234",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q138230",
+      "question_url": "https://webmasters.stackexchange.com/questions/138230/do-crawlers-bots-treat-the-normal-url-and-the-uri-encoded-uri-as-the-same-for-pa"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/138220",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a138220",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q138210",
+      "question_url": "https://webmasters.stackexchange.com/questions/138210/core-web-vitals-lcp-is-being-recounted-on-element-outside-viewport"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/138203",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a138203",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q138198",
+      "question_url": "https://webmasters.stackexchange.com/questions/138198/would-text-references-to-unsafe-http-urls-negatively-affect-seo"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/138200",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a138200",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q138163",
+      "question_url": "https://webmasters.stackexchange.com/questions/138163/what-proportion-of-a-page-should-minimally-be-in-a-given-language-to-warrant-the"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/138147",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a138147",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q138136",
+      "question_url": "https://webmasters.stackexchange.com/questions/138136/do-i-need-hreflang-or-rel-for-translations-in-different-domains"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/138130",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a138130",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q138129",
+      "question_url": "https://webmasters.stackexchange.com/questions/138129/google-search-console-sitemap-errors-in-redirects"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/138096",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a138096",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q138068",
+      "question_url": "https://webmasters.stackexchange.com/questions/138068/should-i-change-my-javascript-api-calls-to-a-backend-rendering-system"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/138057",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a138057",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q138017",
+      "question_url": "https://webmasters.stackexchange.com/questions/138017/should-we-skip-extra-scripts-trackers-crm-when-page-is-crawled-by-a-bot"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/138009",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a138009",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q137989",
+      "question_url": "https://webmasters.stackexchange.com/questions/137989/why-is-google-search-console-misreading-my-urls-and-sitemap-xml"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/137992",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a137992",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q137971",
+      "question_url": "https://webmasters.stackexchange.com/questions/137971/does-html-document-style-affect-seo"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/137877",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a137877",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q137874",
+      "question_url": "https://webmasters.stackexchange.com/questions/137874/should-i-statically-generate-an-internal-search-result-page-rather-than-rely-on"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/137832",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a137832",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q137828",
+      "question_url": "https://webmasters.stackexchange.com/questions/137828/why-did-google-search-console-only-discover-one-url-in-my-sitemap"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/137825",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a137825",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q137821",
+      "question_url": "https://webmasters.stackexchange.com/questions/137821/should-i-break-down-my-long-list-into-several-pages"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/137772",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a137772",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q137739",
+      "question_url": "https://webmasters.stackexchange.com/questions/137739/how-json-works-in-html-script-tag-regarding-seo-search-availability"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/137724",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a137724",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q137710",
+      "question_url": "https://webmasters.stackexchange.com/questions/137710/which-is-more-important-in-terms-of-seo-ttfb-or-page-fully-loaded-speed"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/137705",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a137705",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q137670",
+      "question_url": "https://webmasters.stackexchange.com/questions/137670/can-i-compete-with-20-domain-authority-in-a-high-paid-niche"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/137628",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a137628",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q137623",
+      "question_url": "https://webmasters.stackexchange.com/questions/137623/how-to-prevent-url-variations-from-being-indexed-by-google"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/137588",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a137588",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q137585",
+      "question_url": "https://webmasters.stackexchange.com/questions/137585/if-i-direct-my-website-pages-via-javascript-not-links-will-my-pages-become-or"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/137562",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a137562",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q137561",
+      "question_url": "https://webmasters.stackexchange.com/questions/137561/should-include-very-similar-pages-in-sitemap-xml"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/137551",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a137551",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q137546",
+      "question_url": "https://webmasters.stackexchange.com/questions/137546/how-would-google-know-which-topics-that-dont-have-overlapping-keywords-are-rela"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/137509",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a137509",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q137492",
+      "question_url": "https://webmasters.stackexchange.com/questions/137492/should-i-exclude-countries-with-poor-page-speed-to-prevent-google-pagespeed-insi"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/137491",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a137491",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q137489",
+      "question_url": "https://webmasters.stackexchange.com/questions/137489/i-am-having-an-issue-with-structured-data-from-one-blog-post-showing-up-on-other"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/137485",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a137485",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q137481",
+      "question_url": "https://webmasters.stackexchange.com/questions/137481/how-do-google-and-yahoo-fetch-content-for-pages-behind-a-paywall-or-registration"
+    },
+    {
+      "answer_url": "https://webmasters.stackexchange.com/a/137451",
+      "changes": "HTML decoded, normalized answer text capped 1600 characters; title capped 400",
+      "document_id": "a137451",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "query_id": "q137442",
+      "question_url": "https://webmasters.stackexchange.com/questions/137442/how-to-improve-cls-chrome-lighthouse-shows-green-but-gsc-shows-red"
+    }
+  ]
+}
