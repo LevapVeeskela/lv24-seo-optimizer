@@ -1,0 +1,52 @@
+"""Fixed synthetic paired cluster interval diagnostic; no production changes."""
+import hashlib
+import json
+import math
+import random
+import statistics
+import sys
+from pathlib import Path
+from lv24_seo.analysis import experiments
+
+def run(protocol_path):
+    raw = protocol_path.read_bytes()
+    p = json.loads(raw)
+    rng = random.Random(p["seed"])
+    summaries = []
+    for count in p["cluster_counts"]:
+        for scenario in p["scenarios"]:
+            for effect in p["true_effects"]:
+                totals = {m: {"covered": 0, "above": 0, "below": 0, "widths": []} for m in p["methods"]}
+                for _ in range(p["repeats"]):
+                    common = rng.gauss(0, scenario["global_sd"])
+                    clusters = []
+                    for _ in range(count):
+                        shock = rng.gauss(0, scenario["cluster_sd"])
+                        clusters.append([effect + common + shock + rng.gauss(0, p["unit_sd"]) for _ in range(p["pairs_per_cluster"])])
+                    values = [x for cluster in clusters for x in cluster]
+                    means = [statistics.mean(cluster) for cluster in clusters]
+                    center = statistics.mean(means)
+                    half = p["t_critical_975"][str(count - 1)] * statistics.stdev(means) / math.sqrt(count)
+                    for method, (lo, hi) in zip(p["methods"], (experiments._interval(values), (center-half, center+half)), strict=True):
+                        row = totals[method]
+                        row["covered"] += lo <= effect <= hi
+                        row["above"] += lo >= p["practical_mde"]
+                        row["below"] += hi < p["practical_mde"]
+                        row["widths"].append(hi-lo)
+                for method, row in totals.items():
+                    summaries.append({"clusters":count,"pairs":count*p["pairs_per_cluster"],
+                        "scenario":scenario["name"],"true_effect":effect,"method":method,
+                        "repeats":p["repeats"],"covered":row["covered"],"coverage":row["covered"]/p["repeats"],
+                        "lower_ge_mde":row["above"],"upper_lt_mde":row["below"],"mean_width":statistics.mean(row["widths"])})
+    return {"profile":p["profile"],"protocol_sha256":hashlib.sha256(raw.replace(b"\r\n",b"\n")).hexdigest(),
+        "experiment_module_sha256":hashlib.sha256(Path(experiments.__file__).read_bytes().replace(b"\r\n",b"\n")).hexdigest(),
+        "source_commit":"bd1be3f1be5ab1b92de4b9e33d6b2a6a0b338497","summary":summaries,
+        "limitations":p["notes"],"promotion_authorized":False}
+
+if __name__ == "__main__":
+    result=run(Path(sys.argv[1]))
+    with Path(sys.argv[2]).open("x",encoding="utf-8",newline="\n") as f:
+        json.dump(result,f,indent=2,sort_keys=True)
+        f.write("\n")
+    for r in result["summary"]:
+        print(r["clusters"],r["scenario"],r["true_effect"],r["method"],r["covered"],r["lower_ge_mde"],round(r["mean_width"],3))

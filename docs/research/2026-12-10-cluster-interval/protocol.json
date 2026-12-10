@@ -1,0 +1,49 @@
+{
+  "profile": "paired_cluster_interval_diagnostic_v1",
+  "seed": 2026121029,
+  "repeats": 250,
+  "pairs_per_cluster": 5,
+  "cluster_counts": [
+    4,
+    10
+  ],
+  "true_effects": [
+    0,
+    5
+  ],
+  "practical_mde": 2,
+  "unit_sd": 4,
+  "scenarios": [
+    {
+      "name": "independent",
+      "cluster_sd": 0,
+      "global_sd": 0
+    },
+    {
+      "name": "within_cluster",
+      "cluster_sd": 3,
+      "global_sd": 0
+    },
+    {
+      "name": "global_shock",
+      "cluster_sd": 3,
+      "global_sd": 3
+    }
+  ],
+  "methods": [
+    "existing_pair_percentile_bootstrap",
+    "equal_cluster_mean_student_t"
+  ],
+  "t_critical_975": {
+    "3": 3.182446305,
+    "9": 2.262157163
+  },
+  "metrics": [
+    "coverage",
+    "lower_ge_mde",
+    "upper_lt_mde",
+    "mean_width"
+  ],
+  "promotion": false,
+  "notes": "Equal-size independent Gaussian clusters under first two regimes; global shock intentionally violates independence. Same draws per method. No tuning or full verdict claims; synthetic diagnostic only."
+}
