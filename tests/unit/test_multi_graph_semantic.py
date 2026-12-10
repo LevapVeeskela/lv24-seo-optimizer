@@ -273,3 +273,100 @@ def test_ann_cli_explicit_and_no_hybrid(cached_graphs):
     assert p["data"]["ann"]["approximate"] and p["data"]["ann"]["exact_scores"] == 10
     assert runner.invoke(app, [*argv, "--hybrid"]).exit_code == 2
     assert len(calls) == 1
+
+
+def test_persistent_ann_preview_build_reuse(cached_graphs, tmp_path, monkeypatch):
+    _, _, _, cached, cs, _, calls = cached_graphs
+    output = tmp_path / "sketch.json"
+    argv = [
+        "report",
+        "knowledge-ann-build",
+        "--manifest",
+        str(cached),
+        "--manifest-sha256",
+        cs,
+        "--output",
+        str(output),
+        "--local-embedding-model",
+        "mock",
+        "--json",
+    ]
+    runner = CliRunner()
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir() if p.is_file()}
+    preview = runner.invoke(app, argv)
+    assert preview.exit_code == 0, preview.output
+    receipt = json.loads(preview.stdout)["data"]
+    assert not receipt["created"] and not output.exists() and not calls
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir() if p.is_file()} == before
+    assert runner.invoke(app, [*argv, "--allow-write"]).exit_code == 2
+    assert not output.exists()
+    digest = receipt["artifact_sha256"]
+    built = runner.invoke(app, [*argv, "--allow-write", "--expected-sha256", digest])
+    assert built.exit_code == 0, built.output
+    assert hashlib.sha256(output.read_bytes()).hexdigest() == digest
+    assert not calls
+    assert runner.invoke(app, [*argv, "--allow-write", "--expected-sha256", digest]).exit_code == 2
+    args = {"manifest_sha256": cs, "model": "mock", "limit": 10, "ann_candidates": 10}
+    transient = search_graphs(cached, "noindex", **args)
+    from lv24_seo.analysis import ann
+
+    original = ann._signature
+    seen = []
+
+    def query_only(vector):
+        seen.append(vector)
+        return original(vector)
+
+    monkeypatch.setattr(ann, "_signature", query_only)
+    persisted = search_graphs(cached, "noindex", **args, ann_index=output, ann_index_sha256=digest)
+    assert len(seen) == 1
+    assert persisted["data"]["hits"] == transient["data"]["hits"]
+    assert persisted["data"]["ann"]["persistent_index"]
+    assert persisted["data"]["ann"]["artifact_sha256"] == digest
+    assert {
+        p.name: p.read_bytes() for p in tmp_path.iterdir() if p.is_file() and p != output
+    } == before
+    assert hashlib.sha256(output.read_bytes()).hexdigest() == digest
+
+
+def test_persistent_ann_refuses_before_model(cached_graphs, tmp_path):
+    _, _, _, cached, cs, _, calls = cached_graphs
+    output = tmp_path / "sketch.json"
+    args = {"manifest_sha256": cs, "model": "mock"}
+    p = search_graphs(cached, "index", **args, _ann_build=(output, False, None))
+    digest = p["data"]["artifact_sha256"]
+    search_graphs(cached, "index", **args, _ann_build=(output, True, digest))
+    raw = output.read_bytes()
+    from lv24_seo.analysis.page_policy import encoded
+
+    for key, value in (
+        ("manifest_sha256", "0" * 64),
+        ("model", "other"),
+        ("dimensions", 999),
+        ("ids", []),
+        ("signatures", ["ff"] * p["data"]["node_count"]),
+    ):
+        data = json.loads(raw)
+        data[key] = value
+        bad = encoded(data)
+        output.write_bytes(bad)
+        with pytest.raises(SeoError, match="ANN artifact"):
+            search_graphs(
+                cached,
+                "page",
+                **args,
+                ann_candidates=10,
+                ann_index=output,
+                ann_index_sha256=hashlib.sha256(bad).hexdigest(),
+            )
+    output.write_bytes(raw + b" ")
+    with pytest.raises(SeoError, match="SHA-256 mismatch"):
+        search_graphs(
+            cached, "page", **args, ann_candidates=10, ann_index=output, ann_index_sha256=digest
+        )
+    output.write_bytes(raw)
+    with pytest.raises(SeoError, match="ANN index"):
+        search_graphs(cached, "page", **args, ann_candidates=10, ann_index=output)
+    with pytest.raises(SeoError, match="ANN artifact"):
+        search_graphs(cached, "index", **args, _ann_build=(tmp_path / "CON.json", False, None))
+    assert not calls

@@ -24,6 +24,7 @@ FEATURES: dict[str, tuple[str, ...]] = {
     "report.knowledge_search.v1": ("report", "knowledge-search"),
     "report.knowledge_vectors.v1": ("report", "knowledge-vectors"),
     "report.knowledge_vector_scale.v1": ("report", "knowledge-vectors", "--max-nodes"),
+    "report.multi_graph_ann_artifact.v1": ("report", "knowledge-ann-build"),
     "report.multi_graph_ann.v1": ("report", "knowledge-multi-search", "--ann-candidates"),
     "report.multi_graph_cache.v1": ("report", "knowledge-multi-search", "--manifest"),
     "report.multi_graph_lexical.v1": ("report", "knowledge-multi-search"),

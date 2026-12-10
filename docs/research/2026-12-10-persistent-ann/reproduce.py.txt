@@ -1,0 +1,51 @@
+"""CPU microbenchmark, synthetic corpus and verified artifact load only."""
+import hashlib
+import json
+import math
+import random
+import statistics
+import tempfile
+import time
+from pathlib import Path
+from lv24_seo.analysis.ann import SignSketchIndex
+from lv24_seo.analysis.ann_artifact import build_sketch, load_sketch
+
+rng=random.Random(20261210)
+def normalize(v):
+    norm=math.sqrt(sum(x*x for x in v))
+    return [x/norm for x in v]
+dim=1024
+centers=[normalize([rng.gauss(0,1) for _ in range(dim)]) for _ in range(16)]
+rows=[(f"node-{i:04}",normalize([x+rng.gauss(0,0.02) for x in centers[i%16]])) for i in range(1024)]
+queries=[normalize([x+rng.gauss(0,0.012) for x in centers[i%16]]) for i in range(24)]
+result=[]
+with tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp);manifest=root/"manifest.json";manifest.write_bytes(b"synthetic-only")
+    sha=hashlib.sha256(manifest.read_bytes()).hexdigest();artifact=root/"sketch.json"
+    start=time.perf_counter();preview=build_sketch(manifest,artifact,sha,"synthetic",rows,allow_write=False,expected_sha=None)
+    preview_s=time.perf_counter()-start
+    digest=preview["artifact_sha256"]
+    start=time.perf_counter();build_sketch(manifest,artifact,sha,"synthetic",rows,allow_write=True,expected_sha=digest)
+    write_s=time.perf_counter()-start
+    for i,q in enumerate(queries):
+        t=time.perf_counter()
+        exact=[ident for ident,_ in sorted(rows,key=lambda row:(-sum(a*b for a,b in zip(q,row[1],strict=True)),row[0]))][:20]
+        exact_s=time.perf_counter()-t
+        t=time.perf_counter();transient=SignSketchIndex(rows).rank(q,64)[:20];transient_s=time.perf_counter()-t
+        t=time.perf_counter()
+        signatures=load_sketch(manifest,artifact,digest,sha,"synthetic",rows)
+        cached=SignSketchIndex(rows,signatures=signatures).rank(q,64)[:20]
+        cached_s=time.perf_counter()-t
+        assert cached==transient
+        result.append(dict(query=i,exact_seconds=exact_s,transient_seconds=transient_s,
+                           persisted_seconds=cached_s,recall_at_20=len(set(cached)&set(exact))/20))
+    assert hashlib.sha256(artifact.read_bytes()).hexdigest()==digest
+    report=dict(seed=20261210,nodes=1024,dimensions=1024,queries=24,candidates=64,
+                artifact_bytes=artifact.stat().st_size,artifact_sha256=digest,preview_seconds=preview_s,
+                write_seconds=write_s,records=result,
+                median={k:statistics.median(r[k] for r in result) for k in ("exact_seconds","transient_seconds","persisted_seconds")},
+                mean_recall=statistics.mean(r["recall_at_20"] for r in result),
+                script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                limitations="Synthetic clustered vectors; artifact read/hash/parse plus query ranking; excludes graph/vector validation and model calls. No end-to-end speed or SEO relevance claim.")
+Path("../ann-persist-synthetic.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
+print(json.dumps({k:v for k,v in report.items() if k!="records"},indent=2))
