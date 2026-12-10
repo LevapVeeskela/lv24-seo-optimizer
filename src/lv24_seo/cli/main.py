@@ -3915,6 +3915,10 @@ def report_agent_review(
     depth: Annotated[int, typer.Option("--depth", min=0, max=3)] = 1,
     page_limit: Annotated[int, typer.Option("--page-limit", min=1, max=30)] = 30,
     max_actions: Annotated[int, typer.Option("--max-actions", min=1, max=20)] = 10,
+    expected_graph_sha256: Annotated[str | None, typer.Option("--expected-graph-sha256")] = None,
+    expected_catalogue_sha256: Annotated[
+        str | None, typer.Option("--expected-catalogue-sha256")
+    ] = None,
     evidence_context: Annotated[bool, typer.Option("--evidence-context")] = False,
     strict: Annotated[bool, typer.Option("--strict")] = False,
     config_path: Annotated[Path | None, typer.Option("--config")] = None,
@@ -3949,6 +3953,8 @@ def report_agent_review(
             max_actions=max_actions,
             strict=strict,
             evidence_context=evidence_context,
+            expected_graph_sha256=expected_graph_sha256,
+            expected_catalogue_sha256=expected_catalogue_sha256,
         )
 
     payload = run_envelope(action)
