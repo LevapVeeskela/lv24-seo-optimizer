@@ -120,3 +120,23 @@ impressions; additional pooled-only support is reported separately.
 The screen compares pooled Brier to the single-window adaptive baseline.
 No automatic window selection, no promotion, no calibrated significance.
 See [paired synthetic diagnostic](../research/2026-12-10-ctr-pooled/README.md).
+
+### Experimental training-only adaptive anomaly profile
+
+```bash
+lv24-seo report robust-anomalies --previous TRAIN_SHA --current HOLDOUT_SHA --adaptive --weekly --strict --json
+```
+
+For each weekday/metric and (optionally) full-week metric, compare median
+and Theil-Sen one-step forecasts at three rolling origins inside the eight
+training weeks (prefix lengths 5, 6, 7). Choose trend only if all three
+trend forecasts are positive, median error is nonzero, trend MAE improves
+by at least 20%, and trend wins at least two folds. Otherwise choose median.
+Then fit the chosen model on all eight training weeks. Expose fold MAEs,
+wins, selected profile and expected value. No holdout value selects the
+profile, no fallback after observing the holdout, and no relaxation of the
+existing volume/volatility/missing-data abstention gates. A selected trend
+with nonpositive final forecast abstains. --trend and --adaptive are
+mutually exclusive; old default and explicit trend contracts unchanged.
+Three training folds are not a calibrated model-selection study; there is
+no independent real-site validation, automatic alert or model promotion.

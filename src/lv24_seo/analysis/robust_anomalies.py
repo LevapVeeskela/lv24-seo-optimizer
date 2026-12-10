@@ -37,12 +37,40 @@ def _trend_forecast(values: list[int]) -> tuple[float, float, float]:
     return intercept + slope * len(values), mad, slope
 
 
+def _select_profile(values: list[int]) -> dict[str, Any]:
+    """Frozen training-only rolling origins at weeks 5, 6, 7 (zero-based)."""
+    if len(values) != WEEKS:
+        raise _invalid("adaptive profile requires eight chronological training values")
+    median_errors = []
+    trend_errors = []
+    positive = True
+    for i in range(5, WEEKS):
+        prefix = values[:i]
+        expected, _, _ = _trend_forecast(prefix)
+        positive = positive and expected > 0
+        median_errors.append(abs(values[i] - median(prefix)))
+        trend_errors.append(abs(values[i] - expected))
+    base = sum(median_errors)
+    alternative = sum(trend_errors)
+    wins = sum(t < m for t, m in zip(trend_errors, median_errors, strict=True))
+    use_trend = positive and base > 0 and alternative <= 0.8 * base and wins >= 2
+    return {
+        "selected": "theil_sen" if use_trend else "median",
+        "validation_folds": 3,
+        "median_mae": base / 3,
+        "trend_mae": alternative / 3,
+        "trend_wins": wins,
+        "positive_validation_forecasts": positive,
+    }
+
+
 def _weekly_evidence(
     history: dict[date, dict[str, Any]],
     observed: dict[date, dict[str, Any]],
     start: date,
     capped: bool,
     trend: bool,
+    adaptive: bool,
 ) -> list[dict[str, Any]]:
     """Compare entire non-overlapping weeks, never fill absent days or fit the holdout."""
     rows: list[dict[str, Any]] = []
@@ -66,7 +94,14 @@ def _weekly_evidence(
             center = median(values)
             mad = median(abs(v - center) for v in values)
             expected = float(center)
-            if trend:
+            use_trend = trend
+            if adaptive:
+                selection = _select_profile(values)
+                item["profile_selection"] = selection
+                use_trend = selection["selected"] == "theil_sen"
+            if adaptive:
+                item["expected"] = expected
+            if use_trend:
                 expected, mad, slope = _trend_forecast(values)
                 item["weekly_slope"] = slope
             relative = SCALE * mad / expected if expected > 0 else None
@@ -81,7 +116,7 @@ def _weekly_evidence(
                 delta=delta,
                 threshold=threshold,
             )
-            if trend and expected <= 0:
+            if use_trend and expected <= 0:
                 item.update(state="abstained", reason="nonpositive_trend_forecast")
             elif min(center, expected) < 7 * MIN_CENTER:
                 item.update(state="low_volume", reason="weekly_baseline_below_minimum")
@@ -102,8 +137,11 @@ def robust_daily_anomalies(
     strict: bool = False,
     trend: bool = False,
     weekly: bool = False,
+    adaptive: bool = False,
 ) -> dict[str, Any]:
     """Frozen 56-day baseline, 7-day holdout; no adaptation using holdout."""
+    if trend and adaptive:
+        raise _invalid("trend and adaptive profiles are mutually exclusive")
     old, new = validate_pair(
         previous,
         current,
@@ -132,7 +170,13 @@ def robust_daily_anomalies(
                 center = median(values)
                 mad = median(abs(v - center) for v in values)
                 forecast = float(center)
-                if trend:
+                use_trend = trend
+                if adaptive:
+                    selection = _select_profile(list(reversed(values)))
+                    item["profile_selection"] = selection
+                    use_trend = selection["selected"] == "theil_sen"
+                    item["expected"] = forecast
+                if use_trend:
                     forecast, mad, slope = _trend_forecast(list(reversed(values)))
                     item.update(expected=forecast, weekly_slope=slope, residual_mad=mad)
                 relative = SCALE * mad / forecast if forecast > 0 else None
@@ -146,7 +190,7 @@ def robust_daily_anomalies(
                     delta=delta,
                     threshold=threshold,
                 )
-                if trend and forecast <= 0:
+                if use_trend and forecast <= 0:
                     item.update(state="abstained", reason="nonpositive_trend_forecast")
                 elif forecast < MIN_CENTER or center < MIN_CENTER:
                     item.update(state="low_volume", reason="baseline_below_minimum")
@@ -158,12 +202,14 @@ def robust_daily_anomalies(
                     item.update(state="within_threshold", reason="inside_fixed_robust_threshold")
             results.append(item)
     scored = sum(r["state"] in {"alert", "within_threshold"} for r in results)
-    weekly_rows = _weekly_evidence(history, observed, cs, capped, trend) if weekly else []
+    weekly_rows = _weekly_evidence(history, observed, cs, capped, trend, adaptive) if weekly else []
     weekly_scored = sum(r["state"] in {"alert", "within_threshold"} for r in weekly_rows)
     return partial(
         {
             "profile": (
-                "weekday_theil_sen_mad_experimental_v3"
+                "weekday_adaptive_mad_experimental_v4"
+                if adaptive
+                else "weekday_theil_sen_mad_experimental_v3"
                 if trend
                 else "weekday_mad_abstention_experimental_v2"
             ),
@@ -179,7 +225,13 @@ def robust_daily_anomalies(
             **(
                 {
                     "weekly": {
-                        "profile": "weekly_theil_sen_mad_v1" if trend else "weekly_mad_v1",
+                        "profile": (
+                            "weekly_adaptive_mad_v1"
+                            if adaptive
+                            else "weekly_theil_sen_mad_v1"
+                            if trend
+                            else "weekly_mad_v1"
+                        ),
                         "observations": weekly_rows,
                         "scored_cells": weekly_scored,
                         "total_cells": 2,
@@ -187,6 +239,19 @@ def robust_daily_anomalies(
                     }
                 }
                 if weekly
+                else {}
+            ),
+            **(
+                {
+                    "selection_policy": {
+                        "profile": "training_rolling_origin_v1",
+                        "folds": 3,
+                        "minimum_relative_mae_improvement": 0.20,
+                        "minimum_trend_wins": 2,
+                        "model_promotion_authorized": False,
+                    }
+                }
+                if adaptive
                 else {}
             ),
             "thresholds": {
@@ -204,11 +269,21 @@ def robust_daily_anomalies(
         },
         limitations=[
             (
-                "Experimental eight-week same-weekday Theil-Sen forecast and residual MAD."
+                "Experimental training-only rolling-origin median versus Theil-Sen selection."
+                if adaptive
+                else "Experimental eight-week same-weekday Theil-Sen forecast and residual MAD."
                 if trend
                 else "Experimental eight-week weekday median/MAD; no holdout adaptation."
             ),
             "High relative baseline variability causes abstention, not a clean result.",
+            *(
+                [
+                    "Three training folds are not independent calibration or model promotion.",
+                    "Holdout values never select the profile; no post-hoc fallback.",
+                ]
+                if adaptive
+                else []
+            ),
             *(
                 [
                     "Weekly totals use eight disjoint training weeks and one full holdout week.",
@@ -222,7 +297,7 @@ def robust_daily_anomalies(
                     "Linear trend extrapolation can fail at regime changes.",
                     "No real-site calibration, causality or automated alerts.",
                 ]
-                if trend
+                if trend or adaptive
                 else ["No real-site calibration, trend adjustment, causality or automated alerts."]
             ),
         ],

@@ -40,3 +40,7 @@ References:
 - https://playwright.dev/python/docs/network
 - https://playwright.dev/python/docs/api/class-browsercontext
 - https://playwright.dev/python/docs/docker
+
+An offline exact-resource replay policy and a trusted WSL process isolation
+probe are documented in [render isolation](../2026-12-10-render-isolation/README.md).
+Neither qualifies a production browser.

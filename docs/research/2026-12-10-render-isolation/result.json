@@ -1,0 +1,22 @@
+{
+  "result": {
+    "loopback_blocked": true,
+    "host_canary_absent": true,
+    "host_home_absent": true,
+    "windows_mount_absent": true,
+    "environment_secret_absent": true,
+    "network_ns": "net:[4026537085]",
+    "pid_ns": "pid:[4026537084]",
+    "cap_eff": "0000000000000000",
+    "tmp_writable": true
+  },
+  "host_canary_baseline": true,
+  "host_canary_hits_from_sandbox": 0,
+  "network_namespace_distinct": true,
+  "pid_namespace_distinct": true,
+  "seconds": 0.22929187199042644,
+  "bwrap": "bubblewrap 0.9.0",
+  "python": "3.12.3",
+  "script_sha256": "053d6cc3e98776fb869c38bc40d706873d8e455d80453c0daca11fb8c797fa0f",
+  "limits": "Trusted Python process only; no Chromium or browser isolation attestation, no CPU/RAM limits or live rendering."
+}

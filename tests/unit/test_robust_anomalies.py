@@ -3,8 +3,14 @@
 from datetime import date, timedelta
 
 import pytest
+from typer.testing import CliRunner
 
-from lv24_seo.analysis.robust_anomalies import _trend_forecast, robust_daily_anomalies
+from lv24_seo.analysis.robust_anomalies import (
+    _select_profile,
+    _trend_forecast,
+    robust_daily_anomalies,
+)
+from lv24_seo.cli.main import app
 from lv24_seo.core.envelope import envelope_exit_code
 from lv24_seo.core.errors import SeoError
 from lv24_seo.store import Store
@@ -167,3 +173,98 @@ def test_weekly_opt_in_leaves_daily_observations_unchanged(tmp_path):
     b = robust_daily_anomalies(*evidence, weekly=True)
     assert "weekly" not in a["data"]
     assert a["data"]["observations"] == b["data"]["observations"]
+
+
+@pytest.mark.parametrize(
+    ("values", "selected"),
+    [
+        ([100] * 8, "median"),
+        ([100, 110, 120, 130, 140, 150, 160, 170], "theil_sen"),
+        ([150, 50, 150, 50, 150, 50, 150, 50], "median"),
+        ([100, 86, 72, 58, 44, 30, 16, 2], "theil_sen"),
+    ],
+)
+def test_training_only_selector(values, selected):
+    p = _select_profile(values)
+    assert p["selected"] == selected and p["validation_folds"] == 3
+
+
+def test_adaptive_holdout_cannot_select_profile(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    x = robust_daily_anomalies(*pair(a, slope=10, drop=False), adaptive=True, weekly=True)
+    y = robust_daily_anomalies(*pair(b, slope=10, sustained=True), adaptive=True, weekly=True)
+    for section in ("daily", "weekly"):
+        xs = (
+            x["data"]["observations"] if section == "daily" else x["data"]["weekly"]["observations"]
+        )
+        ys = (
+            y["data"]["observations"] if section == "daily" else y["data"]["weekly"]["observations"]
+        )
+        assert [r["profile_selection"] for r in xs] == [r["profile_selection"] for r in ys]
+        assert [r["expected"] for r in xs] == [r["expected"] for r in ys]
+        assert all(
+            r["profile_selection"]["selected"]
+            == ("theil_sen" if r["metric"] == "clicks" else "median")
+            for r in xs
+        )
+    assert x["data"]["alerts"] == 0 and y["data"]["alerts"] == 7
+    assert y["data"]["weekly"]["alerts"] == 1
+    assert not x["data"]["selection_policy"]["model_promotion_authorized"]
+
+
+@pytest.mark.parametrize("kind", ["missing", "capped", "low", "volatile"])
+def test_adaptive_preserves_incomplete_evidence(tmp_path, kind):
+    p = robust_daily_anomalies(
+        *pair(tmp_path, **{kind: True}), adaptive=True, weekly=True, strict=True
+    )
+    assert envelope_exit_code(p) == 5
+    assert not p["data"]["automatic_alerts_authorized"]
+    assert p["data"]["weekly"]["scored_cells"] < 2
+
+
+def test_adaptive_no_posthoc_fallback(tmp_path):
+    evidence = pair(tmp_path, slope=-14, drop=False)
+    p = robust_daily_anomalies(*evidence, adaptive=True, weekly=True, strict=True)
+    assert envelope_exit_code(p) == 5
+    clicks = [r for r in p["data"]["observations"] if r["metric"] == "clicks"]
+    assert all(
+        r["profile_selection"]["selected"] == "theil_sen"
+        and r["reason"] == "nonpositive_trend_forecast"
+        for r in clicks
+    )
+    with pytest.raises(SeoError, match="mutually exclusive"):
+        robust_daily_anomalies(*evidence, adaptive=True, trend=True)
+
+
+def test_adaptive_cli_read_only(tmp_path):
+    old, new = pair(tmp_path, slope=10)
+    db = tmp_path / "seo.sqlite3"
+    before = db.read_bytes()
+    cfg = tmp_path / "seo.toml"
+    cfg.write_text('[storage]\ndata_dir = "."\n')
+    args = [
+        "report",
+        "robust-anomalies",
+        "--previous",
+        old["collection_id"],
+        "--current",
+        new["collection_id"],
+        "--config",
+        str(cfg),
+        "--adaptive",
+        "--weekly",
+        "--strict",
+        "--json",
+    ]
+    runner = CliRunner()
+    r = runner.invoke(app, args)
+    assert r.exit_code == 0, r.output
+    import json
+
+    p = json.loads(r.stdout)
+    assert p["data"]["profile"] == "weekday_adaptive_mad_experimental_v4"
+    assert p["data"]["weekly"]["profile"] == "weekly_adaptive_mad_v1"
+    assert runner.invoke(app, [*args, "--trend"]).exit_code == 2
+    assert db.read_bytes() == before
