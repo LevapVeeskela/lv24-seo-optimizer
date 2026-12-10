@@ -3992,6 +3992,11 @@ def report_knowledge_multi_search(
     query: Annotated[str, typer.Option("--query")],
     verify_source: Annotated[bool, typer.Option("--verify-source")] = False,
     limit: Annotated[int, typer.Option("--limit", min=1, max=20)] = 10,
+    local_embedding_model: Annotated[str | None, typer.Option("--local-embedding-model")] = None,
+    local_embedding_port: Annotated[
+        int | None, typer.Option("--local-embedding-port", min=1, max=65535)
+    ] = None,
+    hybrid: Annotated[bool, typer.Option("--hybrid")] = False,
     strict: Annotated[bool, typer.Option("--strict")] = False,
     config_path: Annotated[Path | None, typer.Option("--config")] = None,
     as_json: Annotated[bool, typer.Option("--json")] = False,
@@ -4010,6 +4015,9 @@ def report_knowledge_multi_search(
             source_db=db,
             limit=limit,
             strict=strict,
+            model=local_embedding_model,
+            port=local_embedding_port,
+            hybrid=hybrid,
         )
 
     payload = run_envelope(action)
