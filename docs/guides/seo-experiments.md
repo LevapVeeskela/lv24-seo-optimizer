@@ -147,3 +147,22 @@ does not establish independence; do not estimate assumptions from the
 post-intervention data or repeatedly optimize the protocol on outcomes.
 The actual evaluator still requires all declared pairs. No writes or
 automatic actions. See [normal-model simulation](../research/2026-12-10-experiment-power/README.md).
+
+## Read-only experiment lifecycle inspection
+
+```bash
+lv24-seo report experiment-status --archive-dir experiments --protocol-sha256 PROTOCOL_SHA --strict --json
+```
+
+Reads one registered protocol and every matching result artifact (up to 32,
+16 MB total, within a directory of at most 1024 entries). Exact names, hashes,
+canonical result bytes, protocol/dataset, fixed windows, pair identities and
+counts are checked. Corrupt artifacts fail closed. Results are ordered by
+content digest, not by verdict or timestamp. No hypothesis or page URLs are
+returned in the summary, but dataset and collection digests are exposed.
+States are registered (no result), evaluated (one result), multiple_results.
+Strict exit 5 for no result, multiple results or an inconclusive evaluation.
+No chosen result, automatic intervention or outcome-based stopping.
+Use a trusted quiescent archive; hashes do not establish completeness,
+trusted time, provenance authenticity or recomputed statistical validity.
+No DB, network or filesystem writes.

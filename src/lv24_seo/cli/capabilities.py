@@ -10,11 +10,13 @@ from typing import Any
 FEATURES: dict[str, tuple[str, ...]] = {
     "crawl.adaptive_batches.v1": ("crawl", "--adaptive-workers"),
     "crawl.parallel_batches.v1": ("crawl", "--workers"),
+    "report.action_plan.v1": ("report", "action-plan"),
     "report.agent_consensus.v1": ("report", "agent-review"),
     "report.agent_typed_context.v1": ("report", "agent-review", "--evidence-context"),
     "report.ctr_pooled_history.v1": ("report", "ctr-evaluation", "--history-windows"),
     "report.evidence_graph.v1": ("report", "evidence-graph"),
     "report.experiment_archive.v1": ("report", "experiment-register"),
+    "report.experiment_status.v1": ("report", "experiment-status"),
     "report.experiment_power.v1": ("report", "experiment-power"),
     "report.knowledge_index.v1": ("report", "knowledge-index"),
     "report.knowledge_search.v1": ("report", "knowledge-search"),
