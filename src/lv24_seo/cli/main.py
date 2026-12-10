@@ -3240,6 +3240,9 @@ def crawl(
     workers: Annotated[
         int, typer.Option("--workers", min=1, max=8, help="Opt-in bounded parallel page fetches.")
     ] = 1,
+    adaptive: Annotated[
+        bool, typer.Option("--adaptive-workers", help="Opt-in AIMD batch limits.")
+    ] = False,
     strict: Annotated[bool, typer.Option("--strict", help=_STRICT_HELP)] = False,
     config_path: Annotated[
         Path | None, typer.Option("--config", help="Config file to use.")
@@ -3262,7 +3265,7 @@ def crawl(
     token = CrawlCancellation() if cooperative_cancel else None
 
     def action(service: SeoService, config: SeoConfig) -> dict[str, Any]:
-        if max_query_variants is not None or workers != 1:
+        if max_query_variants is not None or workers != 1 or adaptive:
             return service.crawl_and_store(
                 start_url=start,
                 max_urls=max_urls,
@@ -3272,6 +3275,7 @@ def crawl(
                 cancellation=token,
                 max_query_variants=max_query_variants,
                 workers=workers,
+                adaptive=adaptive,
             )
         if token is not None:
             return service.crawl_and_store(

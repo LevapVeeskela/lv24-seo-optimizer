@@ -318,7 +318,9 @@ class FindingCollector:
         )
         self.facts: dict[str, dict[str, Any] | None] = {}
 
-    def bind_acquisition(self, *, workers: int, max_query_variants: int | None) -> None:
+    def bind_acquisition(
+        self, *, workers: int, max_query_variants: int | None, adaptive: bool = False
+    ) -> None:
         """Distinguish opt-in acquisition modes before serializing evidence."""
         if workers > 1 or max_query_variants is not None:
             self.settings_sha256 = fingerprint(
@@ -327,6 +329,7 @@ class FindingCollector:
                     "workers": workers,
                     "cookie_profile": "stateless_batch_v1" if workers > 1 else "serial_v1",
                     "max_query_variants": max_query_variants,
+                    **({"adaptive_profile": "batch_aimd_v1"} if adaptive else {}),
                 }
             )
 

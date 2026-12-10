@@ -65,6 +65,7 @@ from lv24_seo.core.errors import (
 from lv24_seo.core.secrets import SecretStore
 from lv24_seo.core.timeutil import compare_period, days_between, local_today, utc_now
 from lv24_seo.core.write_gate import WRITE_SECRET_ENV
+from lv24_seo.crawl.adaptive import BatchController
 from lv24_seo.crawl.cancellation import CrawlCancellation
 from lv24_seo.crawl.fetcher import (
     MAX_CRAWL_DELAY_SECONDS,
@@ -430,6 +431,8 @@ class _CrawlOutcome:
     query_variant_cap_reached: bool = False
     workers_requested: int = 1
     workers_effective: int = 1
+    adaptive_requested: bool = False
+    adaptive_stats: dict[str, int | str] | None = None
 
 
 class SeoService:
@@ -3362,6 +3365,7 @@ class SeoService:
         cancellation: CrawlCancellation | None = None,
         max_query_variants: int | None = None,
         workers: int = 1,
+        adaptive: bool = False,
     ) -> dict[str, Any]:
         """Crawl one site within ``max_urls`` and persist pages and rule violations."""
         warnings: list[str] = []
@@ -3378,6 +3382,7 @@ class SeoService:
                 cancellation,
                 max_query_variants,
                 workers,
+                adaptive,
             ),
         )
 
@@ -3392,6 +3397,7 @@ class SeoService:
         cancellation: CrawlCancellation | None = None,
         max_query_variants: int | None = None,
         workers: int = 1,
+        adaptive: bool = False,
     ) -> dict[str, Any]:
         resolved_start = _start_url(start_url, self._config)
         limit = (
@@ -3405,6 +3411,8 @@ class SeoService:
             raise SeoError(code=INVALID_INPUT, message="max_query_variants must be 1..1000")
         if type(workers) is not int or not 1 <= workers <= MAX_CRAWL_WORKERS:
             raise SeoError(code=INVALID_INPUT, message="crawl workers must be 1..8")
+        if type(adaptive) is not bool or (adaptive and workers < 2):
+            raise SeoError(code=INVALID_INPUT, message="adaptive workers require --workers 2..8")
         started_at = utc_now()
         collector = (
             FindingCollector(
@@ -3427,6 +3435,7 @@ class SeoService:
                 cancellation=cancellation,
                 max_query_variants=max_query_variants,
                 workers=workers,
+                adaptive=adaptive,
             )
         finally:
             close = getattr(fetcher, "close", None)
@@ -3437,7 +3446,9 @@ class SeoService:
         property_id = self._crawl_property_id(resolved_start)
         if collector is not None:
             collector.bind_acquisition(
-                workers=outcome.workers_effective, max_query_variants=outcome.max_query_variants
+                workers=outcome.workers_effective,
+                max_query_variants=outcome.max_query_variants,
+                adaptive=outcome.adaptive_stats is not None,
             )
             outcome.finding_observations, outcome.issues = collector.finish(
                 outcome.pages,
@@ -3570,6 +3581,8 @@ class SeoService:
         if outcome.workers_requested > 1:
             meta["workers_requested"] = outcome.workers_requested
             meta["workers_effective"] = outcome.workers_effective
+        if outcome.adaptive_requested:
+            meta["adaptive_workers"] = outcome.adaptive_stats
         if outcome.max_query_variants is not None:
             meta["max_query_variants"] = outcome.max_query_variants
             meta["query_variant_cap_reached"] = outcome.query_variant_cap_reached
@@ -3594,6 +3607,7 @@ class SeoService:
         cancellation: CrawlCancellation | None = None,
         max_query_variants: int | None = None,
         workers: int = 1,
+        adaptive: bool = False,
     ) -> _CrawlOutcome:
         parts = urlsplit(start_url)
         site_url = f"{parts.scheme}://{parts.netloc}"
@@ -3636,6 +3650,7 @@ class SeoService:
         coverage_notes: list[str] = []
         downgrades = 0
         workers_effective = 1
+        controller: BatchController | None = None
         sitemap_urls: list[str] = []
         sitemap_truncated = False
         sitemap_errors: list[str] = []
@@ -3731,6 +3746,11 @@ class SeoService:
             )
             if parallel:
                 workers_effective = workers
+                if adaptive:
+                    controller = BatchController(workers)
+                    coverage_notes.append(
+                        "adaptive batch AIMD; timing-dependent, not a rate guarantee"
+                    )
                 coverage_notes.append("parallel stateless batches; first 429 stops new attempts")
             elif workers > 1:
                 coverage_notes.append("parallel workers disabled by pacing or transport capability")
@@ -3750,7 +3770,9 @@ class SeoService:
                         )
                         break
                     if parallel:
-                        urls = list(islice(queue, workers_effective))
+                        urls = list(
+                            islice(queue, controller.current if controller else workers_effective)
+                        )
                         eligible = [
                             u
                             for u in urls
@@ -3763,6 +3785,8 @@ class SeoService:
                                 eligible, workers=workers_effective, allow_url=allow_url
                             )
                             batch.update(zip(eligible, results, strict=True))
+                            if controller is not None:
+                                controller.observe(results)
                 url = queue.popleft()
                 prefetched = batch.pop(url) if parallel else None
                 path = _request_path(url)
@@ -3892,6 +3916,8 @@ class SeoService:
         )
         outcome.workers_requested = workers
         outcome.workers_effective = workers_effective
+        outcome.adaptive_requested = adaptive
+        outcome.adaptive_stats = controller.summary() if controller is not None else None
         outcome.max_query_variants = max_query_variants
         outcome.query_variant_cap_reached = query_variant_cap_reached
         outcome.cancelled = cancelled
@@ -4113,6 +4139,11 @@ class SeoService:
                             "workers_effective": outcome.workers_effective,
                         }
                         if outcome.workers_requested > 1
+                        else {}
+                    ),
+                    **(
+                        {"adaptive_workers": outcome.adaptive_stats}
+                        if outcome.adaptive_requested
                         else {}
                     ),
                     **(
