@@ -3743,6 +3743,8 @@ def report_seo_experiment(
     algorithm_change: Annotated[str, typer.Option("--algorithm-change")] = "unknown",
     tracking_change: Annotated[str, typer.Option("--tracking-change")] = "unknown",
     cohort_interference: Annotated[str, typer.Option("--cohort-interference")] = "unknown",
+    preview_result: Annotated[bool, typer.Option("--preview-result")] = False,
+    expected_result_sha256: Annotated[str | None, typer.Option("--expected-result-sha256")] = None,
     archive_dir: Annotated[Path | None, typer.Option("--archive-dir")] = None,
     allow_write: Annotated[bool, typer.Option("--allow-write")] = False,
     strict: Annotated[bool, typer.Option("--strict")] = False,
@@ -3752,7 +3754,11 @@ def report_seo_experiment(
     """Evaluate an explicitly frozen paired experiment using three stored GSC windows."""
 
     def action() -> dict[str, Any]:
-        from lv24_seo.analysis.experiment_archive import archive_result, registered_protocol
+        from lv24_seo.analysis.experiment_archive import (
+            archive_result,
+            registered_protocol,
+            result_identity,
+        )
         from lv24_seo.analysis.experiments import evaluate_experiment_file
         from lv24_seo.composition import DB_FILENAME
 
@@ -3760,6 +3766,13 @@ def report_seo_experiment(
             raise SeoError(
                 code=INVALID_INPUT,
                 message="experiment archive requires --archive-dir and --allow-write",
+            )
+        if (preview_result and allow_write) or (
+            expected_result_sha256 is not None and not allow_write
+        ):
+            raise SeoError(
+                code=INVALID_INPUT,
+                message="result preview is read-only; expected digest requires archive write",
             )
         if archive_dir is not None:
             registered_protocol(archive_dir, protocol_sha256)
@@ -3778,7 +3791,19 @@ def report_seo_experiment(
             strict=strict,
         )
         if archive_dir is not None:
-            result["data"]["archive_receipt"] = archive_result(archive_dir, result)
+            result["data"]["archive_receipt"] = archive_result(
+                archive_dir, result, expected_sha256=expected_result_sha256
+            )
+        elif preview_result:
+            _, digest, name = result_identity(result)
+            result["data"]["archive_preview"] = {
+                "profile": "local_experiment_result_archive_preview_v1",
+                "protocol_sha256": protocol_sha256,
+                "result_sha256": digest,
+                "artifact_name": name,
+                "created": False,
+                "trusted_preregistration_timestamp": False,
+            }
         return result
 
     payload = run_envelope(action)

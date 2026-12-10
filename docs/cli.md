@@ -1231,7 +1231,7 @@ acceptance. Partial recipient outcomes must remain unresolved.
 
 Experimental trend-aware anomaly comparison: `report robust-anomalies --previous ID --current ID --trend --json`. See [diagnostic](research/2026-12-10-trend-mad/README.md); default unchanged, no automatic alerts.
 
-Optional local experiment archive: `report experiment-register --protocol PATH --protocol-sha256 SHA --archive-dir DIR [--allow-write] --json`; add `--archive-dir DIR --allow-write` to an evaluation to retain its exact result. See [experiment archive](guides/seo-experiments.md#local-immutable-experiment-archive).
+Optional local experiment archive: `report experiment-register --protocol PATH --protocol-sha256 SHA --archive-dir DIR [--allow-write] --json`; add `--archive-dir DIR --allow-write` to an evaluation to retain its exact result. See [experiment archive](guides/seo-experiments.md#local-immutable-experiment-archive). Use --preview-result followed by --expected-result-sha256 on the explicit archive write for exact result binding.
 
 Optional weekly aggregate evidence: `report robust-anomalies --previous ID --current ID --weekly [--trend] --json`. Eight disjoint training weeks, complete seven-day holdout, no imputation or automatic alerts. See [weekly diagnostic](research/2026-12-10-weekly-mad/README.md).
 
