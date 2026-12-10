@@ -350,3 +350,76 @@ def test_power_plan_bounded_and_cli(tmp_path):
     )
     assert cli.exit_code == 5, cli.output
     assert json.loads(cli.stdout)["data"] == plan_experiment_power(protocol, sha, **args)["data"]
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_result_preview_binds_exact_archived_envelope(tmp_path, missing):
+    from lv24_seo.analysis.experiment_archive import archive_protocol
+    from lv24_seo.analysis.page_policy import encoded
+
+    db, raw, sha, ids = fixture(tmp_path, missing=missing)
+    protocol = tmp_path / "protocol.json"
+    protocol.write_bytes(raw)
+    root = tmp_path / "archive"
+    root.mkdir()
+    archive_protocol(protocol, root, expected_sha256=sha, allow_write=True)
+    cfg = tmp_path / "seo.toml"
+    cfg.write_text('[storage]\ndata_dir = "."\n', encoding="utf-8")
+    before_db = db.read_bytes()
+    before = {p.name: p.read_bytes() for p in root.iterdir()}
+    args = [
+        "report",
+        "seo-experiment",
+        "--protocol",
+        str(protocol),
+        "--protocol-sha256",
+        sha,
+        "--pre1",
+        ids[0],
+        "--pre2",
+        ids[1],
+        "--post",
+        ids[2],
+        "--config",
+        str(cfg),
+        "--strict",
+        "--json",
+    ]
+    for key in CONFOUNDERS:
+        args.extend(["--" + key.replace("_", "-"), "clear"])
+    runner = CliRunner()
+    preview = runner.invoke(app, [*args, "--preview-result"])
+    assert preview.exit_code == (5 if missing else 0), preview.output
+    data = json.loads(preview.stdout)
+    receipt = data["data"].pop("archive_preview")
+    assert receipt["profile"] == "local_experiment_result_archive_preview_v1"
+    assert receipt["protocol_sha256"] == sha
+    assert receipt["created"] is False
+    assert receipt["trusted_preregistration_timestamp"] is False
+    digest = receipt["result_sha256"]
+    assert digest == hashlib.sha256(encoded(data)).hexdigest()
+    assert {p.name: p.read_bytes() for p in root.iterdir()} == before
+    write = [*args, "--archive-dir", str(root), "--allow-write"]
+    for invalid in (
+        [*write, "--expected-result-sha256", "0" * 64],
+        [*write, "--expected-result-sha256", "not-a-digest"],
+        [*write, "--preview-result"],
+        [*args, "--expected-result-sha256", digest],
+    ):
+        response = runner.invoke(app, invalid)
+        assert response.exit_code == 2, response.output
+        assert {p.name: p.read_bytes() for p in root.iterdir()} == before
+    changed = list(write)
+    changed[changed.index("--tracking-change") + 1] = "unknown"
+    drift = runner.invoke(app, [*changed, "--expected-result-sha256", digest])
+    assert drift.exit_code == 2 and "SHA-256 mismatch" in drift.output
+    assert {p.name: p.read_bytes() for p in root.iterdir()} == before
+    for created in (True, False):
+        result = runner.invoke(app, [*write, "--expected-result-sha256", digest])
+        assert result.exit_code == preview.exit_code, result.output
+        actual = json.loads(result.stdout)["data"]["archive_receipt"]
+        assert actual["result_sha256"] == digest and actual["created"] is created
+        assert (root / actual["artifact_name"]).read_bytes() == encoded(data)
+    assert db.read_bytes() == before_db
+    assert protocol.read_bytes() == raw
+    assert len(list(root.iterdir())) == 2

@@ -120,6 +120,24 @@ Keep the hashes independently, archive before intervening, and protect the
 sensitive hypotheses and URL identities. Local storage alone cannot prove
 that a protocol existed before an intervention.
 
+
+### Hash-bound result preview and archive
+
+For clients that confirm a specific evaluation (including Desktop), first run
+the same evaluation with `--preview-result` instead of the archive/write
+options. The returned `data.archive_preview.result_sha256` binds the exact
+canonical evaluation envelope before the preview receipt is attached.
+Then repeat the same command, with the same strict mode, configuration,
+protocol, collection IDs and confounder attestations, replacing
+`--preview-result` with `--archive-dir DIR --allow-write --expected-result-sha256 RESULT_SHA`.
+A mismatch rejects the archive write before creating the result; a matching
+inconclusive evaluation remains eligible for archival. The digest covers the
+serialized evaluation, not an external attestation of the underlying data.
+Preview never writes, and expected digest is accepted only on an archive write.
+Older explicit CLI writes without a digest remain compatible; GUI clients must
+gate on `report.experiment_result_binding.v1` and always supply the digest.
+
+
 ## Planning-only power approximation
 
 Before intervention, choose an assumed true effect, pair SD and variance

@@ -21,6 +21,7 @@ FEATURES: dict[str, tuple[str, ...]] = {
     "report.experiment_decision.v1": ("report", "experiment-decide"),
     "report.experiment_status.v1": ("report", "experiment-status"),
     "report.experiment_power.v1": ("report", "experiment-power"),
+    "report.experiment_result_binding.v1": ("report", "seo-experiment", "--expected-result-sha256"),
     "report.knowledge_index.v1": ("report", "knowledge-index"),
     "report.knowledge_search.v1": ("report", "knowledge-search"),
     "report.knowledge_vectors.v1": ("report", "knowledge-vectors"),

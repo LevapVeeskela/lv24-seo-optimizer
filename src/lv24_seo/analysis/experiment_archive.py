@@ -140,18 +140,30 @@ def experiment_write_lock(root: Path, sha: str) -> Iterator[None]:
         lock.unlink()
 
 
-def archive_result(directory: Path, result: dict[str, Any]) -> dict[str, Any]:
-    """Archive a successful evaluation, including valid inconclusive results."""
+def result_identity(result: dict[str, Any]) -> tuple[bytes, str, str]:
+    """Bind the exact canonical evaluation envelope, before adding any receipt."""
     if not result.get("ok") or result["data"].get("profile") != "paired_seo_experiment_v1":
         raise _invalid("require a valid paired experiment evaluation")
     protocol_sha256 = result["data"]["protocol_sha256"]
-    root = _directory(directory)
-    registered_protocol(root, protocol_sha256)
+    if not _sha(protocol_sha256):
+        raise _invalid("invalid result protocol SHA-256")
     raw = encoded(result)
     if len(raw) > MAX_RESULT_BYTES:
         raise _invalid("experiment result exceeds archive byte limit")
     digest = hashlib.sha256(raw).hexdigest()
-    name = f"result-{protocol_sha256}-{digest}.json"
+    return raw, digest, f"result-{protocol_sha256}-{digest}.json"
+
+
+def archive_result(
+    directory: Path, result: dict[str, Any], *, expected_sha256: str | None = None
+) -> dict[str, Any]:
+    """Archive a successful evaluation, including valid inconclusive results."""
+    raw, digest, name = result_identity(result)
+    if expected_sha256 is not None and expected_sha256 != digest:
+        raise _invalid("experiment result SHA-256 mismatch; preview again")
+    protocol_sha256 = result["data"]["protocol_sha256"]
+    root = _directory(directory)
+    registered_protocol(root, protocol_sha256)
     with experiment_write_lock(root, protocol_sha256):
         registered_protocol(root, protocol_sha256)
         if os.path.lexists(terminal_path(root, protocol_sha256)):
