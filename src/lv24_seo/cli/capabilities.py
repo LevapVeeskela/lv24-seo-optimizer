@@ -30,6 +30,7 @@ FEATURES: dict[str, tuple[str, ...]] = {
         "--local-embedding-model",
     ),
     "report.render_parity.v1": ("report", "render-parity"),
+    "report.adaptive_anomaly.v1": ("report", "robust-anomalies", "--adaptive"),
     "report.weekly_anomaly.v1": ("report", "robust-anomalies", "--weekly"),
 }
 
