@@ -14,8 +14,11 @@ from lv24_seo.analysis.decay import _invalid
 from lv24_seo.analysis.experiment_archive import (
     MAX_RESULT_BYTES,
     _directory,
+    _publish,
     _read,
+    experiment_write_lock,
     registered_protocol,
+    terminal_path,
 )
 from lv24_seo.analysis.experiments import CONFOUNDERS, MAX_PROTOCOL_BYTES, _sha, load_protocol
 from lv24_seo.analysis.page_policy import encoded
@@ -118,6 +121,52 @@ def _summary(raw: bytes, digest: str, protocol: dict[str, Any], sha: str) -> dic
         raise _invalid("invalid archived experiment result structure or protocol binding") from exc
 
 
+_REASONS = {
+    "completed": {"review_finished"},
+    "cancelled": {"intervention_cancelled", "data_unavailable", "protocol_error"},
+}
+MAX_DECISION_BYTES = 16_000
+
+
+def _decision_body(sha: str, decision: str, reason: str, hashes: list[str]) -> dict[str, Any]:
+    if (
+        not isinstance(decision, str)
+        or decision not in _REASONS
+        or not isinstance(reason, str)
+        or reason not in _REASONS[decision]
+        or len(hashes) > MAX_RESULTS
+        or any(not _sha(h) for h in hashes)
+        or len(set(hashes)) != len(hashes)
+        or (decision == "completed") != bool(hashes)
+    ):
+        raise _invalid("invalid terminal experiment decision or result set")
+    return {
+        "profile": "local_experiment_terminal_v1",
+        "protocol_sha256": sha,
+        "decision": decision,
+        "reason": reason,
+        "result_sha256s": sorted(hashes),
+        "automatic_actions_authorized": False,
+        "trusted_timestamp": False,
+    }
+
+
+def _terminal(root: Path, sha: str, hashes: list[str]) -> dict[str, Any] | None:
+    path = terminal_path(root, sha)
+    if not os.path.lexists(path):
+        return None
+    raw = _read(path, MAX_DECISION_BYTES)
+    try:
+        record = json.loads(raw, object_pairs_hook=_unique_pairs)
+        body = _decision_body(sha, record["decision"], record["reason"], hashes)
+        digest = hashlib.sha256(encoded(body)).hexdigest()
+        if raw != encoded({**body, "decision_sha256": digest}):
+            raise ValueError("terminal record identity or result inventory")
+        return {**body, "decision_sha256": digest}
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError) as exc:
+        raise _invalid("invalid terminal experiment record or result inventory drift") from exc
+
+
 def inspect_experiment(directory: Path, sha: str, *, strict: bool = False) -> dict[str, Any]:
     root = _directory(directory)
     protocol_path = registered_protocol(root, sha)
@@ -151,6 +200,7 @@ def inspect_experiment(directory: Path, sha: str, *, strict: bool = False) -> di
     # Check protocol bytes again after enumerating results; trusted quiescent directory required.
     registered_protocol(root, sha)
     state = "registered" if not rows else "evaluated" if len(rows) == 1 else "multiple_results"
+    terminal = _terminal(root, sha, [r["result_sha256"] for r in rows])
     return partial(
         {
             "profile": "local_experiment_lifecycle_v1",
@@ -160,6 +210,7 @@ def inspect_experiment(directory: Path, sha: str, *, strict: bool = False) -> di
             "pre1_start": protocol["pre1_start"],
             "window_days": protocol["window_days"],
             "state": state,
+            **({"terminal": terminal} if terminal is not None else {}),
             "result_count": len(rows),
             "results": rows,
             "selected_result_sha256": None,
@@ -179,4 +230,60 @@ def inspect_experiment(directory: Path, sha: str, *, strict: bool = False) -> di
             "Registered-only, multiple or inconclusive results are strict-incomplete.",
         ],
         strict=strict,
+    )
+
+
+def decide_experiment(
+    directory: Path,
+    sha: str,
+    *,
+    decision: str,
+    reason: str,
+    expected_results: list[str],
+    decision_sha256: str | None = None,
+    allow_write: bool = False,
+) -> dict[str, Any]:
+    root = _directory(directory)
+    body = _decision_body(sha, decision, reason, expected_results)
+    digest = hashlib.sha256(encoded(body)).hexdigest()
+    if (allow_write and decision_sha256 != digest) or (
+        decision_sha256 is not None and decision_sha256 != digest
+    ):
+        raise _invalid("terminal decision SHA-256 mismatch; preview first")
+    record = {**body, "decision_sha256": digest}
+
+    def check() -> bool:
+        state = inspect_experiment(root, sha)["data"]
+        if [r["result_sha256"] for r in state["results"]] != body["result_sha256s"]:
+            raise _invalid("stale expected experiment result inventory")
+        existing = state.get("terminal")
+        if existing is not None and existing != record:
+            raise _invalid("experiment already has a different terminal decision")
+        return existing is not None
+
+    created = False
+    if allow_write:
+        with experiment_write_lock(root, sha):
+            exists = check()
+            if not exists:
+                created = _publish(
+                    root, terminal_path(root, sha).name, encoded(record), MAX_DECISION_BYTES
+                )
+            if not check():
+                raise _invalid("terminal experiment decision could not be verified")
+    else:
+        exists = check()
+    return partial(
+        {
+            **record,
+            "artifact_name": terminal_path(root, sha).name,
+            "recorded": exists or allow_write,
+            "created": created,
+        },
+        meta={"request_count": 0, "complete": False},
+        limitations=[
+            "Explicit local terminal decision, not a change to any statistical verdict.",
+            "No trusted timestamp or external attestation; no deployment or automatic action.",
+            "Cooperative writers use an exclusive lock; use a trusted quiescent archive.",
+        ],
     )

@@ -1255,3 +1255,5 @@ writes or network calls; capture identity and timing are not attested.
 See [trusted Chromium smoke and production isolation gates](research/2026-12-10-render-parity/README.md).
 
 Read-only experiment lifecycle: `report experiment-status --archive-dir DIR --protocol-sha256 SHA --strict --json`. Retains all matching evaluations without selecting an outcome. See [lifecycle inspection](guides/seo-experiments.md#read-only-experiment-lifecycle-inspection).
+
+Terminal experiment decision: `report experiment-decide --archive-dir DIR --protocol-sha256 SHA --decision completed --reason review_finished --expected-result RESULT_SHA --json`; record only after preview with `--decision-sha256 SHA --allow-write`. See [terminal decision](guides/seo-experiments.md#explicit-terminal-decision).

@@ -144,3 +144,120 @@ def test_archive_scan_budgets_and_names(archive, monkeypatch):
             lifecycle.inspect_experiment(root, sha)
     with pytest.raises(SeoError):
         lifecycle.inspect_experiment(root, "0" * 64)
+
+
+def test_complete_all_results_and_block_writes(archive):
+    root, db, raw, sha, ids = archive
+    before_db = db.read_bytes()
+    result = evaluate(db, raw, sha, ids)
+    hashes = [archive_result(root, result)["result_sha256"]]
+    negative = evaluate(db, raw, sha, ids, {**CLEAR, "tracking_change": "unknown"})
+    hashes.append(archive_result(root, negative)["result_sha256"])
+    options = {"decision": "completed", "reason": "review_finished", "expected_results": hashes}
+    before = snapshot(root)
+    preview = lifecycle.decide_experiment(root, sha, **options)["data"]
+    assert not preview["recorded"] and not preview["created"]
+    assert preview["result_sha256s"] == sorted(hashes)
+    assert snapshot(root) == before
+    for extra in ({}, {"decision_sha256": "0" * 64}):
+        with pytest.raises(SeoError, match="SHA-256 mismatch"):
+            lifecycle.decide_experiment(root, sha, **options, allow_write=True, **extra)
+    with pytest.raises(SeoError, match="stale"):
+        lifecycle.decide_experiment(root, sha, **{**options, "expected_results": hashes[:1]})
+    first = lifecycle.decide_experiment(
+        root, sha, **options, allow_write=True, decision_sha256=preview["decision_sha256"]
+    )["data"]
+    assert first["created"] and first["recorded"]
+    assert not first["automatic_actions_authorized"]
+    status = lifecycle.inspect_experiment(root, sha, strict=True)
+    assert status["data"]["state"] == "multiple_results"
+    assert status["data"]["terminal"]["decision"] == "completed"
+    assert envelope_exit_code(status) == 5
+    after = snapshot(root)
+    retry = lifecycle.decide_experiment(
+        root, sha, **options, allow_write=True, decision_sha256=preview["decision_sha256"]
+    )["data"]
+    assert not retry["created"] and retry["recorded"]
+    with pytest.raises(SeoError, match="terminal"):
+        archive_result(root, result)
+    assert snapshot(root) == after and db.read_bytes() == before_db
+
+
+def test_cancel_cli_requires_preview_and_rejects_conflicting_decision(archive):
+    root, db, raw, sha, ids = archive
+    before = snapshot(root)
+    argv = [
+        "report",
+        "experiment-decide",
+        "--archive-dir",
+        str(root),
+        "--protocol-sha256",
+        sha,
+        "--decision",
+        "cancelled",
+        "--reason",
+        "data_unavailable",
+        "--json",
+    ]
+    runner = CliRunner()
+    r = runner.invoke(app, argv)
+    assert r.exit_code == 0, r.output
+    import json
+
+    digest = json.loads(r.stdout)["data"]["decision_sha256"]
+    assert snapshot(root) == before
+    assert runner.invoke(app, [*argv, "--allow-write"]).exit_code == 2
+    r = runner.invoke(app, [*argv, "--allow-write", "--decision-sha256", digest])
+    assert r.exit_code == 0, r.output
+    p = lifecycle.inspect_experiment(root, sha, strict=True)
+    assert p["data"]["state"] == "registered"
+    assert p["data"]["terminal"]["decision"] == "cancelled"
+    assert envelope_exit_code(p) == 5
+    after = snapshot(root)
+    with pytest.raises(SeoError, match="different terminal"):
+        lifecycle.decide_experiment(
+            root, sha, decision="cancelled", reason="protocol_error", expected_results=[]
+        )
+    with pytest.raises(SeoError, match="terminal"):
+        archive_result(root, evaluate(db, raw, sha, ids))
+    assert snapshot(root) == after
+
+
+def test_write_lock_and_terminal_inventory_drift(archive):
+    from lv24_seo.analysis.experiment_archive import experiment_write_lock
+
+    root, db, raw, sha, ids = archive
+    result = evaluate(db, raw, sha, ids)
+    receipt = archive_result(root, result)
+    options = {
+        "decision": "completed",
+        "reason": "review_finished",
+        "expected_results": [receipt["result_sha256"]],
+    }
+    preview = lifecycle.decide_experiment(root, sha, **options)["data"]
+    with experiment_write_lock(root, sha):
+        with pytest.raises(SeoError, match="write lock"):
+            archive_result(root, result)
+        with pytest.raises(SeoError, match="write lock"):
+            lifecycle.decide_experiment(
+                root, sha, **options, allow_write=True, decision_sha256=preview["decision_sha256"]
+            )
+    lifecycle.decide_experiment(
+        root, sha, **options, allow_write=True, decision_sha256=preview["decision_sha256"]
+    )
+    (root / receipt["artifact_name"]).unlink()
+    with pytest.raises(SeoError, match="terminal"):
+        lifecycle.inspect_experiment(root, sha)
+
+
+def test_cancel_after_evaluation_and_complete_without_result_refused(archive):
+    root, db, raw, sha, ids = archive
+    with pytest.raises(SeoError, match="invalid terminal"):
+        lifecycle.decide_experiment(
+            root, sha, decision="completed", reason="review_finished", expected_results=[]
+        )
+    archive_result(root, evaluate(db, raw, sha, ids))
+    with pytest.raises(SeoError, match="stale"):
+        lifecycle.decide_experiment(
+            root, sha, decision="cancelled", reason="data_unavailable", expected_results=[]
+        )

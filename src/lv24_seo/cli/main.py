@@ -3693,6 +3693,42 @@ def report_experiment_status(
     emit(payload, as_json=as_json, lines=lines)
 
 
+@report_app.command("experiment-decide")
+def report_experiment_decide(
+    protocol_sha256: Annotated[str, typer.Option("--protocol-sha256")],
+    archive_dir: Annotated[Path, typer.Option("--archive-dir")],
+    decision: Annotated[str, typer.Option("--decision")],
+    reason: Annotated[str, typer.Option("--reason")],
+    expected_results: Annotated[list[str] | None, typer.Option("--expected-result")] = None,
+    decision_sha256: Annotated[str | None, typer.Option("--decision-sha256")] = None,
+    allow_write: Annotated[bool, typer.Option("--allow-write")] = False,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Preview or explicitly record one immutable terminal experiment decision."""
+    from lv24_seo.analysis.experiment_lifecycle import decide_experiment
+
+    payload = run_envelope(
+        lambda: decide_experiment(
+            archive_dir,
+            protocol_sha256,
+            decision=decision,
+            reason=reason,
+            expected_results=expected_results or [],
+            decision_sha256=decision_sha256,
+            allow_write=allow_write,
+        )
+    )
+    lines = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"Decision: {data['decision']}; SHA-256: {data['decision_sha256']}",
+            f"Recorded: {data['recorded']}; created: {data['created']}",
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
 @report_app.command("seo-experiment")
 def report_seo_experiment(
     protocol: Annotated[Path, typer.Option("--protocol")],
