@@ -1253,3 +1253,5 @@ Changed signals are observations, not regressions or indexability
 conclusions. Does not launch a browser or execute JavaScript. No DB
 writes or network calls; capture identity and timing are not attested.
 See [trusted Chromium smoke and production isolation gates](research/2026-12-10-render-parity/README.md).
+
+Read-only experiment lifecycle: `report experiment-status --archive-dir DIR --protocol-sha256 SHA --strict --json`. Retains all matching evaluations without selecting an outcome. See [lifecycle inspection](guides/seo-experiments.md#read-only-experiment-lifecycle-inspection).

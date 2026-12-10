@@ -3671,6 +3671,28 @@ def report_experiment_register(
     emit(payload, as_json=as_json, lines=lines)
 
 
+@report_app.command("experiment-status")
+def report_experiment_status(
+    protocol_sha256: Annotated[str, typer.Option("--protocol-sha256")],
+    archive_dir: Annotated[Path, typer.Option("--archive-dir")],
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Inspect one registered protocol and all matching archived results."""
+    from lv24_seo.analysis.experiment_lifecycle import inspect_experiment
+
+    payload = run_envelope(lambda: inspect_experiment(archive_dir, protocol_sha256, strict=strict))
+    lines = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"Experiment: {data['state']}; results: {data['result_count']}",
+            *[f"{row['result_sha256']}: {row['verdict']}" for row in data["results"]],
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
 @report_app.command("seo-experiment")
 def report_seo_experiment(
     protocol: Annotated[Path, typer.Option("--protocol")],
