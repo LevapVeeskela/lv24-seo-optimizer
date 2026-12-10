@@ -1,0 +1,96 @@
+{
+  "browser_runs": 3,
+  "identical_parity": true,
+  "parity": {
+    "profile": "raw_rendered_markup_parity_v1",
+    "url": "https://render-fixture.invalid/",
+    "raw": {
+      "sha256": "0d9bc838634b15a06a53b37712f992e47609b5fcb0bed248977df2a99318cd97",
+      "bytes": 211,
+      "state": "observed",
+      "signals": {
+        "title": {
+          "present": true,
+          "length": 5,
+          "sha256": "a733285486d5438327c37af6e6e84a69a6c6f22aae74b94d33cf88c6eeda93cc"
+        },
+        "description": {
+          "present": false,
+          "length": 0,
+          "sha256": null
+        },
+        "h1": {
+          "count": 0,
+          "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "canonical": {
+          "state": "single",
+          "count": 1,
+          "targets_sha256": "92c519d974bdb710c973242c17bbe9477fec82f7a5afed6a25b01f265c1962a9"
+        },
+        "meta_robots": {
+          "noindex_or_none": false,
+          "directives_sha256": "d58935da5bf47c017919580a2c9757b2b425d9b6b415c025407411af949f081d"
+        },
+        "links": {
+          "unique_count": 0,
+          "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "jsonld_objects": 0,
+        "word_count": 0
+      }
+    },
+    "rendered": {
+      "sha256": "40dd4b8674b513f62ea6b0523a68601aef2c9244d3e76e6caba4e04d4ff171b3",
+      "bytes": 280,
+      "state": "observed",
+      "signals": {
+        "title": {
+          "present": true,
+          "length": 16,
+          "sha256": "e11147fb7128220dd3fb9501aced1f17c3fe701836873192f33f09f38f16e077"
+        },
+        "description": {
+          "present": false,
+          "length": 0,
+          "sha256": null
+        },
+        "h1": {
+          "count": 1,
+          "sha256": "30dd0b4c0662815b6715484bf1606589c919e5dc863be4880665ac5e03b26dfd"
+        },
+        "canonical": {
+          "state": "single",
+          "count": 1,
+          "targets_sha256": "14b541b3fa32212657bb1acfc368acc477e12b1245a4581edcec2ee02455f30c"
+        },
+        "meta_robots": {
+          "noindex_or_none": true,
+          "directives_sha256": "8a4d035adea77000cb45a8067b86f0f1a430410979751e88081fed252ba1f44d"
+        },
+        "links": {
+          "unique_count": 1,
+          "sha256": "c71192474f1bceaac67fad74a3fb914203c0f5888893efeed155fa8e4ccf4b58"
+        },
+        "jsonld_objects": 0,
+        "word_count": 3
+      }
+    },
+    "state": "changed",
+    "changed_signals": [
+      "canonical",
+      "h1",
+      "links",
+      "meta_robots",
+      "title",
+      "word_count"
+    ],
+    "link_delta": {
+      "added": 1,
+      "removed": 0
+    },
+    "rendering_verified": false,
+    "execution_authorized": false
+  },
+  "source_module_sha256": "2fd1ea80ab79a8d22bb73813ac701e03fe37f395dbbaa52ee5ce7a6b7b585a37"
+}

@@ -26,6 +26,7 @@ FEATURES: dict[str, tuple[str, ...]] = {
         "knowledge-multi-search",
         "--local-embedding-model",
     ),
+    "report.render_parity.v1": ("report", "render-parity"),
     "report.weekly_anomaly.v1": ("report", "robust-anomalies", "--weekly"),
 }
 
