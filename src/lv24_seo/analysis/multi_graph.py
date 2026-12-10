@@ -1,0 +1,224 @@
+"""Bounded read-only federated lexical search of explicit immutable graph artifacts."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+from typing import Any
+
+from lv24_seo.analysis.clusters import _invalid, _unique_pairs
+from lv24_seo.analysis.evidence_graph import inspect_evidence_graph
+from lv24_seo.analysis.knowledge_index import (
+    MAX_HIT_EDGES,
+    MAX_HITS,
+    MAX_INDEX_BYTES,
+    _documents,
+    _error,
+    _read_snapshot,
+    _sidecars,
+    _snapshot,
+)
+from lv24_seo.analysis.page_policy import fingerprint
+from lv24_seo.analysis.retrieval import _text, _tokens
+from lv24_seo.core.envelope import partial
+
+MAX_MANIFEST_BYTES = 16_384
+MAX_GRAPHS = 8
+MAX_TOTAL_NODES = 4096
+MAX_TOTAL_INDEX_BYTES = 64_000_000
+PROFILE = "multi_graph_global_bm25_v1"
+_SHA = re.compile(r"[0-9a-f]{64}")
+_NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,80}\.sqlite3")
+
+
+def _manifest(path: Path, expected_sha256: str) -> list[dict[str, str]]:
+    if not isinstance(expected_sha256, str) or not _SHA.fullmatch(expected_sha256):
+        raise _invalid("require exact manifest SHA-256")
+    if path.is_symlink() or not path.is_file():
+        raise _invalid("manifest must be a regular non-symlink file")
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_MANIFEST_BYTES + 1)
+    if len(raw) > MAX_MANIFEST_BYTES or hashlib.sha256(raw).hexdigest() != expected_sha256:
+        raise _invalid("manifest size or SHA-256 mismatch")
+    data = json.loads(raw, object_pairs_hook=_unique_pairs)
+    if (
+        not isinstance(data, dict)
+        or set(data) != {"version", "graphs"}
+        or type(data["version"]) is not int
+        or data["version"] != 1
+        or not isinstance(data["graphs"], list)
+        or not 2 <= len(data["graphs"]) <= MAX_GRAPHS
+    ):
+        raise _invalid("require 2..8 explicitly selected graph artifacts")
+    rows = data["graphs"]
+    for row in rows:
+        if (
+            not isinstance(row, dict)
+            or set(row) != {"file", "graph_sha256"}
+            or not isinstance(row["file"], str)
+            or not _NAME.fullmatch(row["file"])
+            or row["file"].split(".")[0].upper()
+            in {
+                "CON",
+                "PRN",
+                "AUX",
+                "NUL",
+                *(f"COM{i}" for i in range(10)),
+                *(f"LPT{i}" for i in range(10)),
+            }
+            or not isinstance(row["graph_sha256"], str)
+            or not _SHA.fullmatch(row["graph_sha256"])
+        ):
+            raise _invalid("invalid graph artifact name or digest")
+    if len({r["file"].lower() for r in rows}) != len(rows) or len(
+        {r["graph_sha256"] for r in rows}
+    ) != len(rows):
+        raise _invalid("duplicate graph artifact or snapshot")
+    return sorted(rows, key=lambda row: row["graph_sha256"])
+
+
+def search_graphs(
+    manifest: Path,
+    query: str,
+    *,
+    manifest_sha256: str,
+    source_db: Path | None = None,
+    limit: int = 10,
+    strict: bool = False,
+) -> dict[str, Any]:
+    """Rebuild a transient global corpus from verified snapshots, not FTS postings."""
+    _text(query, 400)
+    if type(limit) is not int or not 1 <= limit <= MAX_HITS:
+        raise _invalid("invalid multi-graph result limit")
+    terms = sorted(set(_tokens(query)))
+    if not terms:
+        raise _invalid("knowledge query contains no searchable tokens")
+    match = " OR ".join('"' + term + '"' for term in terms)
+    try:
+        entries = _manifest(manifest, manifest_sha256)
+        root = manifest.resolve().parent
+        snapshots: dict[str, dict[str, Any]] = {}
+        documents: list[tuple[str, str, str]] = []
+        graph_rows = []
+        cumulative_bytes = 0
+        paths: list[Path] = []
+        for entry in entries:
+            path = root / entry["file"]
+            digest = entry["graph_sha256"]
+            if path.is_symlink() or not path.is_file() or path.resolve().parent != root:
+                raise _invalid("graph artifact must be a regular file beside manifest")
+            if any(os.path.samefile(path, previous) for previous in paths):
+                raise _invalid("duplicate graph artifact file identity")
+            paths.append(path)
+            size = path.stat().st_size
+            cumulative_bytes += size
+            if size > MAX_INDEX_BYTES or cumulative_bytes > MAX_TOTAL_INDEX_BYTES:
+                raise _invalid("multi-graph index byte budget exceeded")
+            if any(os.path.lexists(p) for p in _sidecars(path)):
+                raise _invalid("graph artifact must not have SQLite sidecars")
+            with closing(sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)) as conn:
+                conn.execute("PRAGMA query_only=ON")
+                conn.execute("PRAGMA trusted_schema=OFF")
+                snapshot = _read_snapshot(conn, digest)
+            data = snapshot["data"]
+            nodes = {n["id"]: n for n in data["nodes"]}
+            if source_db is not None:
+                current = inspect_evidence_graph(
+                    source_db,
+                    data["previous_run"]["id"],
+                    data["current_run"]["id"],
+                    nodes[data["root"]]["url"],
+                    depth=data["depth"],
+                    limit=data["page_limit"],
+                )
+                if fingerprint(_snapshot(current)) != digest:
+                    raise _invalid("multi-graph source changed; rebuild selected artifact")
+            docs = _documents(snapshot)
+            if len(documents) + len(docs) > MAX_TOTAL_NODES:
+                raise _invalid("multi-graph node budget exceeded")
+            documents.extend((digest, ident, text) for ident, text in docs)
+            snapshots[digest] = snapshot
+            graph_rows.append(
+                {
+                    "graph_sha256": digest,
+                    "source_state": "matched" if source_db is not None else "unverified",
+                    "source_truncated": snapshot["truncated"],
+                    "node_count": len(docs),
+                    "previous_run": data["previous_run"],
+                    "current_run": data["current_run"],
+                }
+            )
+
+        with closing(sqlite3.connect(":memory:")) as conn:
+            conn.execute(
+                "CREATE VIRTUAL TABLE corpus USING fts5(graph UNINDEXED, "
+                "node_id UNINDEXED, body, tokenize='unicode61 remove_diacritics 2')"
+            )
+            conn.executemany("INSERT INTO corpus VALUES (?,?,?)", documents)
+            total = conn.execute(
+                "SELECT count(*) FROM corpus WHERE corpus MATCH ?", (match,)
+            ).fetchone()[0]
+            ranking = conn.execute(
+                "SELECT graph,node_id FROM corpus WHERE corpus MATCH ? "
+                "ORDER BY bm25(corpus),graph,node_id LIMIT ?",
+                (match, limit),
+            ).fetchall()
+        hits = []
+        omitted = 0
+        for digest, ident in ranking:
+            data = snapshots[digest]["data"]
+            node = next(n for n in data["nodes"] if n["id"] == ident)
+            edges = [e for e in data["edges"] if ident in (e["source"], e["target"])]
+            omitted += max(0, len(edges) - MAX_HIT_EDGES)
+            hits.append(
+                {
+                    "graph_sha256": digest,
+                    "node": node,
+                    "edges": edges[:MAX_HIT_EDGES],
+                    "incident_edge_count": len(edges),
+                }
+            )
+        return partial(
+            {
+                "profile": PROFILE,
+                "manifest_sha256": manifest_sha256,
+                "graphs": graph_rows,
+                "candidate_nodes": len(documents),
+                "hits": hits,
+                "omitted_incident_edges": omitted,
+                "site_wide_complete": False,
+                "execution_authorized": False,
+            },
+            meta={
+                "total": total,
+                "truncated": bool(
+                    total > len(hits) or omitted or any(g["source_truncated"] for g in graph_rows)
+                ),
+                "request_count": 0,
+                "data_age_days": None,
+            },
+            limitations=[
+                "One transient global BM25 corpus of verified selected snapshots; no disk writes.",
+                "Repeated node IDs across different graphs remain separate historical evidence.",
+                "No edge merging, embedding search, site-wide coverage or causal inference.",
+                "Source checks are optional and sequential, not a simultaneous database snapshot.",
+                "Local URL text may contain sensitive query parameters; no network calls.",
+            ],
+            strict=strict,
+        )
+    except (
+        OSError,
+        sqlite3.Error,
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+        RecursionError,
+        StopIteration,
+    ) as exc:
+        raise _error() from exc

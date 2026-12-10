@@ -920,3 +920,109 @@ def test_vector_cli_preview_and_invalid_confirmation(tmp_path, monkeypatch):
     assert not json.loads(result.stdout)["data"]["created"] and not output.exists()
     result = CliRunner().invoke(app, [*args, "--graph-sha256", "0" * 64, "--allow-write"])
     assert result.exit_code == 2 and not output.exists()
+
+
+def test_multi_graph_global_corpus_and_provenance(tmp_path, monkeypatch):
+    import hashlib
+
+    from lv24_seo.analysis.knowledge_index import build_knowledge_index
+    from lv24_seo.analysis.multi_graph import search_graphs
+
+    db, ids, _, _ = fixture(tmp_path)
+    entries = []
+    for label, root in (("a", A), ("b", B)):
+        index = tmp_path / (label + ".sqlite3")
+        sha = build_knowledge_index(db, *ids, root, index=index)["data"]["graph_sha256"]
+        build_knowledge_index(db, *ids, root, index=index, allow_write=True, expected_sha256=sha)
+        entries.append({"file": index.name, "graph_sha256": sha})
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"version": 1, "graphs": entries}), encoding="utf-8")
+    sha = hashlib.sha256(manifest.read_bytes()).hexdigest()
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir() if p.is_file()}
+    r = search_graphs(manifest, "page", manifest_sha256=sha, source_db=db, limit=20)
+    data = r["data"]
+    assert len(data["graphs"]) == 2 and all(g["source_state"] == "matched" for g in data["graphs"])
+    assert data["candidate_nodes"] == sum(g["node_count"] for g in data["graphs"])
+    pairs = [(h["graph_sha256"], h["node"]["id"]) for h in data["hits"]]
+    assert len(pairs) == len(set(pairs))
+    assert {g for g, _ in pairs} == {e["graph_sha256"] for e in entries}
+    assert len({node for _, node in pairs}) < len(pairs)
+    assert r["meta"]["request_count"] == 0
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir() if p.is_file()} == before
+    manifest.write_text(json.dumps({"version": 1, "graphs": entries[::-1]}), encoding="utf-8")
+    with pytest.raises(SeoError, match="SHA-256 mismatch"):
+        search_graphs(manifest, "page", manifest_sha256=sha)
+    sha = hashlib.sha256(manifest.read_bytes()).hexdigest()
+    result = CliRunner().invoke(
+        app,
+        [
+            "report",
+            "knowledge-multi-search",
+            "--manifest",
+            str(manifest),
+            "--manifest-sha256",
+            sha,
+            "--query",
+            "page",
+            "--limit",
+            "20",
+            "--json",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["data"]["hits"] == data["hits"]
+    with monkeypatch.context() as m:
+        m.setattr("lv24_seo.analysis.multi_graph.MAX_TOTAL_INDEX_BYTES", 1)
+        with pytest.raises(SeoError, match="byte budget"):
+            search_graphs(manifest, "page", manifest_sha256=sha)
+    with monkeypatch.context() as m:
+        m.setattr("lv24_seo.analysis.multi_graph.MAX_TOTAL_NODES", 1)
+        with pytest.raises(SeoError, match="node budget"):
+            search_graphs(manifest, "page", manifest_sha256=sha)
+    limited = search_graphs(manifest, "page", manifest_sha256=sha, limit=1, strict=True)
+    assert envelope_exit_code(limited) == 5
+    with Store(db) as store:
+        store.upsert_issue(RULE, "high", "property", A)
+    with pytest.raises(SeoError, match="source changed"):
+        search_graphs(manifest, "page", manifest_sha256=sha, source_db=db)
+
+
+@pytest.mark.parametrize("filename", ["../a.sqlite3", "a/b.sqlite3", "a:stream.sqlite3", "a.db"])
+def test_multi_graph_rejects_nonlocal_names(tmp_path, filename):
+    import hashlib
+
+    from lv24_seo.analysis.multi_graph import search_graphs
+
+    manifest = tmp_path / "manifest.json"
+    raw = json.dumps(
+        {
+            "version": 1,
+            "graphs": [
+                {"file": filename, "graph_sha256": "a" * 64},
+                {"file": "b.sqlite3", "graph_sha256": "b" * 64},
+            ],
+        }
+    ).encode()
+    manifest.write_bytes(raw)
+    with pytest.raises(SeoError, match="artifact name"):
+        search_graphs(manifest, "page", manifest_sha256=hashlib.sha256(raw).hexdigest())
+
+
+def test_multi_graph_duplicate_digest_rejected(tmp_path):
+    import hashlib
+
+    from lv24_seo.analysis.multi_graph import search_graphs
+
+    manifest = tmp_path / "manifest.json"
+    raw = json.dumps(
+        {
+            "version": 1,
+            "graphs": [
+                {"file": "a.sqlite3", "graph_sha256": "a" * 64},
+                {"file": "b.sqlite3", "graph_sha256": "a" * 64},
+            ],
+        }
+    ).encode()
+    manifest.write_bytes(raw)
+    with pytest.raises(SeoError, match="duplicate graph"):
+        search_graphs(manifest, "page", manifest_sha256=hashlib.sha256(raw).hexdigest())

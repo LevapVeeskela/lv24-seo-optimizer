@@ -1,0 +1,32 @@
+from pathlib import Path
+import tempfile,runpy,hashlib,json,time
+from lv24_seo.analysis.knowledge_index import build_knowledge_index
+from lv24_seo.analysis.multi_graph import search_graphs
+test=runpy.run_path("tests/unit/test_evidence_graph.py")
+o=Path("../multi-graph-018.json")
+assert not o.exists()
+def digest(f):return hashlib.sha256(f.read_bytes()).hexdigest()
+with tempfile.TemporaryDirectory(prefix="seo-multi-graph-") as t:
+ p=Path(t);db,ids,_,_=test["fixture"](p,receipt=False)
+ entries=[]
+ for i,(root,depth) in enumerate([(test["A"],0),(test["A"],1),(test["A"],2),(test["B"],0),(test["B"],1),(test["B"],2),(test["C"],1),(test["C"],2)]):
+  index=p/f"graph-{i}.sqlite3"
+  v=build_knowledge_index(db,*ids,root,index=index,depth=depth)["data"]
+  sha=v["graph_sha256"]
+  build_knowledge_index(db,*ids,root,index=index,depth=depth,allow_write=True,expected_sha256=sha)
+  entries.append(dict(file=index.name,graph_sha256=sha))
+ m=p/"manifest.json";m.write_text(json.dumps(dict(version=1,graphs=entries)),encoding="utf-8")
+ sha=digest(m);before={f.name:digest(f) for f in p.iterdir() if f.is_file()};rows=[]
+ for q in ["page","noindex canonical","resolution"]:
+  for rep in range(3):
+   start=time.perf_counter();r=search_graphs(m,q,manifest_sha256=sha,source_db=db,limit=20);elapsed=time.perf_counter()-start
+   data=r["data"];assert len(data["graphs"])==8 and all(g["source_state"]=="matched" for g in data["graphs"])
+   hits=[(h["graph_sha256"],h["node"]["id"]) for h in data["hits"]]
+   assert len(set(hits))==len(hits) and r["meta"]["request_count"]==0
+   rows.append(dict(query=q,rep=rep+1,seconds=elapsed,candidates=data["candidate_nodes"],total=r["meta"]["total"],hits=hits,truncated=r["meta"]["truncated"]))
+  assert rows[-1]["hits"]==rows[-2]["hits"]==rows[-3]["hits"]
+ assert {f.name:digest(f) for f in p.iterdir() if f.is_file()}==before
+ report=dict(graphs=8,artifact_bytes=sum((p/e["file"]).stat().st_size for e in entries),files_unchanged=True,rows=rows,script_sha256=digest(Path(__file__)),limits="Synthetic historical snapshots; functional smoke, not relevance or scale qualification.")
+ o.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
+ print(json.dumps({k:v for k,v in report.items() if k!="rows"}))
+ print(json.dumps([{k:v for k,v in row.items() if k!="hits"} for row in rows]))
