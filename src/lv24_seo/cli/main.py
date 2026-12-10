@@ -4095,6 +4095,7 @@ def report_knowledge_multi_search(
     local_embedding_port: Annotated[
         int | None, typer.Option("--local-embedding-port", min=1, max=65535)
     ] = None,
+    ann_candidates: Annotated[int | None, typer.Option("--ann-candidates", min=1, max=1024)] = None,
     hybrid: Annotated[bool, typer.Option("--hybrid")] = False,
     strict: Annotated[bool, typer.Option("--strict")] = False,
     config_path: Annotated[Path | None, typer.Option("--config")] = None,
@@ -4117,6 +4118,7 @@ def report_knowledge_multi_search(
             model=local_embedding_model,
             port=local_embedding_port,
             hybrid=hybrid,
+            ann_candidates=ann_candidates,
         )
 
     payload = run_envelope(action)

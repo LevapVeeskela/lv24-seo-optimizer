@@ -11,6 +11,7 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
+from lv24_seo.analysis.ann import SignSketchIndex
 from lv24_seo.analysis.clusters import _invalid, _unique_pairs
 from lv24_seo.analysis.evidence_graph import inspect_evidence_graph
 from lv24_seo.analysis.knowledge_index import (
@@ -121,6 +122,7 @@ def search_graphs(
     model: str | None = None,
     port: int | None = None,
     hybrid: bool = False,
+    ann_candidates: int | None = None,
 ) -> dict[str, Any]:
     """Rebuild a transient global corpus from verified snapshots, not FTS postings."""
     _text(query, 400)
@@ -128,6 +130,13 @@ def search_graphs(
         raise _invalid("semantic port or hybrid search requires an explicit embedding model")
     if type(limit) is not int or not 1 <= limit <= MAX_HITS:
         raise _invalid("invalid multi-graph result limit")
+    if ann_candidates is not None and (
+        model is None
+        or hybrid
+        or type(ann_candidates) is not int
+        or not limit <= ann_candidates <= MAX_CACHED_TOTAL
+    ):
+        raise _invalid("ANN requires explicit model, cosine only and candidates >= limit")
     terms = sorted(set(_tokens(query)))
     if not terms:
         raise _invalid("knowledge query contains no searchable tokens")
@@ -135,6 +144,8 @@ def search_graphs(
     try:
         entries = _manifest(manifest, manifest_sha256)
         cached = "vector_file" in entries[0]
+        if ann_candidates is not None and not cached:
+            raise _invalid("ANN requires a verified vector manifest")
         if cached and model is None:
             raise _invalid("vector manifest requires explicit embedding model")
         root = manifest.resolve().parent
@@ -256,17 +267,27 @@ def search_graphs(
                     raise _invalid("cached vector dimensions differ from live model")
                 q = observed[-1]
                 scores: list[tuple[float, str]] = []
+                ann_rows: list[tuple[str, list[float]]] = []
                 for probe, (scoped_docs, vectors) in zip(observed[:-1], cache_groups, strict=True):
                     if (
                         sum(a * b for a, b in zip(probe, vectors[0], strict=True))
                         < MIN_PROBE_COSINE
                     ):
                         raise _invalid("multi-graph vector compatibility probe failed")
-                    scores.extend(
-                        (sum(a * b for a, b in zip(q, vector, strict=True)), doc["id"])
-                        for doc, vector in zip(scoped_docs, vectors, strict=True)
-                    )
-                ranked = [ident for _, ident in sorted(scores, key=lambda x: (-x[0], x[1]))]
+                    if ann_candidates is not None:
+                        ann_rows.extend(
+                            (doc["id"], vector)
+                            for doc, vector in zip(scoped_docs, vectors, strict=True)
+                        )
+                    else:
+                        scores.extend(
+                            (sum(a * b for a, b in zip(q, vector, strict=True)), doc["id"])
+                            for doc, vector in zip(scoped_docs, vectors, strict=True)
+                        )
+                if ann_candidates is not None:
+                    ranked = SignSketchIndex(ann_rows).rank(q, ann_candidates)
+                else:
+                    ranked = [ident for _, ident in sorted(scores, key=lambda x: (-x[0], x[1]))]
             else:
                 embedded, requests, dimensions = _embedding(
                     semantic_docs,
@@ -276,7 +297,16 @@ def search_graphs(
                     len(semantic_docs),
                 )
                 ranked = embedded["query"]
-            if len(ranked) != len(semantic_docs) or set(ranked) != {d["id"] for d in semantic_docs}:
+            expected = (
+                min(ann_candidates, len(semantic_docs))
+                if ann_candidates is not None
+                else len(semantic_docs)
+            )
+            if (
+                len(ranked) != expected
+                or len(set(ranked)) != expected
+                or not set(ranked).issubset({d["id"] for d in semantic_docs})
+            ):
                 raise _invalid("invalid multi-graph semantic ranking")
             ranked = (
                 _rrf([g + ":" + n for g, n in ranking], ranked, limit) if hybrid else ranked[:limit]
@@ -284,7 +314,25 @@ def search_graphs(
             ranking = [tuple(x.split(":", 1)) for x in ranked]
             total = len(semantic_docs)
             extra = {
-                "ranking_profile": "multi_graph_rrf_k60_v1" if hybrid else "multi_graph_cosine_v1",
+                "ranking_profile": (
+                    "multi_graph_sign_sketch_ann_v1"
+                    if ann_candidates is not None
+                    else "multi_graph_rrf_k60_v1"
+                    if hybrid
+                    else "multi_graph_cosine_v1"
+                ),
+                **(
+                    {
+                        "ann": {
+                            "candidate_budget": ann_candidates,
+                            "exact_scores": expected,
+                            "approximate": expected < len(semantic_docs),
+                            "persistent_index": False,
+                        }
+                    }
+                    if ann_candidates is not None
+                    else {}
+                ),
                 "embedding_model": model,
                 "embedding_dimensions": dimensions,
                 "model_promotion_authorized": False,
@@ -343,6 +391,14 @@ def search_graphs(
                         "Explicit loopback embedding of typed fields, URL paths and query text.",
                         "URL query/authority/fragment omitted; paths may be sensitive.",
                         "Global cosine or fixed equal-weight RRF; no cloud fallback.",
+                        *(
+                            [
+                                "Experimental sign-sketch shortlist and exact cosine rerank.",
+                                "Recall and speed are not guaranteed; index rebuilt per call.",
+                            ]
+                            if ann_candidates is not None
+                            else []
+                        ),
                         *(
                             ["One live probe per graph is not model revision attestation."]
                             if cached
