@@ -166,3 +166,27 @@ No chosen result, automatic intervention or outcome-based stopping.
 Use a trusted quiescent archive; hashes do not establish completeness,
 trusted time, provenance authenticity or recomputed statistical validity.
 No DB, network or filesystem writes.
+
+## Explicit terminal decision
+
+Preview completion using every result digest from experiment-status:
+```bash
+lv24-seo report experiment-decide --archive-dir experiments --protocol-sha256 PROTOCOL_SHA --decision completed --reason review_finished --expected-result RESULT_SHA --json
+```
+Repeat --expected-result for every archived result. To commit the identical
+decision, add --allow-write --decision-sha256 DECISION_SHA from the preview.
+For a protocol without results, use --decision cancelled and one of
+intervention_cancelled, data_unavailable or protocol_error; omit
+--expected-result. Cancellation after evaluation is refused.
+Completion is administrative, not a favorable verdict: inconclusive or
+multiple evaluations remain strict-incomplete in experiment-status.
+A single immutable decision-PROTOCOL_SHA.json binds the sorted inventory.
+Identical decision retries are idempotent; another decision is refused.
+The supported result archive writer refuses new writes (including retries)
+after the terminal record exists. It shares a per-protocol exclusive file
+lock with the terminal writer. A crash may leave a stale lock: inspect
+the archive and establish that no writer is active before manual removal.
+Do not run older writers or modify the archive externally. Status checks
+detect terminal/inventory drift, but cannot prove authentic time or prevent
+a malicious owner rewriting the entire archive. No DB updates, intervention,
+outcome selection, trusted timestamp or external attestation.

@@ -8,6 +8,8 @@ from __future__ import annotations
 import hashlib
 import os
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -113,6 +115,31 @@ def archive_protocol(
     )
 
 
+def terminal_path(root: Path, sha: str) -> Path:
+    if not _sha(sha):
+        raise _invalid("require exact lowercase protocol SHA-256")
+    return root / f"decision-{sha}.json"
+
+
+@contextmanager
+def experiment_write_lock(root: Path, sha: str) -> Iterator[None]:
+    """Serialize cooperative writers; stale lock requires trusted manual recovery."""
+    if not _sha(sha):
+        raise _invalid("require exact lowercase protocol SHA-256")
+    lock = root / f".experiment-{sha}.lock"
+    try:
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except OSError as exc:
+        raise _invalid(
+            "experiment write lock unavailable; inspect archive before recovery"
+        ) from exc
+    os.close(fd)
+    try:
+        yield
+    finally:
+        lock.unlink()
+
+
 def archive_result(directory: Path, result: dict[str, Any]) -> dict[str, Any]:
     """Archive a successful evaluation, including valid inconclusive results."""
     if not result.get("ok") or result["data"].get("profile") != "paired_seo_experiment_v1":
@@ -125,7 +152,11 @@ def archive_result(directory: Path, result: dict[str, Any]) -> dict[str, Any]:
         raise _invalid("experiment result exceeds archive byte limit")
     digest = hashlib.sha256(raw).hexdigest()
     name = f"result-{protocol_sha256}-{digest}.json"
-    created = _publish(root, name, raw, MAX_RESULT_BYTES)
+    with experiment_write_lock(root, protocol_sha256):
+        registered_protocol(root, protocol_sha256)
+        if os.path.lexists(terminal_path(root, protocol_sha256)):
+            raise _invalid("experiment already has a terminal decision")
+        created = _publish(root, name, raw, MAX_RESULT_BYTES)
     return {
         "profile": "local_experiment_result_archive_v1",
         "protocol_sha256": protocol_sha256,
