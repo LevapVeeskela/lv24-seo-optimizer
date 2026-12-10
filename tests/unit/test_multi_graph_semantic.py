@@ -105,3 +105,106 @@ def test_semantic_preflight_refuses_before_model(graphs, monkeypatch):
         store.upsert_issue(RULE, "high", "property", A)
     with pytest.raises(SeoError, match="source changed"):
         search_graphs(manifest, "page", manifest_sha256=sha, source_db=db, model="mock")
+
+
+@pytest.fixture
+def cached_graphs(graphs, tmp_path, monkeypatch):
+    from lv24_seo.analysis.knowledge_vectors import build_vectors
+
+    db, manifest, sha, entries = graphs
+    calls = []
+
+    def encoder(inputs, model, port):
+        calls.append(inputs)
+        assert model == "mock" and port == 1234
+        return [[1.0, 0.0] if "noindex" in text else [0.0, 1.0] for text in inputs], 1, 2
+
+    monkeypatch.setattr("lv24_seo.analysis.knowledge_vectors._encode_inputs", encoder)
+    monkeypatch.setattr("lv24_seo.analysis.multi_graph._encode_inputs", encoder)
+    monkeypatch.setattr("lv24_seo.analysis.retrieval._encode_inputs", encoder)
+    for entry in entries:
+        name = entry["file"].replace(".sqlite3", ".json")
+        report = build_vectors(
+            tmp_path / entry["file"],
+            tmp_path / name,
+            graph_sha256=entry["graph_sha256"],
+            model="mock",
+            allow_write=True,
+        )
+        entry.update(vector_file=name, vector_sha256=report["data"]["vector_sha256"])
+    assert len(calls) == 2
+    calls.clear()
+    cached = tmp_path / "cached.json"
+    cached.write_text(json.dumps({"version": 2, "graphs": entries}), encoding="utf-8")
+    return (
+        db,
+        manifest,
+        sha,
+        cached,
+        hashlib.sha256(cached.read_bytes()).hexdigest(),
+        entries,
+        calls,
+    )
+
+
+@pytest.mark.parametrize("hybrid", [False, True])
+def test_cached_multi_equivalence(cached_graphs, tmp_path, hybrid):
+    db, manifest, sha, cached, cs, entries, calls = cached_graphs
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir() if p.is_file()}
+    args = {"source_db": db, "model": "mock", "hybrid": hybrid, "limit": 20}
+    a = search_graphs(manifest, "noindex", manifest_sha256=sha, **args)
+    b = search_graphs(cached, "noindex", manifest_sha256=cs, **args)
+    assert a["data"]["hits"] == b["data"]["hits"]
+    assert a["meta"]["total"] == b["meta"]["total"]
+    assert len(calls[0]) == a["data"]["candidate_nodes"] + 1
+    assert len(calls[1]) == len(entries) + 1
+    assert b["data"]["compatibility_probes"] == 2 and b["data"]["vector_cache"] == "verified"
+    assert b["meta"]["request_count"] == 1
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir() if p.is_file()} == before
+
+
+def test_cached_multi_refusals_before_encoding(cached_graphs, tmp_path, monkeypatch):
+    _db, _, _, cached, cs, entries, calls = cached_graphs
+
+    def search(**kwargs):
+        return search_graphs(cached, "noindex", manifest_sha256=cs, **kwargs)
+
+    with pytest.raises(SeoError, match="explicit embedding model"):
+        search()
+    with monkeypatch.context() as m:
+        m.setattr("lv24_seo.analysis.multi_graph.MAX_CACHE_TOTAL_BYTES", 1)
+        with pytest.raises(SeoError, match="byte budget"):
+            search(model="mock")
+    with monkeypatch.context() as m:
+        m.setattr("lv24_seo.analysis.multi_graph.MAX_CACHED_TOTAL", 1)
+        with pytest.raises(SeoError, match="node budget"):
+            search(model="mock")
+    with pytest.raises(SeoError, match="identity mismatch"):
+        search(model="other")
+    path = tmp_path / entries[-1]["vector_file"]
+    raw = path.read_bytes()
+    path.write_bytes(raw + b" ")
+    with pytest.raises(SeoError, match="SHA-256 mismatch"):
+        search(model="mock")
+    path.write_bytes(raw)
+    assert not calls
+    monkeypatch.setattr(
+        "lv24_seo.analysis.multi_graph._encode_inputs",
+        lambda inputs, model, port: ([[0.6, 0.8]] * len(inputs), 1, 2),
+    )
+    with pytest.raises(SeoError, match="compatibility probe"):
+        search(model="mock")
+    assert path.read_bytes() == raw
+
+
+@pytest.mark.parametrize("name", ["../cache.json", "a/b.json", "CON.json", "x:alt.json"])
+def test_cached_multi_rejects_bad_names(cached_graphs, name):
+    _, _, _, cached, _, entries, calls = cached_graphs
+    entries[0]["vector_file"] = name
+    raw = json.dumps({"version": 2, "graphs": entries}).encode()
+    cached.write_bytes(raw)
+    with pytest.raises(SeoError, match="vector artifact name"):
+        search_graphs(
+            cached, "noindex", manifest_sha256=hashlib.sha256(raw).hexdigest(), model="mock"
+        )
+    assert not calls

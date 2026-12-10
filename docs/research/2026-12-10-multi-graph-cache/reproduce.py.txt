@@ -1,0 +1,42 @@
+from pathlib import Path
+import tempfile,runpy,hashlib,json,time,statistics
+from lv24_seo.analysis.knowledge_index import build_knowledge_index
+from lv24_seo.analysis.knowledge_vectors import build_vectors
+from lv24_seo.analysis.multi_graph import search_graphs
+test=runpy.run_path("tests/unit/test_evidence_graph.py")
+o=Path("../multi-graph-cache-018.json")
+assert not o.exists()
+def digest(f):return hashlib.sha256(f.read_bytes()).hexdigest()
+opts=dict(model="seo-qual-embedding",port=18090)
+with tempfile.TemporaryDirectory(prefix="seo-multi-cache-") as t:
+ p=Path(t);db,ids,_,_=test["fixture"](p,receipt=False)
+ entries=[];cached=[];build=[]
+ for i,(root,depth) in enumerate([(test["A"],0),(test["A"],1),(test["A"],2),(test["B"],0),(test["B"],1),(test["B"],2),(test["C"],1),(test["C"],2)]):
+  index=p/f"graph-{i}.sqlite3";vec=p/f"vector-{i}.json"
+  v=build_knowledge_index(db,*ids,root,index=index,depth=depth)["data"];sha=v["graph_sha256"]
+  build_knowledge_index(db,*ids,root,index=index,depth=depth,allow_write=True,expected_sha256=sha)
+  entry=dict(file=index.name,graph_sha256=sha);entries.append(entry)
+  start=time.perf_counter();b=build_vectors(index,vec,graph_sha256=sha,allow_write=True,**opts);elapsed=time.perf_counter()-start
+  assert b["data"]["vector_sha256"]==digest(vec)
+  cached.append(dict(**entry,vector_file=vec.name,vector_sha256=digest(vec)))
+  build.append(dict(nodes=b["data"]["node_count"],bytes=vec.stat().st_size,seconds=elapsed,requests=b["meta"]["request_count"]))
+ manifests=[]
+ for version,es in ((1,entries),(2,cached)):
+  m=p/f"manifest-{version}.json";m.write_text(json.dumps(dict(version=version,graphs=es)),encoding="utf-8");manifests.append((m,digest(m)))
+ before={f.name:digest(f) for f in p.iterdir() if f.is_file()};rows=[]
+ for q in ["page","noindex canonical","resolution"]:
+  for hybrid in (False,True):
+   ranks=[]
+   for version,(m,sha) in enumerate(manifests,1):
+    for rep in range(2):
+     start=time.perf_counter();r=search_graphs(m,q,manifest_sha256=sha,source_db=db,limit=20,hybrid=hybrid,**opts);elapsed=time.perf_counter()-start
+     data=r["data"];assert len(data["graphs"])==8 and data["candidate_nodes"]==84 and all(g["source_state"]=="matched" for g in data["graphs"])
+     hits=[(h["graph_sha256"],h["node"]["id"]) for h in data["hits"]]
+     assert r["meta"]["request_count"]==(11 if version==1 else 2)
+     if version==2:assert data["compatibility_probes"]==8 and data["vector_cache"]=="verified"
+     ranks.append(hits);rows.append(dict(query=q,hybrid=hybrid,version=version,rep=rep+1,seconds=elapsed,request_count=r["meta"]["request_count"],hits=hits))
+   assert all(x==ranks[0] for x in ranks)
+ assert {f.name:digest(f) for f in p.iterdir() if f.is_file()}==before
+ report=dict(graphs=8,nodes=84,dimensions=1024,build=build,files_unchanged=True,rankings_equal=True,rows=rows,script_sha256=digest(Path(__file__)),model_sha256="06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",limits="Synthetic functional equivalence only; one probe per graph not revision attestation.")
+ o.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
+ print(json.dumps(dict(build_seconds=sum(x["seconds"] for x in build),cache_bytes=sum(x["bytes"] for x in build),build_requests=sum(x["requests"] for x in build),median_live=statistics.median(x["seconds"] for x in rows if x["version"]==1),median_cached=statistics.median(x["seconds"] for x in rows if x["version"]==2),rows=len(rows))))

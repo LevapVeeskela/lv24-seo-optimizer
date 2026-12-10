@@ -161,5 +161,23 @@ source matches are validated before inference. No silently sampled graph.
 The model sees typed fields and URL paths, not authority, URL query or
 fragment; paths and caller query may still be sensitive.
 Graph-scoped identity is retained even for duplicate node IDs.
-No vector cache reuse or independent model relevance guarantee.
+No independent model relevance guarantee.
 The default lexical mode is unchanged. See [CUDA smoke](../research/2026-12-10-multi-graph-semantic/README.md).
+
+### Reuse existing graph vector caches
+
+Manifest version 2 requires all entries to have file, graph_sha256,
+vector_file and vector_sha256. Place the existing v1 JSON caches
+beside their graph files and the manifest; use distinct portable
+basenames and exact lowercase hashes. Choose the same explicit model
+used to build all caches. No mixed cached/on-demand manifest or
+silent fallback. The existing command and hybrid flag are unchanged.
+
+All graph and cache identities, dimensions and normalized vectors
+are verified before inference. Cached mode supports 1024 total nodes,
+256 per graph, eight graphs and 32 MB aggregate cache bytes.
+One compatibility probe per graph and the query are encoded together
+in batches of eight (one or two requests). Global exact cosine or
+fixed RRF retains graph-scoped identities. This is not ANN, model
+revision attestation or cross-workspace source mapping.
+See [CUDA comparison](../research/2026-12-10-multi-graph-cache/README.md).
