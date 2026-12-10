@@ -136,6 +136,19 @@ Identical node IDs in separate graphs remain separate evidence, identified
 by graph digest and node ID. Source verification checks each graph
 against the configured DB sequentially, not one simultaneous snapshot.
 Bounds: 8 graphs, 4096 total nodes, 64 MB aggregate index bytes, 20 hits.
-No persistent multi-graph database, graph-edge merging, multi-graph
-embeddings, or cross-workspace source mapping. All files remain unchanged.
+No persistent multi-graph database, graph-edge merging, or cross-workspace
+source mapping. All files remain unchanged.
 See [functional smoke](../research/2026-12-10-multi-graph/README.md).
+
+### Global semantic and hybrid multi-graph retrieval
+
+Add `--local-embedding-model MODEL --local-embedding-port 1234` to
+`report knowledge-multi-search` for global cosine, and `--hybrid` for
+fixed equal-weight RRF (k=60) with global BM25. At most 128 nodes total
+and 64 per graph in this on-demand mode. All graph snapshots and optional
+source matches are validated before inference. No silently sampled graph.
+The model sees typed fields and URL paths, not authority, URL query or
+fragment; paths and caller query may still be sensitive.
+Graph-scoped identity is retained even for duplicate node IDs.
+No vector cache reuse or independent model relevance guarantee.
+The default lexical mode is unchanged. See [CUDA smoke](../research/2026-12-10-multi-graph-semantic/README.md).

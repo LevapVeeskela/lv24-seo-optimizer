@@ -1,4 +1,4 @@
-"""Bounded read-only federated lexical search of explicit immutable graph artifacts."""
+"""Bounded read-only federated lexical and semantic search of explicit immutable graph artifacts."""
 
 from __future__ import annotations
 
@@ -20,16 +20,18 @@ from lv24_seo.analysis.knowledge_index import (
     _documents,
     _error,
     _read_snapshot,
+    _semantic_documents,
     _sidecars,
     _snapshot,
 )
 from lv24_seo.analysis.page_policy import fingerprint
-from lv24_seo.analysis.retrieval import _text, _tokens
+from lv24_seo.analysis.retrieval import _embedding, _rrf, _text, _tokens
 from lv24_seo.core.envelope import partial
 
 MAX_MANIFEST_BYTES = 16_384
 MAX_GRAPHS = 8
 MAX_TOTAL_NODES = 4096
+MAX_SEMANTIC_TOTAL = 128
 MAX_TOTAL_INDEX_BYTES = 64_000_000
 PROFILE = "multi_graph_global_bm25_v1"
 _SHA = re.compile(r"[0-9a-f]{64}")
@@ -90,9 +92,14 @@ def search_graphs(
     source_db: Path | None = None,
     limit: int = 10,
     strict: bool = False,
+    model: str | None = None,
+    port: int | None = None,
+    hybrid: bool = False,
 ) -> dict[str, Any]:
     """Rebuild a transient global corpus from verified snapshots, not FTS postings."""
     _text(query, 400)
+    if model is None and (port is not None or hybrid):
+        raise _invalid("semantic port or hybrid search requires an explicit embedding model")
     if type(limit) is not int or not 1 <= limit <= MAX_HITS:
         raise _invalid("invalid multi-graph result limit")
     terms = sorted(set(_tokens(query)))
@@ -154,6 +161,15 @@ def search_graphs(
                 }
             )
 
+        semantic_docs: list[dict[str, Any]] = []
+        if model is not None:
+            if len(documents) > MAX_SEMANTIC_TOTAL:
+                raise _invalid("multi-graph semantic search exceeds 128-node budget")
+            for digest, snapshot in snapshots.items():
+                semantic_docs.extend(
+                    {"id": digest + ":" + doc["id"], "text": doc["text"]}
+                    for doc in _semantic_documents(snapshot)
+                )
         with closing(sqlite3.connect(":memory:")) as conn:
             conn.execute(
                 "CREATE VIRTUAL TABLE corpus USING fts5(graph UNINDEXED, "
@@ -166,8 +182,32 @@ def search_graphs(
             ranking = conn.execute(
                 "SELECT graph,node_id FROM corpus WHERE corpus MATCH ? "
                 "ORDER BY bm25(corpus),graph,node_id LIMIT ?",
-                (match, limit),
+                (match, len(documents) if hybrid else limit),
             ).fetchall()
+        requests = 0
+        extra: dict[str, Any] = {}
+        if model is not None:
+            embedded, requests, dimensions = _embedding(
+                semantic_docs,
+                [{"id": "query", "text": query}],
+                model,
+                port if port is not None else 1234,
+                len(semantic_docs),
+            )
+            ranked = embedded["query"]
+            if len(ranked) != len(semantic_docs) or set(ranked) != {d["id"] for d in semantic_docs}:
+                raise _invalid("invalid multi-graph semantic ranking")
+            ranked = (
+                _rrf([g + ":" + n for g, n in ranking], ranked, limit) if hybrid else ranked[:limit]
+            )
+            ranking = [tuple(x.split(":", 1)) for x in ranked]
+            total = len(semantic_docs)
+            extra = {
+                "ranking_profile": "multi_graph_rrf_k60_v1" if hybrid else "multi_graph_cosine_v1",
+                "embedding_model": model,
+                "embedding_dimensions": dimensions,
+                "model_promotion_authorized": False,
+            }
         hits = []
         omitted = 0
         for digest, ident in ranking:
@@ -193,21 +233,33 @@ def search_graphs(
                 "omitted_incident_edges": omitted,
                 "site_wide_complete": False,
                 "execution_authorized": False,
+                **extra,
             },
             meta={
                 "total": total,
                 "truncated": bool(
                     total > len(hits) or omitted or any(g["source_truncated"] for g in graph_rows)
                 ),
-                "request_count": 0,
+                "request_count": requests,
                 "data_age_days": None,
             },
             limitations=[
                 "One transient global BM25 corpus of verified selected snapshots; no disk writes.",
                 "Repeated node IDs across different graphs remain separate historical evidence.",
-                "No edge merging, embedding search, site-wide coverage or causal inference.",
+                "No edge merging, site-wide coverage or causal inference.",
                 "Source checks are optional and sequential, not a simultaneous database snapshot.",
-                "Local URL text may contain sensitive query parameters; no network calls.",
+                *(
+                    [
+                        "Explicit loopback embedding of typed fields, URL paths and query text.",
+                        "URL query/authority/fragment omitted; paths may be sensitive.",
+                        "Global cosine or fixed equal-weight RRF; no cache or cloud fallback.",
+                        "Semantic relevance does not establish evidence correctness or causality.",
+                    ]
+                    if model is not None
+                    else [
+                        "Local URL text may contain sensitive query parameters; no network calls."
+                    ]
+                ),
             ],
             strict=strict,
         )
