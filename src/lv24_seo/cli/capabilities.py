@@ -1,0 +1,33 @@
+"""Versioned, additive feature declarations for clients of the CLI.
+
+Names describe implemented interfaces, not runtime availability, credentials,
+model quality, user consent or permission to write.
+"""
+
+from typing import Any
+
+# Values document the concrete CLI command/option backing each feature.
+FEATURES: dict[str, tuple[str, ...]] = {
+    "crawl.adaptive_batches.v1": ("crawl", "--adaptive-workers"),
+    "crawl.parallel_batches.v1": ("crawl", "--workers"),
+    "report.agent_consensus.v1": ("report", "agent-review"),
+    "report.agent_typed_context.v1": ("report", "agent-review", "--evidence-context"),
+    "report.ctr_pooled_history.v1": ("report", "ctr-evaluation", "--history-windows"),
+    "report.experiment_archive.v1": ("report", "experiment-register"),
+    "report.experiment_power.v1": ("report", "experiment-power"),
+    "report.knowledge_index.v1": ("report", "knowledge-index"),
+    "report.knowledge_search.v1": ("report", "knowledge-search"),
+    "report.knowledge_vectors.v1": ("report", "knowledge-vectors"),
+    "report.knowledge_vector_scale.v1": ("report", "knowledge-vectors", "--max-nodes"),
+    "report.multi_graph_lexical.v1": ("report", "knowledge-multi-search"),
+    "report.multi_graph_semantic.v1": (
+        "report",
+        "knowledge-multi-search",
+        "--local-embedding-model",
+    ),
+    "report.weekly_anomaly.v1": ("report", "robust-anomalies", "--weekly"),
+}
+
+
+def capability_manifest() -> dict[str, Any]:
+    return {"schema_version": 1, "features": sorted(FEATURES)}
