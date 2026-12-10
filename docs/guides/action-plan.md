@@ -105,6 +105,42 @@ selection fails; even a validated one authorizes no execution.
 Strict incomplete evidence and empty catalogues skip inference.
 Errors never silently substitute a deterministic or remote model.
 Mock tests cover adversarial transport/response/selection cases.
-Actual compatibility, latency and ranking quality of installed local
-models remain unverified. Only connect a trusted local server: the
+Functional compatibility of two installed local models was checked in a
+[synthetic smoke](../research/2026-12-10-agent-consensus/README.md); ranking quality remains unverified. Only connect a trusted local server: the
 engine cannot verify model weights or prevent server-side forwarding.
+
+## Explicit planner and reviewer adapters
+
+```bash
+lv24-seo report agent-review --previous-run 12 --current-run 13 --url https://example.com/a --planner MODEL_A --planner-port 1234 --reviewer MODEL_B --reviewer-port 1235 --strict --json
+```
+
+Omit the reviewer for a single model. Choose local (default), openai or
+groq for each role. Cloud review requires explicit
+`--allow-cloud-review` and the respective credential in
+`LV24_SEO_OPENAI_API_KEY` or `LV24_SEO_GROQ_API_KEY`. It may incur
+charges. Fixed HTTPS destinations; no custom base URLs or port overrides,
+environment proxy, redirects, automatic fallback or retries.
+Compatible chat-completion models must return exact requested model
+identity (choose a pinned model ID, not an alias that expands), JSON
+object output, temperature 0 support, stop reason and consistent usage.
+Cloud uses max_completion_tokens; OpenAI explicitly requests store=false
+(which is not a retention-policy guarantee). See provider API references:
+[OpenAI](https://platform.openai.com/docs/api-reference/chat/create),
+[Groq](https://console.groq.com/docs/api-reference).
+No live cloud qualification or free-tier guarantee.
+
+At most two independently prompted selectors, both receiving the same
+fixed catalogue of numbered action kinds, never site text, URLs, IDs,
+credentials (except provider authentication headers), or the other
+model's response. Distinct provider/model identities are required but
+do not establish independence. All credentials preflight before model
+calls; incomplete strict inputs skip calls. Evidence is rebuilt after
+each call, including before reviewer invocation. Only the intersection
+is retained, in catalogue order. Disputed IDs are explicit; no agreement
+means no selected actions. Strict exit 5 marks disagreement. Invalid
+responses and stale graph fail closed; no single-model fallback.
+Each model has the legacy response/usage limits, total at most two calls
+and 512 requested completion tokens. Reported token counts are checked
+after inference. No provider writes, tools, site changes or execution.
+The original deterministic and --local-model commands remain unchanged.
