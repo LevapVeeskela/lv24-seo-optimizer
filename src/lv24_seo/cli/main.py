@@ -3837,6 +3837,68 @@ def report_action_plan(
     emit(payload, as_json=as_json, lines=lines)
 
 
+@report_app.command("agent-review")
+def report_agent_review(
+    previous_run: Annotated[int, typer.Option("--previous-run", min=1)],
+    current_run: Annotated[int, typer.Option("--current-run", min=1)],
+    url: Annotated[str, typer.Option("--url")],
+    planner: Annotated[str, typer.Option("--planner")],
+    planner_provider: Annotated[str, typer.Option("--planner-provider")] = "local",
+    planner_port: Annotated[int, typer.Option("--planner-port", min=1, max=65535)] = 1234,
+    reviewer: Annotated[str | None, typer.Option("--reviewer")] = None,
+    reviewer_provider: Annotated[str | None, typer.Option("--reviewer-provider")] = None,
+    reviewer_port: Annotated[int | None, typer.Option("--reviewer-port", min=1, max=65535)] = None,
+    allow_cloud: Annotated[bool, typer.Option("--allow-cloud-review")] = False,
+    depth: Annotated[int, typer.Option("--depth", min=0, max=3)] = 1,
+    page_limit: Annotated[int, typer.Option("--page-limit", min=1, max=30)] = 30,
+    max_actions: Annotated[int, typer.Option("--max-actions", min=1, max=20)] = 10,
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Explicit one- or two-model review, never execution."""
+
+    def action() -> dict[str, Any]:
+        from lv24_seo.analysis.agent_review import review_agents
+        from lv24_seo.analysis.clusters import _invalid
+        from lv24_seo.analysis.local_review import ReviewAdapter
+        from lv24_seo.composition import DB_FILENAME
+
+        if reviewer is None and (reviewer_provider is not None or reviewer_port is not None):
+            raise _invalid("reviewer options require an explicit reviewer model")
+        second = (
+            ReviewAdapter(reviewer_provider or "local", reviewer, reviewer_port or 1234)
+            if reviewer is not None
+            else None
+        )
+        db = data_dir_path(load_config(config_path)) / DB_FILENAME
+        return review_agents(
+            db,
+            previous_run,
+            current_run,
+            url,
+            planner=ReviewAdapter(planner_provider, planner, planner_port),
+            reviewer=second,
+            allow_cloud=allow_cloud,
+            depth=depth,
+            page_limit=page_limit,
+            max_actions=max_actions,
+            strict=strict,
+        )
+
+    payload = run_envelope(action)
+    lines = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"Review: {data['agent_review']['status']}",
+            f"Model calls: {data['budget']['model_calls']}",
+            "Execution authorized: false",
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
 @report_app.command("knowledge-index")
 def report_knowledge_index(
     previous_run: Annotated[int, typer.Option("--previous-run", min=1)],

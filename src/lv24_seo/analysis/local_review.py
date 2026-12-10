@@ -1,10 +1,12 @@
-"""Single-call, explicit loopback model selection of review-only actions."""
+"""Bounded explicit model adapters and legacy loopback review-only actions."""
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -12,7 +14,7 @@ import httpx
 
 from lv24_seo.analysis.action_plan import build_action_plan
 from lv24_seo.analysis.clusters import _invalid, _unique_pairs
-from lv24_seo.core.errors import UPSTREAM_UNAVAILABLE, SeoError
+from lv24_seo.core.errors import AUTH_REQUIRED, UPSTREAM_UNAVAILABLE, WRITE_DISABLED, SeoError
 
 MAX_PROMPT_TOKENS = 4096
 MAX_COMPLETION_TOKENS = 256
@@ -26,6 +28,42 @@ _SYSTEM = (
     "Return only a JSON object with selection, a nonempty array of unique listed integers. "
     "Do not execute actions, invoke tools, add fields, or invent actions."
 )
+
+
+# Fixed HTTPS destinations; callers cannot inject endpoints, headers or proxy settings.
+_CLOUD = {
+    "openai": ("https://api.openai.com/v1/chat/completions", "LV24_SEO_OPENAI_API_KEY"),
+    "groq": ("https://api.groq.com/openai/v1/chat/completions", "LV24_SEO_GROQ_API_KEY"),
+}
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewAdapter:
+    provider: str
+    model: str
+    port: int = 1234
+
+    def validate(self, *, allow_cloud: bool = False) -> None:
+        if not isinstance(self.model, str) or not _MODEL.fullmatch(self.model):
+            raise _invalid("invalid explicit review model")
+        if type(self.port) is not int or not 1 <= self.port <= 65535:
+            raise _invalid("invalid local model port")
+        if self.provider == "local":
+            return
+        if self.provider not in _CLOUD or self.port != 1234:
+            raise _invalid("unknown review provider or cloud port override")
+        if allow_cloud is not True:
+            raise SeoError(code=WRITE_DISABLED, message="cloud review requires explicit consent")
+
+    def connection(self, *, allow_cloud: bool = False) -> tuple[str, dict[str, str]]:
+        self.validate(allow_cloud=allow_cloud)
+        if self.provider == "local":
+            return f"http://127.0.0.1:{self.port}/v1/chat/completions", {}
+        endpoint, env_name = _CLOUD[self.provider]
+        key = os.environ.get(env_name, "")
+        if not 1 <= len(key) <= 4096 or any(not 33 <= ord(c) <= 126 for c in key):
+            raise SeoError(code=AUTH_REQUIRED, message=f"configure {env_name} for cloud review")
+        return endpoint, {"Authorization": f"Bearer {key}"}
 
 
 def _error() -> SeoError:
@@ -46,8 +84,14 @@ def _client() -> httpx.Client:
 
 
 def _select(
-    model: str, port: int, candidates: list[dict[str, Any]]
+    model: str,
+    port: int,
+    candidates: list[dict[str, Any]],
+    *,
+    provider: str = "local",
+    allow_cloud: bool = False,
 ) -> tuple[list[int], dict[str, int]]:
+    endpoint, headers = ReviewAdapter(provider, model, port).connection(allow_cloud=allow_cloud)
     # No URLs, site text, opaque evidence IDs, user-provided prompt or tool definitions.
     public = [{"number": i + 1, "kind": a["kind"]} for i, a in enumerate(candidates)]
     request = {
@@ -61,15 +105,17 @@ def _select(
         "stream": False,
         "response_format": {"type": "json_object"},
     }
+    if provider != "local":
+        request["max_completion_tokens"] = request.pop("max_tokens")
+        if provider == "openai":
+            request["store"] = False
     if len(json.dumps(request).encode()) > MAX_REQUEST_BYTES:
         raise _invalid("local model request exceeds byte budget")
     deadline = time.monotonic() + DEADLINE_SECONDS
     try:
         with (
             _client() as client,
-            client.stream(
-                "POST", f"http://127.0.0.1:{port}/v1/chat/completions", json=request
-            ) as response,
+            client.stream("POST", endpoint, json=request, headers=headers) as response,
         ):
             if (
                 response.status_code != 200
@@ -137,6 +183,13 @@ def _select(
         AttributeError,
         RecursionError,
     ) as exc:
+        if provider != "local":
+            # Never propagate provider body, HTTP exception, request headers or credential.
+            raise SeoError(
+                code=UPSTREAM_UNAVAILABLE,
+                message="cloud review returned unavailable, invalid or over-budget evidence",
+                next_action="check selected compatible model; no retry or fallback executed",
+            ) from None
         raise _error() from exc
 
 

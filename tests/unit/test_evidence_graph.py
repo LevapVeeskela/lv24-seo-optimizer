@@ -1165,3 +1165,159 @@ def test_vector_scale_rejects_over_limit_and_cli_preview(tmp_path, monkeypatch):
         ],
     )
     assert result.exit_code == 2 and not cache.exists()
+
+
+@pytest.mark.parametrize("provider", ["local", "openai", "groq"])
+@pytest.mark.parametrize(
+    "mode", ["agree", "partial", "disagree", "stale", "redirect", "wrong_model"]
+)
+def test_agent_consensus_transport_and_refusal(tmp_path, monkeypatch, provider, mode):
+    import httpx
+
+    from lv24_seo.analysis.agent_review import review_agents
+    from lv24_seo.analysis.local_review import ReviewAdapter
+
+    db, ids, issue, _ = fixture(tmp_path, receipt=False)
+    before = db.read_bytes()
+    monkeypatch.setenv("LV24_SEO_OPENAI_API_KEY", "synthetic-openai")
+    monkeypatch.setenv("LV24_SEO_GROQ_API_KEY", "synthetic-groq")
+    calls = []
+
+    def handler(req):
+        body = json.loads(req.content)
+        calls.append(body)
+        is_second = body["model"] == "reviewer"
+        assert set(body["messages"][1]) == {"role", "content"}
+        assert all(set(x) == {"number", "kind"} for x in json.loads(body["messages"][1]["content"]))
+        assert A not in req.content.decode() and "private_payload" not in req.content.decode()
+        assert body["response_format"] == {"type": "json_object"}
+        if is_second and provider != "local":
+            endpoint = {
+                "openai": "https://api.openai.com/v1/chat/completions",
+                "groq": "https://api.groq.com/openai/v1/chat/completions",
+            }[provider]
+            assert str(req.url) == endpoint
+            assert req.headers["authorization"] == "Bearer synthetic-" + provider
+            assert body["max_completion_tokens"] == 256 and "max_tokens" not in body
+            assert (body.get("store") is False) == (provider == "openai")
+        else:
+            assert str(req.url) == "http://127.0.0.1:1234/v1/chat/completions"
+            assert "authorization" not in req.headers and body["max_tokens"] == 256
+        if mode == "stale" and not is_second:
+            with Store(db) as store:
+                store.set_issue_state(issue, "ignored")
+        if mode == "redirect" and is_second:
+            return httpx.Response(302, headers={"Location": "https://example.com/secret"})
+        indices = [1]
+        if mode == "partial" and not is_second:
+            indices = [1, 2]
+        if mode == "disagree" and is_second:
+            indices = [2]
+        data = {
+            "model": "wrong" if mode == "wrong_model" and is_second else body["model"],
+            "choices": [
+                {
+                    "index": 0,
+                    "finish_reason": "stop",
+                    "message": {"role": "assistant", "content": json.dumps({"selection": indices})},
+                }
+            ],
+            "usage": {"prompt_tokens": 100, "completion_tokens": 10, "total_tokens": 110},
+        }
+        return httpx.Response(200, stream=httpx.ByteStream(json.dumps(data).encode()))
+
+    monkeypatch.setattr(
+        "lv24_seo.analysis.local_review._client",
+        lambda: httpx.Client(
+            transport=httpx.MockTransport(handler), trust_env=False, follow_redirects=False
+        ),
+    )
+    args = {
+        "planner": ReviewAdapter("local", "planner"),
+        "reviewer": ReviewAdapter(provider, "reviewer"),
+        "allow_cloud": provider != "local",
+        "strict": True,
+    }
+    if mode in {"stale", "redirect", "wrong_model"}:
+        with pytest.raises(SeoError) as exc:
+            review_agents(db, *ids, A, **args)
+        assert "synthetic-" not in str(exc.value)
+        assert len(calls) == (1 if mode == "stale" else 2)
+    else:
+        p = review_agents(db, *ids, A, **args)
+        data = p["data"]
+        info = data["agent_review"]
+        assert (
+            info["status"]
+            == {"agree": "validated", "partial": "partial_consensus", "disagree": "no_consensus"}[
+                mode
+            ]
+        )
+        assert info["cloud_model_calls"] == int(provider != "local")
+        assert info["total_usage"]["total_tokens"] == 220
+        assert data["budget"] == {
+            "max_actions": 10,
+            "model_calls": 2,
+            "external_tool_calls": 0,
+            "writes": 0,
+        }
+        assert data["execution_authorized"] is False
+        assert envelope_exit_code(p) == (0 if mode == "agree" else 5)
+        assert data["proposal_validated"] == (mode != "disagree")
+        assert (len(data["selected_actions"] or [])) == int(mode != "disagree")
+        assert len(calls) == 2 and calls[0]["messages"] == calls[1]["messages"]
+    if mode != "stale":
+        assert db.read_bytes() == before
+
+
+def test_agent_review_consent_and_preflight(tmp_path, monkeypatch):
+    from lv24_seo.analysis.agent_review import review_agents
+    from lv24_seo.analysis.local_review import ReviewAdapter
+
+    db, ids, _, _ = fixture(tmp_path, receipt=False)
+    monkeypatch.delenv("LV24_SEO_GROQ_API_KEY", raising=False)
+    monkeypatch.setattr(
+        "lv24_seo.analysis.local_review._client", lambda: pytest.fail("unexpected network call")
+    )
+    local = ReviewAdapter("local", "planner")
+    cloud = ReviewAdapter("groq", "reviewer")
+    with pytest.raises(SeoError, match="explicit consent"):
+        review_agents(db, *ids, A, planner=local, reviewer=cloud)
+    with pytest.raises(SeoError, match="LV24_SEO_GROQ_API_KEY"):
+        review_agents(db, *ids, A, planner=local, reviewer=cloud, allow_cloud=True)
+    with pytest.raises(SeoError, match="distinct"):
+        review_agents(db, *ids, A, planner=local, reviewer=local)
+    with pytest.raises(SeoError, match="unknown review provider"):
+        review_agents(
+            db, *ids, A, planner=ReviewAdapter("https://example.com", "x"), allow_cloud=True
+        )
+    with pytest.raises(SeoError, match="cloud port"):
+        review_agents(db, *ids, A, planner=ReviewAdapter("groq", "x", 9999), allow_cloud=True)
+    p = review_agents(
+        db, *ids, A, planner=local, reviewer=cloud, allow_cloud=True, max_actions=1, strict=True
+    )
+    assert p["data"]["agent_review"]["status"] == "skipped_strict_incomplete"
+    assert p["data"]["budget"]["model_calls"] == 0
+    cfg = tmp_path / "seo.toml"
+    cfg.write_text('[storage]\ndata_dir = "."\n', encoding="utf-8")
+    args = [
+        "report",
+        "agent-review",
+        "--previous-run",
+        str(ids[0]),
+        "--current-run",
+        str(ids[1]),
+        "--url",
+        A,
+        "--config",
+        str(cfg),
+        "--planner",
+        "planner",
+        "--json",
+    ]
+    result = CliRunner().invoke(app, [*args, "--reviewer-provider", "groq"])
+    assert result.exit_code == 2, result.output
+    result = CliRunner().invoke(
+        app, [*args, "--reviewer", "reviewer", "--reviewer-provider", "groq"]
+    )
+    assert result.exit_code != 0 and "explicit consent" in result.stdout

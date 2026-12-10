@@ -1,0 +1,96 @@
+{
+  "runtime": "llama.cpp v1.1.1 CUDA",
+  "models": [
+    "Gemma 4 E2B Q4_K_M",
+    "Nemotron 3 Nano 4B Q8_0"
+  ],
+  "rows": [
+    {
+      "planner": "seo-consensus-gemma",
+      "reviewer": null,
+      "ok": true,
+      "status": "validated",
+      "seconds": 0.49183819998870604,
+      "exit_code": 0,
+      "selected": [
+        "review_observed_failure"
+      ],
+      "usage": {
+        "prompt_tokens": 93,
+        "completion_tokens": 18,
+        "total_tokens": 111
+      },
+      "model_calls": 1,
+      "cloud_calls": 0,
+      "writes": 0,
+      "execution_authorized": false
+    },
+    {
+      "planner": "seo-consensus-nemotron",
+      "reviewer": null,
+      "ok": true,
+      "status": "validated",
+      "seconds": 0.16221230001247022,
+      "exit_code": 0,
+      "selected": [
+        "review_observed_failure"
+      ],
+      "usage": {
+        "prompt_tokens": 100,
+        "completion_tokens": 7,
+        "total_tokens": 107
+      },
+      "model_calls": 1,
+      "cloud_calls": 0,
+      "writes": 0,
+      "execution_authorized": false
+    },
+    {
+      "planner": "seo-consensus-gemma",
+      "reviewer": "seo-consensus-nemotron",
+      "ok": true,
+      "status": "validated",
+      "seconds": 0.26662530000612605,
+      "exit_code": 0,
+      "selected": [
+        "review_observed_failure"
+      ],
+      "usage": {
+        "prompt_tokens": 193,
+        "completion_tokens": 28,
+        "total_tokens": 221
+      },
+      "model_calls": 2,
+      "cloud_calls": 0,
+      "writes": 0,
+      "execution_authorized": false
+    },
+    {
+      "planner": "seo-consensus-nemotron",
+      "reviewer": "seo-consensus-gemma",
+      "ok": true,
+      "status": "validated",
+      "seconds": 0.23779430000286084,
+      "exit_code": 0,
+      "selected": [
+        "review_observed_failure"
+      ],
+      "usage": {
+        "prompt_tokens": 193,
+        "completion_tokens": 28,
+        "total_tokens": 221
+      },
+      "model_calls": 2,
+      "cloud_calls": 0,
+      "writes": 0,
+      "execution_authorized": false
+    }
+  ],
+  "source_db_unchanged": true,
+  "script_sha256": "ecb13f1762c841621cb1acd28f3b02da0ac5c61e9379a4d882ea6a9a7178c27c",
+  "limits": "Synthetic numbered action catalogue functional smoke only, no ranking quality or independence claim; no cloud traffic.",
+  "candidate_module_sha256": {
+    "local_review.py": "ec0bab94e2ab9cc8c36f59397f44267f5d175f17861367c8841b4c21fefd04b9",
+    "agent_review.py": "578bfdcf44664c7a420397657a83d1caa7fb25258ae484ded70c7340d2ae4253"
+  }
+}
