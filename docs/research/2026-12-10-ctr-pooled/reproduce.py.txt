@@ -1,0 +1,55 @@
+"""Fixed paired CTR comparison, no parameter selection."""
+import hashlib,json,random,sys,time
+from pathlib import Path
+from datetime import date,timedelta
+from lv24_seo.analysis.ctr_evaluation import ctr_walk_forward
+from lv24_seo.store.datasets import DatasetIdentity
+from lv24_seo.store.repositories import content_hash
+SEED=2026121019
+N=200
+IMPRESSIONS=600
+START=date(2026,8,1)
+IDENTITY=json.loads(json.dumps(DatasetIdentity.gsc("sc-domain:example.invalid",("query","page"),aggregation="byPage").to_dict()))
+BASE=(.40,.25,.14)
+SCENARIOS={
+ "stable":[1.]*8,
+ "alternating":[1.,.55]*4,
+ "step":[1.]*4+[.55]*4,
+ "gradual_decline":[1.-.065*i for i in range(8)],
+}
+def collection(rows,i):
+ start=START+timedelta(days=i*7)
+ meta=dict(fetched_at="2026-12-01T00:00:00Z",row_cap=100,observed_count=len(rows),truncated=False,response_aggregation="byPage")
+ obj=dict(dataset_id=content_hash(IDENTITY),start=start.isoformat(),end=(start+timedelta(days=6)).isoformat(),metadata=meta,rows=rows)
+ return {**obj,"collection_id":content_hash(obj),"identity":IDENTITY,"coverage":"provider_limited","fetched_at":meta["fetched_at"]}
+def run():
+ rng=random.Random(SEED);summary=[]
+ for name,multipliers in SCENARIOS.items():
+  sums={h:dict(brier=0.,wins=0,folds=0) for h in (1,2,4)}
+  for rep in range(N):
+   series=[]
+   for i,m in enumerate(multipliers):
+    rows=[]
+    for j,p in enumerate(BASE):
+     clicks=sum(rng.random()<p*m for _ in range(IMPRESSIONS))
+     rows.append(dict(query=str(j),page=f"https://example.invalid/{j}",position=j+1,clicks=clicks,impressions=IMPRESSIONS))
+    series.append(collection(rows,i))
+   baseline=None
+   for h in (1,2,4):
+    r=ctr_walk_forward(series[4-h:],history_windows=h)
+    e=r["data"]["evaluation"];folds=r["data"]["folds"]
+    assert e["fold_count"]==e["eligible_folds"]==4 and not e["promotion_authorized"]
+    ids=[f["holdout"]["collection_id"] for f in folds]
+    scores=[f["adaptive_brier"] for f in folds]
+    if h==1:baseline=(ids,scores)
+    else:assert baseline==(ids,scores)
+    vals=scores if h==1 else [f["pooled_brier"] for f in folds]
+    sums[h]["brier"]+=sum(vals);sums[h]["wins"]+=sum(v<b for v,b in zip(vals,scores));sums[h]["folds"]+=4
+  for h,c in sums.items():
+   c["mean_brier"]=c.pop("brier")/c["folds"]
+   c["win_fraction_vs_one"]=c["wins"]/c["folds"]
+  for c in sums.values():c["relative_gain_vs_one"]=(sums[1]["mean_brier"]-c["mean_brier"])/sums[1]["mean_brier"]
+  summary.append(dict(scenario=name,models=sums));print(name,json.dumps(sums),flush=True)
+ return dict(seed=SEED,replicates=N,impressions_per_bin=IMPRESSIONS,source="7dd1d9e2355a4abf0c17953390cdeb6e883b87e6 + pooled candidate",script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),scenarios=summary,limits="Synthetic independent Bernoulli clicks; fixed changes; identical holdouts; no real-site inference, model selection or significance claim.")
+if __name__=="__main__":
+ with Path(sys.argv[1]).open("x",encoding="utf-8") as f:json.dump(run(),f,indent=2)

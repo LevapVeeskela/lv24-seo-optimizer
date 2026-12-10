@@ -116,3 +116,76 @@ def test_period_gap_rejected(tmp_path):
     db, ids = make_series(tmp_path, [(500, 300, 200)] * 5, shifted_at=3)
     with pytest.raises(SeoError, match="adjacent"):
         ctr_walk_forward(read_collection_series(db, ids))
+
+
+@pytest.mark.parametrize("history", [2, 3, 4])
+def test_pooled_folds_use_only_prior_windows(tmp_path, history):
+    db, ids = make_series(tmp_path, [(500, 300, 200)] * 8)
+    before = db.read_bytes()
+    collections = read_collection_series(db, ids)
+    a = ctr_walk_forward(collections)
+    b = ctr_walk_forward(collections, history_windows=history, strict=True)
+    data = b["data"]
+    assert data["history_windows"] == history
+    assert data["evaluation"]["fold_count"] == 8 - history
+    assert data["evaluation"]["eligible_folds"] == 8 - history
+    assert not data["evaluation"]["promotion_authorized"]
+    for fold in data["folds"]:
+        i = fold["fold"]
+        assert [x["collection_id"] for x in fold["pooled_training"]] == ids[i - history : i]
+        assert fold["holdout"]["collection_id"] == ids[i]
+        baseline = a["data"]["folds"][i - 1]
+        assert fold["adaptive_brier"] == baseline["adaptive_brier"]
+        assert fold["scored_impressions"] == baseline["scored_impressions"]
+        assert fold["pooled_brier"] < fold["adaptive_brier"]
+    assert db.read_bytes() == before
+
+
+def test_pooled_rejects_short_history_and_capped_training(tmp_path):
+    db, ids = make_series(tmp_path, [(500, 300, 200)] * 6, truncate_at=0)
+    series = read_collection_series(db, ids)
+    for invalid in (0, 5, True):
+        with pytest.raises(SeoError, match="history windows"):
+            ctr_walk_forward(series, history_windows=invalid)
+    with pytest.raises(SeoError, match="four holdout"):
+        ctr_walk_forward(series, history_windows=3)
+    p = ctr_walk_forward(series, history_windows=2, strict=True)
+    assert p["data"]["folds"][0]["limitations"] == ["capped_collection"]
+    assert p["data"]["evaluation"]["pooled_screen_pass"] is None
+    assert envelope_exit_code(p) == 5
+
+
+def test_pooled_extra_support_not_used_in_paired_scores(tmp_path):
+    db, ids = make_series(tmp_path, [(500, 300, 200), (500, 300)] + [(500, 300, 200)] * 4)
+    p = ctr_walk_forward(read_collection_series(db, ids), history_windows=2)
+    fold = p["data"]["folds"][0]
+    assert fold["pooled_only_supported_impressions"] == 1000
+    assert fold["scored_impressions"] == 2000
+    assert fold["unscored_impressions"] == 1000 and not fold["eligible"]
+    assert p["data"]["evaluation"]["pooled_screen_pass"] is None
+
+
+def test_pooled_cli_matches_library(tmp_path):
+    db, ids = make_series(tmp_path, [(500, 300, 200)] * 6)
+    cfg = tmp_path / "seo.toml"
+    cfg.write_text('[storage]\ndata_dir = "."\n', encoding="utf-8")
+    before = db.read_bytes()
+    args = [
+        "report",
+        "ctr-evaluation",
+        "--config",
+        str(cfg),
+        "--history-windows",
+        "2",
+        "--strict",
+        "--json",
+    ]
+    for ident in ids:
+        args.extend(["--collection", ident])
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 0, result.output
+    assert (
+        json.loads(result.stdout)["data"]
+        == ctr_walk_forward(read_collection_series(db, ids), history_windows=2, strict=True)["data"]
+    )
+    assert db.read_bytes() == before
