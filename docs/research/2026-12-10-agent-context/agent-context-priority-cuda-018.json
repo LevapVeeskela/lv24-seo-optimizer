@@ -1,0 +1,196 @@
+{
+  "runtime": "llama.cpp v1.1.1 CUDA",
+  "models": [
+    "Gemma 4 E2B Q4_K_M",
+    "Nemotron 3 Nano 4B Q8_0"
+  ],
+  "rows": [
+    {
+      "context": false,
+      "planner": "seo-context-gemma",
+      "reviewer": null,
+      "ok": true,
+      "status": "validated",
+      "priority_check": null,
+      "priority_gap_count": 0,
+      "seconds": 0.53167179999582,
+      "exit_code": 0,
+      "selected": [
+        "review_observed_failure"
+      ],
+      "usage": {
+        "prompt_tokens": 93,
+        "completion_tokens": 18,
+        "total_tokens": 111
+      },
+      "model_calls": 1,
+      "cloud_calls": 0,
+      "writes": 0,
+      "execution_authorized": false
+    },
+    {
+      "context": false,
+      "planner": "seo-context-nemotron",
+      "reviewer": null,
+      "ok": true,
+      "status": "validated",
+      "priority_check": null,
+      "priority_gap_count": 0,
+      "seconds": 0.17663690001063515,
+      "exit_code": 0,
+      "selected": [
+        "review_observed_failure"
+      ],
+      "usage": {
+        "prompt_tokens": 100,
+        "completion_tokens": 7,
+        "total_tokens": 107
+      },
+      "model_calls": 1,
+      "cloud_calls": 0,
+      "writes": 0,
+      "execution_authorized": false
+    },
+    {
+      "context": false,
+      "planner": "seo-context-gemma",
+      "reviewer": "seo-context-nemotron",
+      "ok": true,
+      "status": "validated",
+      "priority_check": null,
+      "priority_gap_count": 0,
+      "seconds": 0.30550630000652745,
+      "exit_code": 0,
+      "selected": [
+        "review_observed_failure"
+      ],
+      "usage": {
+        "prompt_tokens": 193,
+        "completion_tokens": 28,
+        "total_tokens": 221
+      },
+      "model_calls": 2,
+      "cloud_calls": 0,
+      "writes": 0,
+      "execution_authorized": false
+    },
+    {
+      "context": false,
+      "planner": "seo-context-nemotron",
+      "reviewer": "seo-context-gemma",
+      "ok": true,
+      "status": "validated",
+      "priority_check": null,
+      "priority_gap_count": 0,
+      "seconds": 0.27502539999841247,
+      "exit_code": 0,
+      "selected": [
+        "review_observed_failure"
+      ],
+      "usage": {
+        "prompt_tokens": 193,
+        "completion_tokens": 28,
+        "total_tokens": 221
+      },
+      "model_calls": 2,
+      "cloud_calls": 0,
+      "writes": 0,
+      "execution_authorized": false
+    },
+    {
+      "context": true,
+      "planner": "seo-context-gemma",
+      "reviewer": null,
+      "ok": true,
+      "status": "priority_gap",
+      "priority_check": "gap",
+      "priority_gap_count": 1,
+      "seconds": 0.18887509999331087,
+      "exit_code": 5,
+      "selected": [
+        "review_resolution_candidate"
+      ],
+      "usage": {
+        "prompt_tokens": 261,
+        "completion_tokens": 17,
+        "total_tokens": 278
+      },
+      "model_calls": 1,
+      "cloud_calls": 0,
+      "writes": 0,
+      "execution_authorized": false
+    },
+    {
+      "context": true,
+      "planner": "seo-context-nemotron",
+      "reviewer": null,
+      "ok": true,
+      "status": "priority_gap",
+      "priority_check": "gap",
+      "priority_gap_count": 1,
+      "seconds": 0.46214070000860374,
+      "exit_code": 5,
+      "selected": [
+        "review_resolution_candidate"
+      ],
+      "usage": {
+        "prompt_tokens": 266,
+        "completion_tokens": 7,
+        "total_tokens": 273
+      },
+      "model_calls": 1,
+      "cloud_calls": 0,
+      "writes": 0,
+      "execution_authorized": false
+    },
+    {
+      "context": true,
+      "planner": "seo-context-gemma",
+      "reviewer": "seo-context-nemotron",
+      "ok": true,
+      "status": "priority_gap",
+      "priority_check": "gap",
+      "priority_gap_count": 1,
+      "seconds": 0.3132307999912882,
+      "exit_code": 5,
+      "selected": [
+        "review_resolution_candidate"
+      ],
+      "usage": {
+        "prompt_tokens": 528,
+        "completion_tokens": 24,
+        "total_tokens": 552
+      },
+      "model_calls": 2,
+      "cloud_calls": 0,
+      "writes": 0,
+      "execution_authorized": false
+    },
+    {
+      "context": true,
+      "planner": "seo-context-nemotron",
+      "reviewer": "seo-context-gemma",
+      "ok": true,
+      "status": "priority_gap",
+      "priority_check": "gap",
+      "priority_gap_count": 1,
+      "seconds": 0.36573269999644253,
+      "exit_code": 5,
+      "selected": [
+        "review_resolution_candidate"
+      ],
+      "usage": {
+        "prompt_tokens": 528,
+        "completion_tokens": 24,
+        "total_tokens": 552
+      },
+      "model_calls": 2,
+      "cloud_calls": 0,
+      "writes": 0,
+      "execution_authorized": false
+    }
+  ],
+  "source_db_unchanged": true,
+  "script_sha256": "95524c742e30732060e951cbdc9915c43de1bdb9a3fbcc09ace4dc00a07f5708",
+  "limits": "Synthetic two-action catalogue functional smoke only, no ranking quality or independence claim; no cloud traffic."
+}

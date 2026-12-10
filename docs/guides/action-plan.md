@@ -144,3 +144,31 @@ Each model has the legacy response/usage limits, total at most two calls
 and 512 requested completion tokens. Reported token counts are checked
 after inference. No provider writes, tools, site changes or execution.
 The original deterministic and --local-model commands remain unchanged.
+
+### Experimental typed context and deterministic priority check
+
+Add `--evidence-context` to `report agent-review`. Both models receive
+the same closed set of typed features: target kind, allowlisted SEO rule,
+previous/current observation, local issue state, canonical graph distance
+from root, task-state counts, evidence edge count and graph incompleteness.
+Unrecognized enum values are unknown. No URLs, payloads, user prompts,
+arbitrary task kinds, IDs or free-form evidence. The context digest binds
+the ordered context to the same graph/catalogue; revalidated after each
+call. Explicitly selecting context and a cloud provider sends these
+derived SEO features to that provider and may incur costs.
+
+Planner/reviewer instructions differ; neither sees the other's output.
+Empty selection is explicit abstention; no consensus means strict exit 5.
+Local contextual mode requires JSON Schema response_format support;
+cloud retains JSON-object transport. Both still reject extra keys,
+duplicates, out-of-range IDs, malformed output and budget violations.
+No retry or fallback on unsupported schema. Legacy mode unchanged.
+
+Unanimity is not priority correctness. If an accepted selection includes
+a lower-priority action but omits an available higher-priority action,
+the result is priority_gap, with omitted IDs and strict exit 5. The
+diagnostic selection is retained, no automatic substitution/execution.
+The fixed catalogue priorities are observed failure, missing evidence,
+resolution review, historical receipt; same-priority omissions are
+not covered by this check. See [negative CUDA diagnostic](../research/2026-12-10-agent-context/README.md).
+The contextual profile remains experimental, not quality-promoted.
