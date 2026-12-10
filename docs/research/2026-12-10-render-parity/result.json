@@ -1,0 +1,80 @@
+{
+  "playwright": "1.65.1",
+  "browser": "159.0.8154.6",
+  "chromiumSandboxRequested": true,
+  "sourceSha256": "65a0eb1682f6c506230634fe693d0789894973994d1e99f4437442e8875c4eaa",
+  "raw": "<!doctype html><html><head><title>Shell</title><link rel=\"canonical\" href=\"/shell\"><meta name=\"robots\" content=\"index,follow\"></head><body><main id=\"root\"></main><script src=\"/hydrate.js\"></script></body></html>",
+  "rows": [
+    {
+      "rep": 1,
+      "seconds": 0.17609590000000003,
+      "decisions": [
+        "fixture_document",
+        "fixture_script",
+        "blocked_canary"
+      ],
+      "sockets": 1,
+      "outcomes": {
+        "fetchBlocked": true,
+        "wsBlocked": true,
+        "workerRegistrations": 0
+      },
+      "observed": {
+        "title": "Hydrated product",
+        "canonical": "/product",
+        "robots": "noindex,follow",
+        "h1": "Hydrated product",
+        "links": 1
+      },
+      "html": "<!DOCTYPE html><html><head><title>Hydrated product</title><link rel=\"canonical\" href=\"/product\"><meta name=\"robots\" content=\"noindex,follow\"></head><body><main id=\"root\"><h1>Hydrated product</h1><a href=\"/detail\">Details</a></main><script src=\"/hydrate.js\"></script></body></html>"
+    },
+    {
+      "rep": 2,
+      "seconds": 0.0617983999999999,
+      "decisions": [
+        "fixture_document",
+        "fixture_script",
+        "blocked_canary"
+      ],
+      "sockets": 1,
+      "outcomes": {
+        "fetchBlocked": true,
+        "wsBlocked": true,
+        "workerRegistrations": 0
+      },
+      "observed": {
+        "title": "Hydrated product",
+        "canonical": "/product",
+        "robots": "noindex,follow",
+        "h1": "Hydrated product",
+        "links": 1
+      },
+      "html": "<!DOCTYPE html><html><head><title>Hydrated product</title><link rel=\"canonical\" href=\"/product\"><meta name=\"robots\" content=\"noindex,follow\"></head><body><main id=\"root\"><h1>Hydrated product</h1><a href=\"/detail\">Details</a></main><script src=\"/hydrate.js\"></script></body></html>"
+    },
+    {
+      "rep": 3,
+      "seconds": 0.055610999999999876,
+      "decisions": [
+        "fixture_document",
+        "fixture_script",
+        "blocked_canary"
+      ],
+      "sockets": 1,
+      "outcomes": {
+        "fetchBlocked": true,
+        "wsBlocked": true,
+        "workerRegistrations": 0
+      },
+      "observed": {
+        "title": "Hydrated product",
+        "canonical": "/product",
+        "robots": "noindex,follow",
+        "h1": "Hydrated product",
+        "links": 1
+      },
+      "html": "<!DOCTYPE html><html><head><title>Hydrated product</title><link rel=\"canonical\" href=\"/product\"><meta name=\"robots\" content=\"noindex,follow\"></head><body><main id=\"root\"><h1>Hydrated product</h1><a href=\"/detail\">Details</a></main><script src=\"/hydrate.js\"></script></body></html>"
+    }
+  ],
+  "serverHits": 0,
+  "limitation": "Trusted synthetic fixture only. Routing is not an OS-level egress or filesystem sandbox."
+}

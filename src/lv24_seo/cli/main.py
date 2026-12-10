@@ -3903,6 +3903,40 @@ def report_agent_review(
     emit(payload, as_json=as_json, lines=lines)
 
 
+@report_app.command("render-parity")
+def report_render_parity(
+    raw: Annotated[Path, typer.Option("--raw")],
+    rendered: Annotated[Path, typer.Option("--rendered")],
+    url: Annotated[str, typer.Option("--url")],
+    raw_sha256: Annotated[str, typer.Option("--raw-sha256")],
+    rendered_sha256: Annotated[str, typer.Option("--rendered-sha256")],
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Compare explicit raw and rendered HTML snapshots without executing scripts."""
+    from lv24_seo.crawl.render_check import compare_rendered_files
+
+    payload = run_envelope(
+        lambda: compare_rendered_files(
+            raw,
+            rendered,
+            url=url,
+            raw_sha256=raw_sha256,
+            rendered_sha256=rendered_sha256,
+            strict=strict,
+        )
+    )
+    lines = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"Markup parity: {data['state']}",
+            *[f"Changed: {name}" for name in data["changed_signals"] or []],
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
 @report_app.command("knowledge-index")
 def report_knowledge_index(
     previous_run: Annotated[int, typer.Option("--previous-run", min=1)],

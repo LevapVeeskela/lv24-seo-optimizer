@@ -1238,3 +1238,18 @@ Optional weekly aggregate evidence: `report robust-anomalies --previous ID --cur
 ### Engine capability discovery
 
 The version --json data.capabilities object declares schema_version 1 and sorted feature IDs. It describes CLI interfaces, not runtime availability, credentials, consent, model quality or write authorization. Clients must treat absent, malformed or unsupported manifests as unknown; do not infer new interfaces from the version number alone.
+
+### Raw vs rendered HTML parity (offline)
+
+```bash
+lv24-seo report render-parity --url https://example.com/ --raw raw.html --raw-sha256 RAW_SHA --rendered dom.html --rendered-sha256 DOM_SHA --strict --json
+```
+
+Supply exact SHA-256 digests of two explicit UTF-8 snapshots, each at most
+500000 bytes. Compares fixed recovered title/description, canonical,
+meta robots, H1, link-set hashes/counts, JSON-LD count and word count.
+Incomplete or ambiguous canonical markup returns unknown (strict exit 5).
+Changed signals are observations, not regressions or indexability
+conclusions. Does not launch a browser or execute JavaScript. No DB
+writes or network calls; capture identity and timing are not attested.
+See [trusted Chromium smoke and production isolation gates](research/2026-12-10-render-parity/README.md).

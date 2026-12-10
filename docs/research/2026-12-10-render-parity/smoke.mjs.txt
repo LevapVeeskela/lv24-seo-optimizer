@@ -1,0 +1,91 @@
+// Trusted synthetic fixture only. Routing is not an OS security boundary.
+import { chromium } from "playwright";
+import { createServer } from "node:http";
+import { writeFile, readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import assert from "node:assert/strict";
+import { performance } from "node:perf_hooks";
+
+const origin = "https://render-fixture.invalid";
+const raw = '<!doctype html><html><head><title>Shell</title><link rel="canonical" href="/shell"><meta name="robots" content="index,follow"></head><body><main id="root"></main><script src="/hydrate.js"></script></body></html>';
+const script = `
+document.title = 'Hydrated product';
+document.querySelector('link[rel=canonical]').href = '/product';
+document.querySelector('meta[name=robots]').content = 'noindex,follow';
+document.getElementById('root').innerHTML = '<h1>Hydrated product</h1><a href="/detail">Details</a>';
+window.__fixtureDone = true;
+`;
+let serverHits = 0;
+const server = createServer((req, res) => {
+  serverHits++;
+  res.writeHead(200, {"Content-Type":"text/plain"}); res.end("canary");
+});
+server.on("upgrade", (_req, socket) => { serverHits++; socket.destroy(); });
+await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+const canary = "http://127.0.0.1:" + server.address().port;
+const rows = [];
+let browser;
+try {
+  browser = await chromium.launch({headless:true, chromiumSandbox:true});
+  for (let rep=0; rep<3; rep++) {
+    const context = await browser.newContext({serviceWorkers:"block",acceptDownloads:false});
+    try {
+      const decisions = [];
+      let sockets = 0;
+      await context.routeWebSocket("**/*", ws => { sockets++; ws.close({code:1008,reason:"blocked"}); });
+      await context.route("**/*", async route => {
+        const req = route.request();
+        const url = req.url();
+        if (req.method() === "GET" && url === origin + "/" && req.isNavigationRequest()) {
+          decisions.push("fixture_document");
+          await route.fulfill({status:200,contentType:"text/html",body:raw});
+        } else if (req.method() === "GET" && url === origin + "/hydrate.js" && req.resourceType() === "script") {
+          decisions.push("fixture_script");
+          await route.fulfill({status:200,contentType:"application/javascript",body:script});
+        } else {
+          decisions.push(url.startsWith(canary) ? "blocked_canary" : "blocked_other");
+          await route.abort("blockedbyclient");
+        }
+      });
+      const page = await context.newPage();
+      const start = performance.now();
+      await page.goto(origin+"/",{waitUntil:"load",timeout:5000});
+      await page.waitForFunction(()=>window.__fixtureDone===true,{},{timeout:2000});
+      const outcomes = await page.evaluate(async canary => {
+        const fetchBlocked = await fetch(canary+"/probe").then(()=>false,()=>true);
+        const wsBlocked = await new Promise(resolve => {
+          const ws = new WebSocket("wss://render-fixture.invalid/socket");
+          const timer = setTimeout(()=>resolve(false),1500);
+          ws.onclose = () => {clearTimeout(timer);resolve(true)};
+          ws.onerror = () => {clearTimeout(timer);resolve(true)};
+        });
+        return {fetchBlocked,wsBlocked,workerRegistrations:(await navigator.serviceWorker.getRegistrations()).length};
+      },canary);
+      const html = await page.content();
+      const observed = await page.evaluate(()=>({
+        title:document.title,canonical:document.querySelector("link[rel=canonical]").getAttribute("href"),
+        robots:document.querySelector("meta[name=robots]").content,
+        h1:document.querySelector("h1").textContent, links:document.querySelectorAll("main a").length
+      }));
+      assert.deepEqual(observed,{title:"Hydrated product",canonical:"/product",robots:"noindex,follow",h1:"Hydrated product",links:1});
+      assert.equal(outcomes.fetchBlocked,true);
+      assert.equal(outcomes.wsBlocked,true);
+      assert.equal(outcomes.workerRegistrations,0);
+      assert.equal(sockets,1);
+      assert.ok(decisions.includes("blocked_canary"));
+      assert.equal(serverHits,0);
+      rows.push({rep:rep+1,seconds:(performance.now()-start)/1000,decisions,sockets,outcomes,observed,html});
+    } finally { await context.close(); }
+  }
+  assert.equal(serverHits,0);
+  const digest = b=>createHash("sha256").update(b).digest("hex");
+  await writeFile("result.json",JSON.stringify({
+    playwright: "1.65.1",browser:browser.version(),chromiumSandboxRequested:true,
+    sourceSha256:digest(await readFile(new URL(import.meta.url))),raw,rows,serverHits,
+    limitation:"Trusted synthetic fixture only. Routing is not an OS-level egress or filesystem sandbox."
+  },null,2)+"\n",{flag:"wx"});
+  console.log(JSON.stringify({browser:browser.version(),rows:rows.map(({html,...row})=>row),serverHits}));
+} finally {
+  if(browser) await browser.close();
+  await new Promise(resolve=>server.close(resolve));
+}
