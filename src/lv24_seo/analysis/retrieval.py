@@ -191,9 +191,7 @@ def _summarize(rows: list[dict[str, Any]], method: str) -> dict[str, Any]:
     }
 
 
-def _embedding(
-    docs: list[dict[str, Any]], queries: list[dict[str, Any]], model: str, port: int, k: int
-) -> tuple[dict[str, list[str]], int, int]:
+def _encode_inputs(inputs: list[str], model: str, port: int) -> tuple[list[list[float]], int, int]:
     if (
         not model.strip()
         or len(model) > 128
@@ -202,7 +200,6 @@ def _embedding(
         or not 1 <= port <= 65535
     ):
         raise _invalid("invalid local model or port")
-    inputs = [r["text"] for r in [*docs, *queries]]
     vectors = []
     deadline = time.monotonic() + DEADLINE
     dimensions = None
@@ -223,6 +220,15 @@ def _embedding(
                 vectors.append([x / norm for x in scaled])
     if dimensions is None or len(vectors) != len(inputs):
         raise _encoder_error()
+    return vectors, requests, dimensions
+
+
+def _embedding(
+    docs: list[dict[str, Any]], queries: list[dict[str, Any]], model: str, port: int, k: int
+) -> tuple[dict[str, list[str]], int, int]:
+    vectors, requests, dimensions = _encode_inputs(
+        [r["text"] for r in [*docs, *queries]], model, port
+    )
     rankings = {}
     for i, q in enumerate(queries):
         query = vectors[len(docs) + i]

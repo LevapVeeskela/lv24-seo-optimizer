@@ -1,0 +1,183 @@
+{
+  "nodes": 13,
+  "dimensions": 1024,
+  "cache_bytes": 283336,
+  "cache_sha256": "4b34c8a52f70792e5623532d0ba269e0b3fbd6be5e47b4143b75c9ae0cf21bec",
+  "build_seconds": 0.35039940000569914,
+  "build_requests": 2,
+  "rows": [
+    {
+      "query": "noindex canonical",
+      "cached": false,
+      "hybrid": false,
+      "seconds": 0.12708169998950325,
+      "request_count": 2,
+      "ranking": [
+        "finding:ef1ebd466ab5ece9d9b14a1321e207562817186852a077363b59a5b81018fcce",
+        "finding:5b2956630a1639bb64547f59b6bd7dab51f56fadc5c61cac5fbf2b77758a7f4a",
+        "finding:6d448a449598ea778a270c038b31566cc8966beba51fe50f5ce9334e01a17d9f",
+        "page:c10b87f5ae3ea6c0714011e606476aee516b3ea593d67c13d23c771ce4f63409",
+        "page:7831da58d3135d9401f6d2c03a30e1c273b69501ee56124723e138738aa13774"
+      ]
+    },
+    {
+      "query": "noindex canonical",
+      "cached": false,
+      "hybrid": true,
+      "seconds": 0.15779569999722298,
+      "request_count": 2,
+      "ranking": [
+        "finding:ef1ebd466ab5ece9d9b14a1321e207562817186852a077363b59a5b81018fcce",
+        "finding:5b2956630a1639bb64547f59b6bd7dab51f56fadc5c61cac5fbf2b77758a7f4a",
+        "finding:6d448a449598ea778a270c038b31566cc8966beba51fe50f5ce9334e01a17d9f",
+        "finding:6e6003ff427772c47d88ba020e90641268d0e7361938d4c307301e880041a43e",
+        "finding:c7bbf2878d9e81ebee139bf806f3a56474586d99ec3c95742ca9ff5a98930ac8"
+      ]
+    },
+    {
+      "query": "noindex canonical",
+      "cached": true,
+      "hybrid": false,
+      "seconds": 0.04758959999890067,
+      "request_count": 1,
+      "ranking": [
+        "finding:ef1ebd466ab5ece9d9b14a1321e207562817186852a077363b59a5b81018fcce",
+        "finding:5b2956630a1639bb64547f59b6bd7dab51f56fadc5c61cac5fbf2b77758a7f4a",
+        "finding:6d448a449598ea778a270c038b31566cc8966beba51fe50f5ce9334e01a17d9f",
+        "page:c10b87f5ae3ea6c0714011e606476aee516b3ea593d67c13d23c771ce4f63409",
+        "page:7831da58d3135d9401f6d2c03a30e1c273b69501ee56124723e138738aa13774"
+      ]
+    },
+    {
+      "query": "noindex canonical",
+      "cached": true,
+      "hybrid": true,
+      "seconds": 0.04746220000379253,
+      "request_count": 1,
+      "ranking": [
+        "finding:ef1ebd466ab5ece9d9b14a1321e207562817186852a077363b59a5b81018fcce",
+        "finding:5b2956630a1639bb64547f59b6bd7dab51f56fadc5c61cac5fbf2b77758a7f4a",
+        "finding:6d448a449598ea778a270c038b31566cc8966beba51fe50f5ce9334e01a17d9f",
+        "finding:6e6003ff427772c47d88ba020e90641268d0e7361938d4c307301e880041a43e",
+        "finding:c7bbf2878d9e81ebee139bf806f3a56474586d99ec3c95742ca9ff5a98930ac8"
+      ]
+    },
+    {
+      "query": "page",
+      "cached": false,
+      "hybrid": false,
+      "seconds": 0.11038540001027286,
+      "request_count": 2,
+      "ranking": [
+        "page:c10b87f5ae3ea6c0714011e606476aee516b3ea593d67c13d23c771ce4f63409",
+        "page:7831da58d3135d9401f6d2c03a30e1c273b69501ee56124723e138738aa13774",
+        "page:e7dda818c26cf7e66bbef98e6db0ac87d8ef50bd7ca78cc82d3bea22ba53bfcb",
+        "issue:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+        "task:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
+      ]
+    },
+    {
+      "query": "page",
+      "cached": false,
+      "hybrid": true,
+      "seconds": 0.12182729999767616,
+      "request_count": 2,
+      "ranking": [
+        "page:7831da58d3135d9401f6d2c03a30e1c273b69501ee56124723e138738aa13774",
+        "page:c10b87f5ae3ea6c0714011e606476aee516b3ea593d67c13d23c771ce4f63409",
+        "page:e7dda818c26cf7e66bbef98e6db0ac87d8ef50bd7ca78cc82d3bea22ba53bfcb",
+        "issue:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+        "task:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
+      ]
+    },
+    {
+      "query": "page",
+      "cached": true,
+      "hybrid": false,
+      "seconds": 0.04043170000659302,
+      "request_count": 1,
+      "ranking": [
+        "page:c10b87f5ae3ea6c0714011e606476aee516b3ea593d67c13d23c771ce4f63409",
+        "page:7831da58d3135d9401f6d2c03a30e1c273b69501ee56124723e138738aa13774",
+        "page:e7dda818c26cf7e66bbef98e6db0ac87d8ef50bd7ca78cc82d3bea22ba53bfcb",
+        "issue:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+        "task:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
+      ]
+    },
+    {
+      "query": "page",
+      "cached": true,
+      "hybrid": true,
+      "seconds": 0.044828700003563426,
+      "request_count": 1,
+      "ranking": [
+        "page:7831da58d3135d9401f6d2c03a30e1c273b69501ee56124723e138738aa13774",
+        "page:c10b87f5ae3ea6c0714011e606476aee516b3ea593d67c13d23c771ce4f63409",
+        "page:e7dda818c26cf7e66bbef98e6db0ac87d8ef50bd7ca78cc82d3bea22ba53bfcb",
+        "issue:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+        "task:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
+      ]
+    },
+    {
+      "query": "resolved finding",
+      "cached": false,
+      "hybrid": false,
+      "seconds": 0.11041490000206977,
+      "request_count": 2,
+      "ranking": [
+        "finding:fa5091b95ea1f93ffc8b75c9d63b6fea875170d5f3cb24858b97e0c175edab1b",
+        "finding:6d448a449598ea778a270c038b31566cc8966beba51fe50f5ce9334e01a17d9f",
+        "issue:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+        "finding:c7bbf2878d9e81ebee139bf806f3a56474586d99ec3c95742ca9ff5a98930ac8",
+        "finding:6e6003ff427772c47d88ba020e90641268d0e7361938d4c307301e880041a43e"
+      ]
+    },
+    {
+      "query": "resolved finding",
+      "cached": false,
+      "hybrid": true,
+      "seconds": 0.11184670000511687,
+      "request_count": 2,
+      "ranking": [
+        "finding:fa5091b95ea1f93ffc8b75c9d63b6fea875170d5f3cb24858b97e0c175edab1b",
+        "finding:6d448a449598ea778a270c038b31566cc8966beba51fe50f5ce9334e01a17d9f",
+        "finding:6e6003ff427772c47d88ba020e90641268d0e7361938d4c307301e880041a43e",
+        "finding:c7bbf2878d9e81ebee139bf806f3a56474586d99ec3c95742ca9ff5a98930ac8",
+        "finding:5b2956630a1639bb64547f59b6bd7dab51f56fadc5c61cac5fbf2b77758a7f4a"
+      ]
+    },
+    {
+      "query": "resolved finding",
+      "cached": true,
+      "hybrid": false,
+      "seconds": 0.033465100001194514,
+      "request_count": 1,
+      "ranking": [
+        "finding:fa5091b95ea1f93ffc8b75c9d63b6fea875170d5f3cb24858b97e0c175edab1b",
+        "finding:6d448a449598ea778a270c038b31566cc8966beba51fe50f5ce9334e01a17d9f",
+        "issue:6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+        "finding:c7bbf2878d9e81ebee139bf806f3a56474586d99ec3c95742ca9ff5a98930ac8",
+        "finding:6e6003ff427772c47d88ba020e90641268d0e7361938d4c307301e880041a43e"
+      ]
+    },
+    {
+      "query": "resolved finding",
+      "cached": true,
+      "hybrid": true,
+      "seconds": 0.03232009999919683,
+      "request_count": 1,
+      "ranking": [
+        "finding:fa5091b95ea1f93ffc8b75c9d63b6fea875170d5f3cb24858b97e0c175edab1b",
+        "finding:6d448a449598ea778a270c038b31566cc8966beba51fe50f5ce9334e01a17d9f",
+        "finding:6e6003ff427772c47d88ba020e90641268d0e7361938d4c307301e880041a43e",
+        "finding:c7bbf2878d9e81ebee139bf806f3a56474586d99ec3c95742ca9ff5a98930ac8",
+        "finding:5b2956630a1639bb64547f59b6bd7dab51f56fadc5c61cac5fbf2b77758a7f4a"
+      ]
+    }
+  ],
+  "all_rankings_match": true,
+  "files_unchanged": true,
+  "model_sha256": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
+  "limits": "Synthetic functional equivalence only; one compatibility probe is not model revision attestation.",
+  "candidate_module_sha256": "b0180f42edb31b395c3e272d3682a23c1da9150e8469a89e556ebfc82dfc8c6b"
+}

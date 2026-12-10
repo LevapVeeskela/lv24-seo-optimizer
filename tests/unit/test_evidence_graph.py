@@ -834,3 +834,89 @@ def test_semantic_bounds_and_source_fail_before_encoding(tmp_path, monkeypatch):
         store.upsert_issue(RULE, "high", "property", A)
     with pytest.raises(SeoError, match="source graph changed"):
         search_knowledge_index(index, "noindex", expected_sha256=sha, model="mock", source_db=db)
+
+
+def test_persistent_vectors_preview_create_search_and_refuse_tamper(tmp_path, monkeypatch):
+    import hashlib
+
+    from lv24_seo.analysis.knowledge_index import build_knowledge_index, search_knowledge_index
+    from lv24_seo.analysis.knowledge_vectors import build_vectors
+
+    db, ids, _, _ = fixture(tmp_path)
+    index = tmp_path / "knowledge.sqlite3"
+    cache = tmp_path / "vectors.json"
+    preview = build_knowledge_index(db, *ids, A, index=index)["data"]
+    sha = preview["graph_sha256"]
+    build_knowledge_index(db, *ids, A, index=index, allow_write=True, expected_sha256=sha)
+    before = db.read_bytes(), index.read_bytes()
+    calls = []
+
+    def encoder(inputs, model, port):
+        calls.append(inputs)
+        assert model == "mock" and port == 1234
+        return [[1.0, 0.0] if "noindex" in text else [0.0, 1.0] for text in inputs], 1, 2
+
+    monkeypatch.setattr("lv24_seo.analysis.knowledge_vectors._encode_inputs", encoder)
+    args = {"graph_sha256": sha, "model": "mock"}
+    p = build_vectors(index, cache, **args)
+    assert not p["data"]["created"] and not cache.exists() and not calls
+    p = build_vectors(index, cache, **args, allow_write=True)
+    raw = cache.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    assert p["data"]["vector_sha256"] == digest
+    assert len(calls[0]) == preview["node_count"]
+    opts = {"expected_sha256": sha, "model": "mock", "vector_cache": cache, "vector_sha256": digest}
+    found = search_knowledge_index(index, "noindex", **opts, source_db=db, hybrid=True)
+    assert found["data"]["compatibility_probe"] == "passed"
+    assert found["data"]["source_state"] == "matched"
+    assert len(calls) == 2 and len(calls[-1]) == 2
+    assert found["meta"]["request_count"] == 1
+    assert before == (db.read_bytes(), index.read_bytes()) and cache.read_bytes() == raw
+    with pytest.raises(SeoError):
+        build_vectors(index, cache, **args, allow_write=True)
+    with pytest.raises(SeoError, match="identity mismatch"):
+        search_knowledge_index(index, "noindex", **{**opts, "model": "other"})
+    assert len(calls) == 2
+    cache.write_bytes(raw + b" ")
+    with pytest.raises(SeoError, match="SHA-256 mismatch"):
+        search_knowledge_index(index, "noindex", **opts)
+    assert len(calls) == 2
+    cache.write_bytes(raw)
+    monkeypatch.setattr(
+        "lv24_seo.analysis.knowledge_vectors._encode_inputs",
+        lambda inputs, model, port: ([[0.6, 0.8], [1.0, 0.0]], 1, 2),
+    )
+    with pytest.raises(SeoError, match="compatibility probe"):
+        search_knowledge_index(index, "noindex", **opts)
+
+
+def test_vector_cli_preview_and_invalid_confirmation(tmp_path, monkeypatch):
+    from lv24_seo.analysis.knowledge_index import build_knowledge_index
+
+    db, ids, _, _ = fixture(tmp_path)
+    index = tmp_path / "knowledge.sqlite3"
+    output = tmp_path / "vectors.json"
+    sha = build_knowledge_index(db, *ids, A, index=index)["data"]["graph_sha256"]
+    build_knowledge_index(db, *ids, A, index=index, allow_write=True, expected_sha256=sha)
+    monkeypatch.setattr(
+        "lv24_seo.analysis.knowledge_vectors._encode_inputs",
+        lambda *args: pytest.fail("unexpected encoding"),
+    )
+    args = [
+        "report",
+        "knowledge-vectors",
+        "--index",
+        str(index),
+        "--output",
+        str(output),
+        "--local-embedding-model",
+        "mock",
+        "--graph-sha256",
+        sha,
+        "--json",
+    ]
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 0, result.output
+    assert not json.loads(result.stdout)["data"]["created"] and not output.exists()
+    result = CliRunner().invoke(app, [*args, "--graph-sha256", "0" * 64, "--allow-write"])
+    assert result.exit_code == 2 and not output.exists()
