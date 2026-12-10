@@ -1,0 +1,143 @@
+"""Frozen synthetic selector diagnostic, actual local CPU models; no provider calls."""
+import hashlib
+import json
+import os
+import pathlib
+import socket
+import subprocess
+import sys
+import time
+
+import httpx
+
+from lv24_seo.analysis.action_plan import PRIORITY
+from lv24_seo.analysis.local_review import _select
+from lv24_seo.core.errors import SeoError
+
+def digest(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+def context(kind, i, incomplete):
+    return {
+        "target_type": "issue" if kind == "review_historical_receipt" else "finding",
+        "rule": "canonical-mismatch" if i % 2 else "noindex-on-200",
+        "before": "pass" if kind == "collect_missing_evidence" else "fail",
+        "after": "fail" if kind == "review_observed_failure" else "not_evaluated" if kind == "collect_missing_evidence" else "pass",
+        "issue_state": "open", "distance": i % 3,
+        "task_counts": {"open": i % 2, "in_progress": 0, "verified": 0, "dismissed": 0, "unknown": 0},
+        "evidence_count": 3 if kind == "review_resolution_candidate" else 1,
+        "graph_incomplete": incomplete,
+    }
+
+def score(case, selection):
+    if selection is None:
+        return {"valid_shape": False, "exact_required_set": False, "required_recall": 0.0,
+                "lower_priority_selected": None, "priority_gap": None, "abstention": False}
+    required, selected = set(case["required"]), set(selection)
+    kinds = case["kinds"]
+    lowest = max((PRIORITY[kinds[i-1]] for i in selected), default=-1)
+    return {"valid_shape": True, "exact_required_set": selected == required,
+            "required_recall": len(selected & required) / len(required),
+            "lower_priority_selected": bool(selected-required),
+            "priority_gap": any(i not in selected and PRIORITY[kind] < lowest for i, kind in enumerate(kinds, 1)),
+            "abstention": not selected}
+
+def assert_port_available(port):
+    # A closed Windows loopback port can time out rather than refuse HTTP.
+    # Exclusive bind checks ownership without touching another process.
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        sock.bind(("127.0.0.1", port))
+
+def run_model(model, cases, modes, exe, model_root, output):
+    path = model_root / model["file"]
+    if not path.is_file():
+        matches = list(model_root.glob("*/" + model["file"]))
+        assert len(matches) == 1, model["file"]
+        path = matches[0]
+    port, alias = model["port"], model["alias"]
+    url = f"http://127.0.0.1:{port}/health"
+    assert_port_available(port)
+    model_sha = digest(path)
+    args = [str(exe), "-m", str(path), "--host", "127.0.0.1", "--port", str(port),
+            "--alias", alias, "-c", "4096", "-np", "1", "-t", "8",
+            "--device", "none", "-ngl", "0", "--reasoning", "off", "--jinja"]
+    log = output.parent / (alias + ".server.log")
+    with log.open("xb") as stream:
+        proc = subprocess.Popen(args, stdout=stream, stderr=stream, cwd=exe.parent)
+        try:
+            with httpx.Client(trust_env=False, timeout=2) as client:
+                deadline = time.monotonic() + 90
+                while True:
+                    if proc.poll() is not None or time.monotonic() > deadline:
+                        raise RuntimeError("model startup failed")
+                    try:
+                        if client.get(url).status_code == 200:
+                            break
+                    except httpx.HTTPError:
+                        pass
+                    time.sleep(.25)
+            for case in cases:
+                candidates = [{"kind": k} for k in case["kinds"]]
+                contexts = [context(k, i, case.get("incomplete", False)) for i, k in enumerate(case["kinds"])]
+                for mode in modes:
+                    start = time.monotonic()
+                    chosen, usage, error = None, None, None
+                    try:
+                        chosen, usage = _select(alias, port, candidates, context=None if mode=="legacy" else contexts,
+                                                role="reviewer" if mode=="typed_reviewer" else "planner")
+                    except SeoError as exc:
+                        error = exc.code
+                    record = {"model": alias, "model_sha256": model_sha, "case":case["id"], "mode":mode,
+                              "selection":chosen, "usage":usage, "error":error, "seconds":round(time.monotonic()-start,3),
+                              **score(case,chosen)}
+                    with output.open("a",encoding="utf-8",newline="\n") as f:
+                        f.write(json.dumps(record,sort_keys=True)+"\n")
+                        f.flush()
+                        os.fsync(f.fileno())
+                    print(alias,case["id"],mode,chosen,error,flush=True)
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(5)
+    assert_port_available(port)
+
+def main():
+    protocol, exe, root, output = map(pathlib.Path,sys.argv[1:])
+    p = json.loads(protocol.read_bytes())
+    output = output.resolve()
+    assert not output.exists()
+    assert len(p["models"])==2
+    print("protocol",digest(protocol),"runtime",digest(exe),flush=True)
+    for model in p["models"]:
+        run_model(model,p["cases"],p["modes"],exe,root,output)
+    rows = [json.loads(line) for line in output.read_text(encoding="utf-8").splitlines()]
+    assert len(rows)==len(p["models"])*len(p["cases"])*len(p["modes"])
+    consensus=[]
+    for case in p["cases"]:
+        for a,b in [(p["models"][0],p["models"][1]),(p["models"][1],p["models"][0])]:
+            def get(m,mode):
+                return next(r["selection"] for r in rows if r["case"]==case["id"] and r["model"]==m["alias"] and r["mode"]==mode)
+            first,second=get(a,"typed_planner"),get(b,"typed_reviewer")
+            chosen=None if first is None or second is None else sorted(set(first)&set(second))
+            consensus.append({"case":case["id"],"planner":a["alias"],"reviewer":b["alias"],"selection":chosen,**score(case,chosen)})
+    baseline=[]
+    for case in p["cases"]:
+        top=min(PRIORITY[k] for k in case["kinds"])
+        chosen=[i for i,k in enumerate(case["kinds"],1) if PRIORITY[k]==top]
+        baseline.append({"case":case["id"],"selection":chosen,**score(case,chosen)})
+    result={"protocol_sha256":digest(protocol),"runtime_sha256":digest(exe),"source_commit":p["source_commit"],
+            "rows":rows,"consensus":consensus,"baseline":baseline,"limits":p["limits"],"promotion_authorized":False}
+    with output.with_suffix(".json").open("x",encoding="utf-8",newline="\n") as f:
+        json.dump(result,f,indent=2,sort_keys=True)
+        f.write("\n")
+    print("COMPLETE",len(rows),"model calls",len(consensus),"derived consensus rows",flush=True)
+
+if __name__=="__main__":
+    main()
