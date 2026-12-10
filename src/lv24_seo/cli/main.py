@@ -3945,6 +3945,7 @@ def report_agent_review(
         str | None, typer.Option("--expected-catalogue-sha256")
     ] = None,
     evidence_context: Annotated[bool, typer.Option("--evidence-context")] = False,
+    require_top_tier: Annotated[bool, typer.Option("--require-top-tier")] = False,
     strict: Annotated[bool, typer.Option("--strict")] = False,
     config_path: Annotated[Path | None, typer.Option("--config")] = None,
     as_json: Annotated[bool, typer.Option("--json")] = False,
@@ -3978,6 +3979,7 @@ def report_agent_review(
             max_actions=max_actions,
             strict=strict,
             evidence_context=evidence_context,
+            require_top_tier=require_top_tier,
             expected_graph_sha256=expected_graph_sha256,
             expected_catalogue_sha256=expected_catalogue_sha256,
         )

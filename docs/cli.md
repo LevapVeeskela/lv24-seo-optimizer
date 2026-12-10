@@ -1257,3 +1257,17 @@ See [trusted Chromium smoke and production isolation gates](research/2026-12-10-
 Read-only experiment lifecycle: `report experiment-status --archive-dir DIR --protocol-sha256 SHA --strict --json`. Retains all matching evaluations without selecting an outcome. See [lifecycle inspection](guides/seo-experiments.md#read-only-experiment-lifecycle-inspection).
 
 Terminal experiment decision: `report experiment-decide --archive-dir DIR --protocol-sha256 SHA --decision completed --reason review_finished --expected-result RESULT_SHA --json`; record only after preview with `--decision-sha256 SHA --allow-write`. See [terminal decision](guides/seo-experiments.md#explicit-terminal-decision).
+
+### Strict top-tier coverage
+
+Use report agent-review with --evidence-context --strict --require-top-tier
+to additionally require unanimous selection of every current candidate in the
+highest priority tier. This opt-in profile is typed_evidence_consensus_top_tier_v1;
+clients must gate on report.agent_top_tier.v1. The priority_coverage object
+reports required and missing IDs, or unavailable with null lists when skipped
+before model calls. Missing equally ranked actions now yield priority_gap
+and strict exit 5; empty consensus remains no_consensus. Existing lower-tier
+gap checks and all snapshot validation remain. No selection is repaired,
+inserted, retried or executed; coverage is a policy guard, not independent SEO
+quality or a guarantee of correctness. Legacy typed and narrow profiles are
+unchanged. See the retained negative real CPU selector matrix.
