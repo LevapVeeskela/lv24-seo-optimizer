@@ -1,0 +1,41 @@
+from pathlib import Path
+import tempfile,runpy,hashlib,json,time
+from lv24_seo.analysis.knowledge_index import build_knowledge_index,search_knowledge_index
+from lv24_seo.analysis.knowledge_vectors import build_vectors
+test=runpy.run_path("tests/unit/test_evidence_graph.py")
+out=Path("../knowledge-vector-scale-cuda-018.json")
+assert not out.exists()
+def digest(f):return hashlib.sha256(f.read_bytes()).hexdigest()
+with tempfile.TemporaryDirectory(prefix="seo-vector-scale-") as t:
+ p=Path(t);db,ids=test["large_graph_fixture"](p)
+ index=p/"knowledge.sqlite3";cache=p/"vectors.json"
+ preview=build_knowledge_index(db,*ids,test["A"],index=index)["data"]
+ assert preview["node_count"]==256
+ sha=preview["graph_sha256"]
+ build_knowledge_index(db,*ids,test["A"],index=index,allow_write=True,expected_sha256=sha)
+ before=digest(db),digest(index)
+ opts=dict(model="seo-qual-embedding",port=18090)
+ start=time.perf_counter()
+ v=build_vectors(index,cache,graph_sha256=sha,allow_write=True,max_nodes=256,**opts)
+ elapsed=time.perf_counter()-start
+ cs=v["data"]["vector_sha256"];assert cs==digest(cache)
+ assert v["data"]["dimensions"]==1024 and v["meta"]["request_count"]==32
+ rows=[]
+ for q in ["noindex canonical","product review","crawl run"]:
+  for hybrid in (False,True):
+   hits=[]
+   for rep in range(2):
+    start=time.perf_counter()
+    r=search_knowledge_index(index,q,expected_sha256=sha,source_db=db,limit=10,hybrid=hybrid,vector_cache=cache,vector_sha256=cs,**opts)
+    assert r["ok"] and r["data"]["source_state"]=="matched"
+    assert r["meta"]["total"]==256 and r["meta"]["request_count"]==1
+    assert r["data"]["compatibility_probe"]=="passed"
+    ranking=[h["node"]["id"] for h in r["data"]["hits"]]
+    hits.append(ranking)
+    rows.append(dict(query=q,hybrid=hybrid,rep=rep+1,seconds=time.perf_counter()-start,request_count=1,ranking=ranking))
+   assert hits[0]==hits[1]
+ assert (digest(db),digest(index))==before and digest(cache)==cs
+ report=dict(nodes=256,edges=preview["edge_count"],dimensions=1024,cache_bytes=cache.stat().st_size,cache_sha256=cs,build_seconds=elapsed,build_requests=32,rows=rows,rankings_repeatable=True,files_unchanged=True,model_sha256="06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",script_sha256=digest(Path(__file__)),limits="Real generated 30-page synthetic graph; no independent relevance evaluation, no ANN, no cloud. One compatibility probe is not revision attestation.")
+ out.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
+ print(json.dumps({k:v for k,v in report.items() if k!="rows"}))
+ print(json.dumps([{k:v for k,v in row.items() if k!="ranking"} for row in rows]))

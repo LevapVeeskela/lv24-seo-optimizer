@@ -3890,6 +3890,9 @@ def report_knowledge_vectors(
     graph_sha256: Annotated[str, typer.Option("--graph-sha256")],
     model: Annotated[str, typer.Option("--local-embedding-model")],
     port: Annotated[int, typer.Option("--local-embedding-port", min=1, max=65535)] = 1234,
+    max_nodes: Annotated[
+        int, typer.Option("--max-nodes", min=1, max=256, help="Explicit vector build node limit.")
+    ] = 64,
     allow_write: Annotated[bool, typer.Option("--allow-write")] = False,
     strict: Annotated[bool, typer.Option("--strict")] = False,
     as_json: Annotated[bool, typer.Option("--json")] = False,
@@ -3906,6 +3909,7 @@ def report_knowledge_vectors(
             port=port,
             allow_write=allow_write,
             strict=strict,
+            max_nodes=max_nodes,
         )
     )
     lines = []

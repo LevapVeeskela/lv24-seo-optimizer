@@ -14,7 +14,9 @@ from typing import Any
 
 from lv24_seo.analysis.clusters import _invalid, _unique_pairs
 from lv24_seo.analysis.knowledge_index import (
+    MAX_CACHED_NODES,
     MAX_INDEX_BYTES,
+    MAX_SEMANTIC_NODES,
     _destination,
     _error,
     _read_snapshot,
@@ -26,8 +28,12 @@ from lv24_seo.analysis.retrieval import _encode_inputs
 from lv24_seo.core.envelope import partial
 
 PROFILE = "knowledge_vectors_v1"
-MAX_VECTOR_BYTES = 2_000_000
+MAX_VECTOR_BYTES = 8_000_000
 MIN_PROBE_COSINE = 0.99999
+
+
+def _byte_budget(nodes: int) -> int:
+    return min(MAX_VECTOR_BYTES, 2_000_000 * ((nodes + 63) // 64))
 
 
 def _validate_model(model: str, port: int) -> None:
@@ -60,10 +66,13 @@ def build_vectors(
     port: int = 1234,
     allow_write: bool = False,
     strict: bool = False,
+    max_nodes: int = MAX_SEMANTIC_NODES,
 ) -> dict[str, Any]:
     """Preview is offline; explicit create encodes one verified immutable graph."""
     _sha(graph_sha256)
     _validate_model(model, port)
+    if type(max_nodes) is not int or not 1 <= max_nodes <= MAX_CACHED_NODES:
+        raise _invalid("vector build max nodes must be 1..256")
     dest = _destination(index, output)
     try:
         if not index.is_file() or index.stat().st_size > MAX_INDEX_BYTES:
@@ -77,7 +86,7 @@ def build_vectors(
             conn.execute("PRAGMA query_only=ON")
             conn.execute("PRAGMA trusted_schema=OFF")
             snapshot = _read_snapshot(conn, graph_sha256)
-        docs = _semantic_documents(snapshot)
+        docs = _semantic_documents(snapshot, max_nodes=max_nodes)
         requests = 0
         digest = None
         dimensions = None
@@ -97,7 +106,7 @@ def build_vectors(
                 "vectors": vectors,
             }
             raw = encoded(payload)
-            if len(raw) > MAX_VECTOR_BYTES:
+            if len(raw) > _byte_budget(len(docs)):
                 raise _invalid("vector artifact exceeds byte limit")
             digest = hashlib.sha256(raw).hexdigest()
             with tempfile.TemporaryDirectory(prefix=".lv24-vectors-", dir=dest.parent) as temp:
@@ -116,6 +125,7 @@ def build_vectors(
                 "model": model,
                 "dimensions": dimensions,
                 "node_count": len(docs),
+                **({"max_nodes": max_nodes} if max_nodes != MAX_SEMANTIC_NODES else {}),
                 "created": allow_write,
                 "vector_sha256": digest,
                 "model_promotion_authorized": False,
@@ -151,12 +161,15 @@ def cached_rank(
     """Validate all bytes before inference; re-encode one compatibility probe and query."""
     _sha(expected_vector_sha256)
     _validate_model(model, port)
+    if not 1 <= len(docs) <= MAX_CACHED_NODES:
+        raise _invalid("cached vector search requires 1..256 nodes")
+    budget = _byte_budget(len(docs))
     try:
         if path.is_symlink() or not path.is_file():
             raise _invalid("vector artifact must be a regular file")
         with path.open("rb") as stream:
-            raw = stream.read(MAX_VECTOR_BYTES + 1)
-        if len(raw) > MAX_VECTOR_BYTES or hashlib.sha256(raw).hexdigest() != expected_vector_sha256:
+            raw = stream.read(budget + 1)
+        if len(raw) > budget or hashlib.sha256(raw).hexdigest() != expected_vector_sha256:
             raise _invalid("vector artifact size or SHA-256 mismatch")
         data = json.loads(raw, object_pairs_hook=_unique_pairs)
         ids = [r["id"] for r in docs]

@@ -1026,3 +1026,142 @@ def test_multi_graph_duplicate_digest_rejected(tmp_path):
     manifest.write_bytes(raw)
     with pytest.raises(SeoError, match="duplicate graph"):
         search_graphs(manifest, "page", manifest_sha256=hashlib.sha256(raw).hexdigest())
+
+
+def large_graph_fixture(tmp_path, *, extras=44):
+    """Generate an actual graph from two synthetic crawls and local triage records."""
+    urls = [A, *[SITE + f"/product-{i:02}" for i in range(1, 30)]]
+    collector = FindingCollector(A, user_agent="test", respect_robots=True)
+    pages = []
+    headers = {"Content-Type": "text/html; charset=utf-8"}
+    for url in urls:
+        body = (
+            f'<html><head><link rel="canonical" href="{A}">'
+            '<meta name="robots" content="noindex"></head><body></body></html>'
+        ).encode()
+        page = parse_html(url, body, status=200, final_url=url, headers=headers)
+        collector.capture(page, FetchResult(url, 200, url, headers=headers, body=body))
+        pages.append(page)
+    ctx = RuleContext(pages=pages, site_url=SITE)
+    ev, _ = collector.finish(
+        pages, [*NOINDEX.run(ctx), *CANONICAL.run(ctx)], crawl_incomplete=False
+    )
+    db = tmp_path / "seo.sqlite3"
+    with Store(db) as store:
+        ids = []
+        for i in range(2):
+            when = DAY + timedelta(seconds=i * 10)
+            ids.append(
+                store.record_run(
+                    "crawl",
+                    "property",
+                    "ok",
+                    started_at=when,
+                    finished_at=when + timedelta(seconds=1),
+                    stats={
+                        "errors": 0,
+                        "blocked": 0,
+                        "truncated": False,
+                        "finding_observations": ev,
+                    },
+                )
+            )
+        for i, url in enumerate(urls):
+            for j, rule in enumerate(("canonical-mismatch", RULE)):
+                store.upsert_issue(rule, "high", "property", url, seen_at=DAY)
+                store.upsert_task("crawl", "property", url, rule, seen_at=DAY)
+                if i * 2 + j < extras:
+                    store.upsert_task("review", "property", url, rule, seen_at=DAY)
+    return db, ids
+
+
+def test_large_persistent_vector_graph_explicit_bound(tmp_path, monkeypatch):
+    from lv24_seo.analysis.knowledge_index import build_knowledge_index, search_knowledge_index
+    from lv24_seo.analysis.knowledge_vectors import build_vectors
+
+    db, ids = large_graph_fixture(tmp_path)
+    index = tmp_path / "knowledge.sqlite3"
+    cache = tmp_path / "vectors.json"
+    initial = build_knowledge_index(db, *ids, A, index=index)["data"]
+    assert initial["node_count"] == 256
+    sha = initial["graph_sha256"]
+    build_knowledge_index(db, *ids, A, index=index, allow_write=True, expected_sha256=sha)
+    before = db.read_bytes(), index.read_bytes()
+    calls = []
+
+    def encoder(inputs, model, port):
+        calls.append(len(inputs))
+        return [[1.0, 0.0] if "noindex" in text else [0.0, 1.0] for text in inputs], 1, 2
+
+    monkeypatch.setattr("lv24_seo.analysis.knowledge_vectors._encode_inputs", encoder)
+    opts = {"graph_sha256": sha, "model": "mock"}
+    with pytest.raises(SeoError, match=r"1\.\.64 nodes"):
+        build_vectors(index, cache, **opts, allow_write=True)
+    assert not calls and not cache.exists()
+    with pytest.raises(SeoError, match=r"1\.\.64 nodes"):
+        search_knowledge_index(index, "noindex", expected_sha256=sha, model="mock")
+    r = build_vectors(index, cache, **opts, max_nodes=256)
+    assert r["data"]["node_count"] == r["data"]["max_nodes"] == 256
+    assert not calls and not cache.exists()
+    p = build_vectors(index, cache, **opts, max_nodes=256, allow_write=True)
+    cs = p["data"]["vector_sha256"]
+    raw = cache.read_bytes()
+    for hybrid in (False, True):
+        found = search_knowledge_index(
+            index,
+            "noindex",
+            expected_sha256=sha,
+            model="mock",
+            vector_cache=cache,
+            vector_sha256=cs,
+            source_db=db,
+            hybrid=hybrid,
+            limit=5,
+        )
+        assert found["data"]["source_state"] == "matched"
+        assert found["meta"]["total"] == 256
+        assert found["data"]["compatibility_probe"] == "passed"
+        assert len(found["data"]["hits"]) == 5
+    assert calls == [256, 2, 2]
+    assert before == (db.read_bytes(), index.read_bytes()) and cache.read_bytes() == raw
+
+
+def test_vector_scale_rejects_over_limit_and_cli_preview(tmp_path, monkeypatch):
+    from lv24_seo.analysis.knowledge_index import build_knowledge_index
+    from lv24_seo.analysis.knowledge_vectors import build_vectors
+
+    db, ids = large_graph_fixture(tmp_path, extras=45)
+    index = tmp_path / "knowledge.sqlite3"
+    cache = tmp_path / "vectors.json"
+    p = build_knowledge_index(db, *ids, A, index=index)["data"]
+    assert p["node_count"] == 257
+    sha = p["graph_sha256"]
+    build_knowledge_index(db, *ids, A, index=index, allow_write=True, expected_sha256=sha)
+    monkeypatch.setattr(
+        "lv24_seo.analysis.knowledge_vectors._encode_inputs",
+        lambda *args: pytest.fail("unexpected encoding"),
+    )
+    for limit in (False, 0, 257):
+        with pytest.raises(SeoError, match="max nodes"):
+            build_vectors(index, cache, graph_sha256=sha, model="mock", max_nodes=limit)
+    with pytest.raises(SeoError, match=r"1\.\.256 nodes"):
+        build_vectors(index, cache, graph_sha256=sha, model="mock", max_nodes=256, allow_write=True)
+    result = CliRunner().invoke(
+        app,
+        [
+            "report",
+            "knowledge-vectors",
+            "--index",
+            str(index),
+            "--output",
+            str(cache),
+            "--graph-sha256",
+            sha,
+            "--local-embedding-model",
+            "mock",
+            "--max-nodes",
+            "256",
+            "--json",
+        ],
+    )
+    assert result.exit_code == 2 and not cache.exists()
