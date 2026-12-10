@@ -213,3 +213,5 @@ cloud fallback, no hybrid RRF. Keep the trusted preview digest; loading checks
 the manifest, model, ordered identities and shape, not recomputed signs.
 The actual vectors are still loaded and validated for exact reranking.
 See [persistent microbenchmark](../research/2026-12-10-persistent-ann/README.md).
+
+Real Qwen [accepted-answer diagnostic](../research/2026-12-10-real-ann-seo/README.md) shows a relevant answer lost even with half the candidate corpus. Exact remains the default.
