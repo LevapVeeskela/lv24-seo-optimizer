@@ -3601,6 +3601,43 @@ def report_robust_anomalies(
     emit(payload, as_json=as_json, lines=lines)
 
 
+@report_app.command("experiment-power")
+def report_experiment_power(
+    protocol: Annotated[Path, typer.Option("--protocol")],
+    protocol_sha256: Annotated[str, typer.Option("--protocol-sha256")],
+    assumed_effect: Annotated[float, typer.Option("--assumed-effect")],
+    pair_sd: Annotated[float, typer.Option("--pair-sd")],
+    target_power: Annotated[float, typer.Option("--target-power", min=0.5, max=0.999)] = 0.8,
+    design_effect: Annotated[float, typer.Option("--design-effect", min=1, max=1000)] = 1.0,
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Planning-only normal approximation, using explicit effect and variance assumptions."""
+    from lv24_seo.analysis.experiment_power import plan_experiment_power
+
+    payload = run_envelope(
+        lambda: plan_experiment_power(
+            protocol,
+            protocol_sha256,
+            assumed_effect=assumed_effect,
+            pair_sd=pair_sd,
+            target_power=target_power,
+            design_effect=design_effect,
+            strict=strict,
+        )
+    )
+    lines = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"Nominal power: {data['nominal_power']:.4f}",
+            f"Required pairs: {data['required_pairs']}; declared: {data['declared_pairs']}",
+            *data["limitations_reasons"],
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
 @report_app.command("experiment-register")
 def report_experiment_register(
     protocol: Annotated[Path, typer.Option("--protocol")],

@@ -1,0 +1,64 @@
+{
+  "seed": 2026121023,
+  "replicates": 20000,
+  "rows": [
+    {
+      "n": 20,
+      "effect": 5,
+      "sd": 5,
+      "design_effect": 1,
+      "nominal": 0.7652576053107517,
+      "empirical": 0.7637,
+      "required_pairs": 25,
+      "width": 2.1913063514414537,
+      "screen": false
+    },
+    {
+      "n": 25,
+      "effect": 5,
+      "sd": 5,
+      "design_effect": 1,
+      "nominal": 0.8508384157958047,
+      "empirical": 0.8468,
+      "required_pairs": 25,
+      "width": 1.9599639845400536,
+      "screen": true
+    },
+    {
+      "n": 97,
+      "effect": 5,
+      "sd": 5,
+      "design_effect": 4,
+      "nominal": 0.8400572865860778,
+      "empirical": 0.8395,
+      "required_pairs": 97,
+      "width": 1.9900419155027513,
+      "screen": true
+    },
+    {
+      "n": 20,
+      "effect": 2,
+      "sd": 5,
+      "design_effect": 1,
+      "nominal": 0.025000000000000078,
+      "empirical": 0.0258,
+      "required_pairs": null,
+      "width": 2.1913063514414537,
+      "screen": false
+    },
+    {
+      "n": 200,
+      "effect": 3,
+      "sd": 10,
+      "design_effect": 1,
+      "nominal": 0.29261875345420985,
+      "empirical": 0.29215,
+      "required_pairs": 785,
+      "width": 1.3859038243496773,
+      "screen": false
+    }
+  ],
+  "script_sha256": "15a236756bf082069a147ff855ec9e50e9fcc01a6c30af21ae21286366545b00",
+  "limits": "Simulate normal sample mean with assumed known variance only; not validation of bootstrap, pair independence, site traffic or actual power.",
+  "candidate_module_sha256": "c03ab9187e9962a3c55f18993781c488b67e539884bd921f9e6a7450ab67416d"
+}
