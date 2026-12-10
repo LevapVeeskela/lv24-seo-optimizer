@@ -1,0 +1,112 @@
+"""Trusted WSL qualification harness, not a production launcher."""
+import hashlib
+import io
+import json
+import os
+import pathlib
+import select
+import socketserver
+import struct
+import subprocess
+import tempfile
+import threading
+import time
+import uuid
+
+from lv24_seo.crawl.models import FetchResult
+from lv24_seo.crawl.render_broker import ReplayBroker
+from lv24_seo.crawl.render_ipc import ReplaySession
+
+RUNTIME = pathlib.Path.home()/".local/share/lv24-seo-w2-qualification"
+ROOT = "https://render-fixture.invalid/"
+HTML = b"<!doctype html><html><head><title>Shell</title></head><body><main></main><script src='/hydrate.js'></script></body></html>"
+JS = b"document.title='Hydrated fixture'; document.querySelector('main').innerHTML='<h1>Hydrated fixture</h1>'; window.__done=true;"
+hits = []
+class Handler(socketserver.BaseRequestHandler):
+    def handle(self):
+        hits.append(1)
+        self.request.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nOK")
+
+def item(url, kind, mime, body):
+    return FetchResult(url,200,url,{"Content-Type":mime},body),kind,hashlib.sha256(body).hexdigest()
+
+def read_exact(pipe,n,deadline):
+    result=bytearray()
+    while len(result)<n:
+        remaining=deadline-time.monotonic()
+        if remaining<=0 or not select.select([pipe],[],[],remaining)[0]:
+            raise TimeoutError("IPC deadline")
+        chunk=os.read(pipe.fileno(),n-len(result))
+        if not chunk:
+            raise EOFError("worker ended")
+        result.extend(chunk)
+    return bytes(result)
+
+def run():
+    with socketserver.TCPServer(("127.0.0.1",0),Handler) as server, tempfile.TemporaryDirectory(prefix="seo-w2-host-") as tmp:
+        thread=threading.Thread(target=server.serve_forever,daemon=True)
+        thread.start()
+        import socket
+        with socket.create_connection(server.server_address,timeout=2) as s:
+            s.sendall(b"GET / HTTP/1.0\r\n\r\n")
+            assert b"200 OK" in s.recv(1024)
+        hits.clear()
+        hostfile=pathlib.Path(tmp)/"secret"
+        hostfile.write_text("synthetic canary")
+        canary=f"http://127.0.0.1:{server.server_address[1]}/"
+        session=ReplaySession(ReplayBroker(ROOT,[item(ROOT,"document","text/html",HTML),item(ROOT+"hydrate.js","script","text/javascript",JS)]))
+        unit="lv24-w2-probe-"+uuid.uuid4().hex+".scope"
+        argv=["systemd-run","--user","--scope","--quiet","--unit="+unit,
+              "-p","MemoryMax=1G","-p","TasksMax=128","-p","CPUQuota=100%",
+              "bwrap","--unshare-net","--unshare-pid","--unshare-ipc","--unshare-uts",
+              "--die-with-parent","--new-session","--cap-drop","ALL",
+              "--ro-bind","/usr","/usr","--ro-bind","/lib","/lib","--ro-bind","/lib64","/lib64",
+              "--ro-bind","/etc/fonts","/etc/fonts","--ro-bind","/etc/ld.so.cache","/etc/ld.so.cache",
+              "--proc","/proc","--dev","/dev","--tmpfs","/tmp",
+              "--ro-bind",str(RUNTIME),"/runtime","--clearenv",
+              "--setenv","PATH","/usr/bin:/bin","--setenv","HOME","/tmp",
+              "--setenv","PLAYWRIGHT_BROWSERS_PATH","/runtime/browsers",
+              "--chdir","/tmp","/usr/bin/node","/runtime/w2-browser-probe.mjs",canary,str(hostfile)]
+        started=time.monotonic()
+        deadline=started+25
+        env=dict(os.environ,SEO_SYNTHETIC_SECRET="synthetic")
+        with tempfile.TemporaryFile() as err:
+            p=subprocess.Popen(argv,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=err,env=env,bufsize=0)
+            try:
+                assert p.stdout and p.stdin
+                result=None
+                for _ in range(65):
+                    head=read_exact(p.stdout,4,deadline)
+                    n=struct.unpack(">I",head)[0]
+                    if not 0<n<=8192: raise ValueError("invalid frame length")
+                    payload=read_exact(p.stdout,n,deadline)
+                    msg=json.loads(payload)
+                    if msg.get("kind")=="probe_result":
+                        result=msg
+                        break
+                    p.stdin.write(session.exchange(io.BytesIO(head+payload)))
+                if result is None: raise ValueError("missing result")
+                code=p.wait(timeout=max(0.1,deadline-time.monotonic()))
+                assert code==0
+                assert not session.incomplete
+                assert not hits
+                assert result["netns"]!=os.readlink("/proc/self/ns/net")
+                assert result["pidns"]!=os.readlink("/proc/self/ns/pid")
+                assert result["hostFileAbsent"] and result["windowsMountAbsent"] and result["environmentSecretAbsent"]
+                assert result["processes"] and any(x["renderer"] for x in result["processes"])
+                assert not any(x["noSandbox"] for x in result["processes"])
+                result.update(hostCanaryHits=len(hits),elapsedSeconds=round(time.monotonic()-started,3),
+                              sessionIncomplete=session.incomplete,exitCode=code)
+                print(json.dumps(result,indent=2))
+            finally:
+                if p.poll() is None:
+                    subprocess.run(["systemctl","--user","stop",unit],timeout=5,check=False)
+                    p.kill()
+                    p.wait(timeout=5)
+                err.seek(0)
+                data=err.read(20000).decode(errors="replace")
+                if data: print(data,file=__import__("sys").stderr)
+                server.shutdown()
+
+if __name__=="__main__":
+    run()

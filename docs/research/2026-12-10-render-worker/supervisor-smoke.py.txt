@@ -1,0 +1,51 @@
+"""Synthetic only; call the production candidate API, no public network."""
+import hashlib
+import json
+import pathlib
+import time
+from lv24_seo.crawl.models import FetchResult
+from lv24_seo.crawl.render_broker import ReplayBroker
+from lv24_seo.crawl.render_supervisor import render_replay
+from lv24_seo.crawl import render_supervisor as rs
+import subprocess
+from lv24_seo.core.errors import SeoError
+runtime=pathlib.Path.home()/".local/share/lv24-seo-w2-qualification"
+root="https://render-fixture.invalid/"
+def item(url,kind,mime,body):
+    return FetchResult(url,200,url,{"Content-Type":mime},body),kind,hashlib.sha256(body).hexdigest()
+def broker(js):
+    raw=b"<!doctype html><html><head><title>Shell</title></head><body><main></main><script src='/hydrate.js'></script></body></html>"
+    return ReplayBroker(root,[item(root,"document","text/html",raw),item(root+"hydrate.js","script","text/javascript",js)])
+rows=[]
+for i in range(3):
+    start=time.monotonic()
+    result=render_replay(broker(b"document.title='Hydrated fixture'; document.querySelector('main').innerHTML='<h1>Hydrated fixture</h1>';"),runtime=runtime)
+    assert b"<h1>Hydrated fixture</h1>" in result.html and not result.complete
+    rows.append(dict(elapsedSeconds=round(time.monotonic()-start,3),sha256=result.sha256,bytes=len(result.html),browser=result.browser_version,complete=result.complete))
+print(json.dumps(rows,indent=2))
+for label,js in [
+    ("unapproved_script",b"const s=document.createElement('script');s.src='/unapproved.js';document.head.appendChild(s);"),
+    ("infinite_script",b"while(true){}"),
+]:
+    start=time.monotonic()
+    try:
+        render_replay(broker(js),runtime=runtime)
+    except SeoError as exc:
+        print(json.dumps(dict(case=label,refused=True,error=exc.message,elapsedSeconds=round(time.monotonic()-start,3))))
+        assert "cleanup not verified" not in exc.message
+    else:
+        raise AssertionError("unexpected render success: "+label)
+rs._WALL_SECONDS=3.0
+start=time.monotonic()
+try:
+    render_replay(broker(b"while(true){}"),runtime=runtime)
+except SeoError as exc:
+    elapsed=time.monotonic()-start
+    assert elapsed<12 and "cleanup not verified" not in exc.message
+    assert "deadline" in exc.message, exc.message
+    print(json.dumps(dict(case="external_deadline",refused=True,error=exc.message,elapsedSeconds=round(elapsed,3))))
+else:
+    raise AssertionError("hard deadline did not trigger")
+units=subprocess.run(["systemctl","--user","list-units","--type=scope","--all","--plain","--no-legend","lv24-seo-replay-*.scope"],capture_output=True,text=True,check=True)
+assert not units.stdout.strip(),units.stdout
+print(json.dumps(dict(residualReplayScopes=0)))

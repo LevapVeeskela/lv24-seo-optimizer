@@ -1,0 +1,59 @@
+{
+  "kind": "probe_result",
+  "browser": "159.0.8154.6",
+  "networkBlocked": true,
+  "fileBlocked": true,
+  "reasons": [
+    "approved",
+    "approved"
+  ],
+  "title": "Hydrated fixture",
+  "domSha256": "4af28d38cb97f060970b7ccd1fe3d798d98f93f79ff60709d802f04e9f785d29",
+  "domBytes": 158,
+  "netns": "net:[4026537085]",
+  "pidns": "pid:[4026537084]",
+  "hostFileAbsent": true,
+  "windowsMountAbsent": true,
+  "environmentSecretAbsent": true,
+  "processes": [
+    {
+      "renderer": false,
+      "noSandbox": false,
+      "seccomp": "2"
+    },
+    {
+      "renderer": false,
+      "noSandbox": false,
+      "seccomp": "2"
+    },
+    {
+      "renderer": false,
+      "noSandbox": false,
+      "seccomp": "2"
+    },
+    {
+      "renderer": false,
+      "noSandbox": false,
+      "seccomp": "2"
+    },
+    {
+      "renderer": false,
+      "noSandbox": false,
+      "seccomp": "2"
+    },
+    {
+      "renderer": false,
+      "noSandbox": false,
+      "seccomp": "2"
+    },
+    {
+      "renderer": true,
+      "noSandbox": false,
+      "seccomp": "2"
+    }
+  ],
+  "hostCanaryHits": 0,
+  "elapsedSeconds": 0.878,
+  "sessionIncomplete": false,
+  "exitCode": 0
+}

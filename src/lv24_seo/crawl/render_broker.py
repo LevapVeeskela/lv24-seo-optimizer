@@ -132,6 +132,10 @@ class ReplayBroker:
         self._denied = False
 
     @property
+    def root(self) -> str:
+        return self._root
+
+    @property
     def incomplete(self) -> bool:
         with self._lock:
             return self._denied

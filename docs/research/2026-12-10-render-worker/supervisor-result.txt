@@ -1,0 +1,27 @@
+[
+  {
+    "elapsedSeconds": 1.161,
+    "sha256": "4af28d38cb97f060970b7ccd1fe3d798d98f93f79ff60709d802f04e9f785d29",
+    "bytes": 158,
+    "browser": "159.0.8154.6",
+    "complete": false
+  },
+  {
+    "elapsedSeconds": 0.775,
+    "sha256": "4af28d38cb97f060970b7ccd1fe3d798d98f93f79ff60709d802f04e9f785d29",
+    "bytes": 158,
+    "browser": "159.0.8154.6",
+    "complete": false
+  },
+  {
+    "elapsedSeconds": 0.757,
+    "sha256": "4af28d38cb97f060970b7ccd1fe3d798d98f93f79ff60709d802f04e9f785d29",
+    "bytes": 158,
+    "browser": "159.0.8154.6",
+    "complete": false
+  }
+]
+{"case": "unapproved_script", "refused": true, "error": "isolated replay worker closed IPC", "elapsedSeconds": 0.717}
+{"case": "infinite_script", "refused": true, "error": "isolated replay worker closed IPC", "elapsedSeconds": 8.611}
+{"case": "external_deadline", "refused": true, "error": "isolated replay read deadline", "elapsedSeconds": 3.067}
+{"residualReplayScopes": 0}
