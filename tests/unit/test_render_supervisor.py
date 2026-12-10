@@ -205,8 +205,86 @@ def test_explicit_acquisition_wrapper_passes_broker_and_cancellation(monkeypatch
         rs.acquire_and_render_replay(ROOT, items, runtime=tmp_path, cancellation=token) == capture
     )
     fetch.assert_called_once_with(ROOT, items, cancellation=token)
-    render.assert_called_once_with(expected, runtime=tmp_path)
+    render.assert_called_once_with(expected, runtime=tmp_path, cancellation=token)
     token.cancel()
     with pytest.raises(SeoError, match="cancelled before acquisition"):
         rs.acquire_and_render_replay(ROOT, items, runtime=tmp_path, cancellation=token)
     assert fetch.call_count == 1
+
+
+@pytest.mark.parametrize("write", [False, True])
+def test_ipc_poll_cancellation(monkeypatch, write):
+    from lv24_seo.crawl.cancellation import CrawlCancellation
+
+    token = CrawlCancellation()
+
+    def wait(*args):
+        assert 0 < args[-1] <= 0.05
+        token.cancel()
+        return ([], [], [])
+
+    monkeypatch.setattr(rs.select, "select", wait)
+    with pytest.raises(SeoError, match="cancelled"):
+        rs._wait_ready(io.BytesIO(), time.monotonic() + 3, token, write=write)
+
+
+def test_cancellation_before_ack(monkeypatch, tmp_path):
+    from lv24_seo.crawl.cancellation import CrawlCancellation
+
+    token = CrawlCancellation()
+    proc, writer, verify = protocol_setup(monkeypatch, tmp_path)
+    verify.side_effect = lambda *_: token.cancel()
+    with pytest.raises(SeoError, match="cancelled"):
+        rs._protocol(proc, broker(), "fixture.scope", time.monotonic() + 3, [], token)
+    writer.assert_not_called()
+
+
+def test_cancelled_worker_still_cleans_exact_scope(monkeypatch, tmp_path):
+    from lv24_seo.crawl.cancellation import CrawlCancellation
+
+    token = CrawlCancellation()
+    proc = Mock()
+    monkeypatch.setattr(rs, "_validated_runtime", lambda p: p)
+    monkeypatch.setattr(rs.subprocess, "Popen", Mock(return_value=proc))
+    clean = Mock(return_value=True)
+    monkeypatch.setattr(rs, "_cleanup", clean)
+
+    def protocol(proc, broker, unit, deadline, scope, cancellation):
+        assert cancellation is token
+        scope.append(tmp_path)
+        token.cancel()
+        rs._remaining(deadline, token)
+
+    monkeypatch.setattr(rs, "_protocol", protocol)
+    with pytest.raises(SeoError, match="cancelled"):
+        rs.render_replay(broker(), runtime=tmp_path, cancellation=token)
+    assert clean.call_count == 1
+    assert clean.call_args.args[0] is proc and clean.call_args.args[2] == tmp_path
+    proc.stdin.close.assert_called_once()
+    proc.stdout.close.assert_called_once()
+    clean.return_value = False
+    token = CrawlCancellation()
+    with pytest.raises(SeoError, match="cleanup not verified"):
+        rs.render_replay(broker(), runtime=tmp_path, cancellation=token)
+
+
+def test_cancel_during_cleanup_discards_success(monkeypatch, tmp_path):
+    from lv24_seo.crawl.cancellation import CrawlCancellation
+
+    token = CrawlCancellation()
+    proc = Mock()
+    monkeypatch.setattr(rs, "_validated_runtime", lambda p: p)
+    monkeypatch.setattr(rs.subprocess, "Popen", Mock(return_value=proc))
+
+    def protocol(proc, broker, unit, deadline, scope, cancellation):
+        scope.append(tmp_path)
+        return rs.ReplayCapture(BODY, hashlib.sha256(BODY).hexdigest(), rs._BROWSER)
+
+    def cleanup(*args):
+        token.cancel()
+        return True
+
+    monkeypatch.setattr(rs, "_protocol", protocol)
+    monkeypatch.setattr(rs, "_cleanup", cleanup)
+    with pytest.raises(SeoError, match="cancelled"):
+        rs.render_replay(broker(), runtime=tmp_path, cancellation=token)

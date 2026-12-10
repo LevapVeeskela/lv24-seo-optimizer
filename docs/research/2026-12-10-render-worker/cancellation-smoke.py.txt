@@ -1,0 +1,56 @@
+"""Synthetic replay cancellation on the trusted WSL runtime; no public network."""
+import hashlib
+import json
+import pathlib
+import subprocess
+import threading
+import time
+from lv24_seo.core.errors import SeoError
+from lv24_seo.crawl import render_supervisor as rs
+from lv24_seo.crawl.cancellation import CrawlCancellation
+from lv24_seo.crawl.models import FetchResult
+from lv24_seo.crawl.render_broker import ReplayBroker
+
+runtime=pathlib.Path.home()/".local/share/lv24-seo-w2-qualification"
+root="https://render-fixture.invalid/"
+raw=b"<!doctype html><html><head><title>Shell</title></head><body><main></main><script src='/hydrate.js'></script></body></html>"
+def item(url,kind,mime,body):
+    return FetchResult(url,200,url,{"Content-Type":mime},body),kind,hashlib.sha256(body).hexdigest()
+def broker(js):
+    return ReplayBroker(root,[item(root,"document","text/html",raw),item(root+"hydrate.js","script","text/javascript",js)])
+def scopes():
+    return subprocess.run(["systemctl","--user","list-units","--type=scope","--all","--plain","--no-legend","lv24-seo-replay-*.scope"],capture_output=True,text=True,check=True).stdout.strip()
+assert not scopes()
+token=CrawlCancellation()
+start=time.monotonic()
+# Cancel only after a verified scope and script request have been served.
+original=rs.ReplaySession.exchange
+served=threading.Event()
+def exchange(self,stream):
+    response=original(self,stream)
+    if b"hydrate.js" in stream.getvalue():
+        served.set()
+    return response
+rs.ReplaySession.exchange=exchange
+def cancel():
+    if served.wait(10):
+        time.sleep(.15)
+        token.cancel()
+thread=threading.Thread(target=cancel,daemon=True)
+thread.start()
+try:
+    rs.render_replay(broker(b"while(true){}"),runtime=runtime,cancellation=token)
+except SeoError as exc:
+    elapsed=time.monotonic()-start
+    assert served.is_set() and token.requested and "cancelled" in exc.message and "cleanup not verified" not in exc.message,exc.message
+    assert elapsed<15
+    assert not scopes()
+    print(json.dumps({"case":"cancel_after_script_request","elapsedSeconds":round(elapsed,3),"error":exc.message,"residualReplayScopes":0,"publicNetwork":False}))
+else:
+    raise AssertionError("cancelled render returned capture")
+finally:
+    rs.ReplaySession.exchange=original
+    thread.join(1)
+capture=rs.render_replay(broker(b"document.querySelector('main').textContent='hydrated';"),runtime=runtime,cancellation=CrawlCancellation())
+assert b"hydrated" in capture.html and not capture.complete and not scopes()
+print(json.dumps({"case":"fresh_replay_after_cancel","sha256":capture.sha256,"bytes":len(capture.html),"complete":capture.complete,"residualReplayScopes":0}))
