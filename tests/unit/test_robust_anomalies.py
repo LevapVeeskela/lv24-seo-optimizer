@@ -15,7 +15,16 @@ DAY = date(2026, 9, 1)
 
 
 def pair(
-    tmp_path, *, volatile=False, missing=False, capped=False, days=56, low=False, slope=0, drop=True
+    tmp_path,
+    *,
+    volatile=False,
+    missing=False,
+    capped=False,
+    days=56,
+    low=False,
+    slope=0,
+    drop=True,
+    sustained=False,
 ):
     db = tmp_path / "seo.sqlite3"
     identity = DatasetIdentity.gsc("sc-domain:example.com", ("date",))
@@ -25,7 +34,9 @@ def pair(
         if volatile and i < days:
             clicks = 50 if (i // 7) % 2 else 150
         clicks = max(0, clicks + slope * (i // 7))
-        if i == days and drop:
+        if i >= days and sustained:
+            clicks = round(clicks * 0.6)
+        elif i == days and drop:
             clicks = 0
         rows.append(
             {"date": (DAY + timedelta(days=i)).isoformat(), "clicks": clicks, "impressions": 1000}
@@ -115,3 +126,44 @@ def test_trend_preserves_fail_closed_evidence(tmp_path, kind):
     assert p["data"]["scored_cells"] < 14
     assert envelope_exit_code(p) == 5
     assert not p["data"]["automatic_alerts_authorized"]
+
+
+def test_weekly_distinguishes_single_day_and_sustained_drop(tmp_path):
+    a = tmp_path / "single"
+    a.mkdir()
+    b = tmp_path / "sustained"
+    b.mkdir()
+    isolated = robust_daily_anomalies(*pair(a), weekly=True)
+    persistent = robust_daily_anomalies(*pair(b, sustained=True), weekly=True)
+    assert isolated["data"]["alerts"] == 1
+    assert isolated["data"]["weekly"]["alerts"] == 0
+    assert persistent["data"]["weekly"]["alerts"] == 1
+    clicks = persistent["data"]["weekly"]["observations"][0]
+    assert clicks["expected"] == 700 and clicks["observed"] == 420
+    assert clicks["threshold"] == 210 and clicks["state"] == "alert"
+    assert not persistent["data"]["automatic_alerts_authorized"]
+
+
+def test_weekly_trend_forecast(tmp_path):
+    data = robust_daily_anomalies(*pair(tmp_path, slope=10, drop=False), weekly=True, trend=True)[
+        "data"
+    ]
+    clicks = data["weekly"]["observations"][0]
+    assert clicks["expected"] == 1260 and clicks["weekly_slope"] == 70
+    assert clicks["state"] == "within_threshold"
+
+
+@pytest.mark.parametrize("kind", ["missing", "capped", "low", "volatile"])
+def test_weekly_abstention_and_strict(tmp_path, kind):
+    p = robust_daily_anomalies(*pair(tmp_path, **{kind: True}), weekly=True, strict=True)
+    assert p["data"]["weekly"]["scored_cells"] < 2
+    assert p["data"]["weekly"]["alerts"] == 0
+    assert envelope_exit_code(p) == 5
+
+
+def test_weekly_opt_in_leaves_daily_observations_unchanged(tmp_path):
+    evidence = pair(tmp_path)
+    a = robust_daily_anomalies(*evidence)
+    b = robust_daily_anomalies(*evidence, weekly=True)
+    assert "weekly" not in a["data"]
+    assert a["data"]["observations"] == b["data"]["observations"]
