@@ -14,6 +14,7 @@ from typing import Any
 from lv24_seo.analysis.clusters import _invalid, _unique_pairs
 from lv24_seo.analysis.evidence_graph import inspect_evidence_graph
 from lv24_seo.analysis.knowledge_index import (
+    MAX_CACHED_NODES,
     MAX_HIT_EDGES,
     MAX_HITS,
     MAX_INDEX_BYTES,
@@ -24,18 +25,32 @@ from lv24_seo.analysis.knowledge_index import (
     _sidecars,
     _snapshot,
 )
+from lv24_seo.analysis.knowledge_vectors import MIN_PROBE_COSINE, load_verified_vectors
 from lv24_seo.analysis.page_policy import fingerprint
-from lv24_seo.analysis.retrieval import _embedding, _rrf, _text, _tokens
+from lv24_seo.analysis.retrieval import _embedding, _encode_inputs, _rrf, _text, _tokens
 from lv24_seo.core.envelope import partial
 
 MAX_MANIFEST_BYTES = 16_384
 MAX_GRAPHS = 8
 MAX_TOTAL_NODES = 4096
 MAX_SEMANTIC_TOTAL = 128
+MAX_CACHED_TOTAL = 1024
+MAX_CACHE_TOTAL_BYTES = 32_000_000
 MAX_TOTAL_INDEX_BYTES = 64_000_000
 PROFILE = "multi_graph_global_bm25_v1"
 _SHA = re.compile(r"[0-9a-f]{64}")
 _NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,80}\.sqlite3")
+
+
+def _reserved_name(name: str) -> bool:
+    return name.split(".")[0].upper() in {
+        "CON",
+        "PRN",
+        "AUX",
+        "NUL",
+        *(f"COM{i}" for i in range(10)),
+        *(f"LPT{i}" for i in range(10)),
+    }
 
 
 def _manifest(path: Path, expected_sha256: str) -> list[dict[str, str]]:
@@ -52,7 +67,7 @@ def _manifest(path: Path, expected_sha256: str) -> list[dict[str, str]]:
         not isinstance(data, dict)
         or set(data) != {"version", "graphs"}
         or type(data["version"]) is not int
-        or data["version"] != 1
+        or data["version"] not in (1, 2)
         or not isinstance(data["graphs"], list)
         or not 2 <= len(data["graphs"]) <= MAX_GRAPHS
     ):
@@ -61,22 +76,33 @@ def _manifest(path: Path, expected_sha256: str) -> list[dict[str, str]]:
     for row in rows:
         if (
             not isinstance(row, dict)
-            or set(row) != {"file", "graph_sha256"}
+            or set(row)
+            != (
+                {"file", "graph_sha256"}
+                if data["version"] == 1
+                else {"file", "graph_sha256", "vector_file", "vector_sha256"}
+            )
             or not isinstance(row["file"], str)
             or not _NAME.fullmatch(row["file"])
-            or row["file"].split(".")[0].upper()
-            in {
-                "CON",
-                "PRN",
-                "AUX",
-                "NUL",
-                *(f"COM{i}" for i in range(10)),
-                *(f"LPT{i}" for i in range(10)),
-            }
+            or _reserved_name(row["file"])
             or not isinstance(row["graph_sha256"], str)
             or not _SHA.fullmatch(row["graph_sha256"])
         ):
             raise _invalid("invalid graph artifact name or digest")
+        if data["version"] == 2 and (
+            not isinstance(row["vector_file"], str)
+            or not _NAME.fullmatch(row["vector_file"].removesuffix(".json") + ".sqlite3")
+            or not row["vector_file"].endswith(".json")
+            or _reserved_name(row["vector_file"])
+            or not isinstance(row["vector_sha256"], str)
+            or not _SHA.fullmatch(row["vector_sha256"])
+        ):
+            raise _invalid("invalid vector artifact name or digest")
+    if data["version"] == 2 and (
+        len({r["vector_file"].lower() for r in rows}) != len(rows)
+        or len({r["vector_sha256"] for r in rows}) != len(rows)
+    ):
+        raise _invalid("duplicate vector artifact")
     if len({r["file"].lower() for r in rows}) != len(rows) or len(
         {r["graph_sha256"] for r in rows}
     ) != len(rows):
@@ -108,6 +134,9 @@ def search_graphs(
     match = " OR ".join('"' + term + '"' for term in terms)
     try:
         entries = _manifest(manifest, manifest_sha256)
+        cached = "vector_file" in entries[0]
+        if cached and model is None:
+            raise _invalid("vector manifest requires explicit embedding model")
         root = manifest.resolve().parent
         snapshots: dict[str, dict[str, Any]] = {}
         documents: list[tuple[str, str, str]] = []
@@ -162,14 +191,43 @@ def search_graphs(
             )
 
         semantic_docs: list[dict[str, Any]] = []
+        cache_groups: list[tuple[list[dict[str, Any]], list[list[float]]]] = []
+        cache_dimensions: int | None = None
+        cache_bytes = 0
         if model is not None:
-            if len(documents) > MAX_SEMANTIC_TOTAL:
-                raise _invalid("multi-graph semantic search exceeds 128-node budget")
-            for digest, snapshot in snapshots.items():
-                semantic_docs.extend(
-                    {"id": digest + ":" + doc["id"], "text": doc["text"]}
-                    for doc in _semantic_documents(snapshot)
+            if len(documents) > (MAX_CACHED_TOTAL if cached else MAX_SEMANTIC_TOTAL):
+                raise _invalid("multi-graph semantic search exceeds node budget")
+            for entry in entries:
+                digest = entry["graph_sha256"]
+                semantic_group = _semantic_documents(
+                    snapshots[digest], max_nodes=MAX_CACHED_NODES if cached else None
                 )
+                scoped = [
+                    {"id": digest + ":" + doc["id"], "text": doc["text"]} for doc in semantic_group
+                ]
+                semantic_docs.extend(scoped)
+                if cached:
+                    path = root / entry["vector_file"]
+                    if path.is_symlink() or not path.is_file() or path.resolve().parent != root:
+                        raise _invalid("vector artifact must be a regular file beside manifest")
+                    if any(os.path.samefile(path, previous) for previous in paths):
+                        raise _invalid("duplicate vector file identity")
+                    paths.append(path)
+                    cache_bytes += path.stat().st_size
+                    if cache_bytes > MAX_CACHE_TOTAL_BYTES:
+                        raise _invalid("aggregate vector byte budget exceeded")
+                    vectors, dim = load_verified_vectors(
+                        path,
+                        expected_vector_sha256=entry["vector_sha256"],
+                        graph_sha256=digest,
+                        docs=semantic_group,
+                        model=model,
+                        port=port if port is not None else 1234,
+                    )
+                    if cache_dimensions is not None and cache_dimensions != dim:
+                        raise _invalid("mixed cache dimensions")
+                    cache_dimensions = dim
+                    cache_groups.append((scoped, vectors))
         with closing(sqlite3.connect(":memory:")) as conn:
             conn.execute(
                 "CREATE VIRTUAL TABLE corpus USING fts5(graph UNINDEXED, "
@@ -187,14 +245,37 @@ def search_graphs(
         requests = 0
         extra: dict[str, Any] = {}
         if model is not None:
-            embedded, requests, dimensions = _embedding(
-                semantic_docs,
-                [{"id": "query", "text": query}],
-                model,
-                port if port is not None else 1234,
-                len(semantic_docs),
-            )
-            ranked = embedded["query"]
+            if cached:
+                # All graph and vector bytes validated before the first model call.
+                observed, requests, dimensions = _encode_inputs(
+                    [group[0][0]["text"] for group in cache_groups] + [query],
+                    model,
+                    port if port is not None else 1234,
+                )
+                if dimensions != cache_dimensions:
+                    raise _invalid("cached vector dimensions differ from live model")
+                q = observed[-1]
+                scores: list[tuple[float, str]] = []
+                for probe, (scoped_docs, vectors) in zip(observed[:-1], cache_groups, strict=True):
+                    if (
+                        sum(a * b for a, b in zip(probe, vectors[0], strict=True))
+                        < MIN_PROBE_COSINE
+                    ):
+                        raise _invalid("multi-graph vector compatibility probe failed")
+                    scores.extend(
+                        (sum(a * b for a, b in zip(q, vector, strict=True)), doc["id"])
+                        for doc, vector in zip(scoped_docs, vectors, strict=True)
+                    )
+                ranked = [ident for _, ident in sorted(scores, key=lambda x: (-x[0], x[1]))]
+            else:
+                embedded, requests, dimensions = _embedding(
+                    semantic_docs,
+                    [{"id": "query", "text": query}],
+                    model,
+                    port if port is not None else 1234,
+                    len(semantic_docs),
+                )
+                ranked = embedded["query"]
             if len(ranked) != len(semantic_docs) or set(ranked) != {d["id"] for d in semantic_docs}:
                 raise _invalid("invalid multi-graph semantic ranking")
             ranked = (
@@ -207,6 +288,15 @@ def search_graphs(
                 "embedding_model": model,
                 "embedding_dimensions": dimensions,
                 "model_promotion_authorized": False,
+                **(
+                    {
+                        "vector_cache": "verified",
+                        "compatibility_probes": len(cache_groups),
+                        "vector_bytes": cache_bytes,
+                    }
+                    if cached
+                    else {}
+                ),
             }
         hits = []
         omitted = 0
@@ -252,7 +342,12 @@ def search_graphs(
                     [
                         "Explicit loopback embedding of typed fields, URL paths and query text.",
                         "URL query/authority/fragment omitted; paths may be sensitive.",
-                        "Global cosine or fixed equal-weight RRF; no cache or cloud fallback.",
+                        "Global cosine or fixed equal-weight RRF; no cloud fallback.",
+                        *(
+                            ["One live probe per graph is not model revision attestation."]
+                            if cached
+                            else ["All documents encoded live; no vector cache."]
+                        ),
                         "Semantic relevance does not establish evidence correctness or causality.",
                     ]
                     if model is not None

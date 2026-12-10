@@ -148,17 +148,16 @@ def build_vectors(
         raise _error() from exc
 
 
-def cached_rank(
+def load_verified_vectors(
     path: Path,
     *,
     expected_vector_sha256: str,
     graph_sha256: str,
     docs: list[dict[str, Any]],
-    query: str,
     model: str,
     port: int,
-) -> tuple[list[str], int, int]:
-    """Validate all bytes before inference; re-encode one compatibility probe and query."""
+) -> tuple[list[list[float]], int]:
+    """Validate canonical cache bytes without invoking a model."""
     _sha(expected_vector_sha256)
     _validate_model(model, port)
     if not 1 <= len(docs) <= MAX_CACHED_NODES:
@@ -212,6 +211,29 @@ def cached_rank(
                 raise _invalid("invalid normalized vector artifact")
     except (OSError, ValueError, TypeError, OverflowError, RecursionError) as exc:
         raise _error() from exc
+    return vectors, dimensions
+
+
+def cached_rank(
+    path: Path,
+    *,
+    expected_vector_sha256: str,
+    graph_sha256: str,
+    docs: list[dict[str, Any]],
+    query: str,
+    model: str,
+    port: int,
+) -> tuple[list[str], int, int]:
+    """Validate all bytes before inference; re-encode one compatibility probe and query."""
+    vectors, dimensions = load_verified_vectors(
+        path,
+        expected_vector_sha256=expected_vector_sha256,
+        graph_sha256=graph_sha256,
+        docs=docs,
+        model=model,
+        port=port,
+    )
+    ids = [r["id"] for r in docs]
     observed, requests, actual_dimensions = _encode_inputs([docs[0]["text"], query], model, port)
     if actual_dimensions != dimensions:
         raise _invalid("cached vector dimensions differ from live model")
