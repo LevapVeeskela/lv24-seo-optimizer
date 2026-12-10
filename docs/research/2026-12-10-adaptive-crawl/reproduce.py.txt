@@ -1,0 +1,84 @@
+from __future__ import annotations
+import hashlib,json,platform,sqlite3,sys,tempfile,threading,time
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+from pathlib import Path
+from unittest.mock import patch
+from lv24_seo.core.config import CrawlConfig,ProjectConfig,SeoConfig,StorageConfig
+from lv24_seo.core.secrets import SecretStore
+from lv24_seo.crawl.fetcher import Fetcher
+from lv24_seo.services import SeoService
+from lv24_seo.store import Store
+
+def run(n, directory, workers, adaptive):
+    db=directory/"seo.sqlite3"
+    seen=[]
+    pages=set()
+    lock=threading.Lock()
+    active=peak=0
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self,*args):pass
+        def do_GET(self):
+            nonlocal active,peak
+            with lock:seen.append(self.path)
+            status=200
+            if self.path=="/robots.txt":body=b"User-agent: *\nDisallow:\n"
+            elif self.path=="/sitemap.xml":status,body=404,b"missing"
+            else:
+                i=0 if self.path=="/" else int(self.path.removeprefix("/p/"))
+                with lock:
+                    assert 0<=i<n and i not in pages
+                    pages.add(i)
+                    active+=1
+                    peak=max(peak,active)
+                try:time.sleep(.020)
+                finally:
+                    with lock:active-=1
+                links="".join(f'<a href="/p/{j}">Page {j}</a>' for j in (2*i+1,2*i+2) if j<n)
+                body=(f'<html lang="en"><title>Page {i}</title><body><main><h1>Page {i}</h1><p>'+("Synthetic content for technical crawler evaluation. "*25)+f'</p>{links}</main></body></html>').encode()
+            self.send_response(status)
+            self.send_header("Content-Type","text/html; charset=utf-8")
+            self.send_header("Content-Length",str(len(body)))
+            self.end_headers();self.wfile.write(body)
+    class Server(ThreadingHTTPServer):
+        request_queue_size=16
+    with Server(("127.0.0.1",0),Handler) as server:
+        root=f"http://127.0.0.1:{server.server_port}/"
+        worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+        try:
+            config=SeoConfig(project=ProjectConfig(name="Synthetic loopback",base_url=root),crawl=CrawlConfig(max_urls=n),storage=StorageConfig(data_dir=str(directory)))
+            with Store(db) as store:
+                service=SeoService(config,store=store,secrets=SecretStore(env={}))
+                # Only this generated loopback site is reachable; no external links.
+                with patch("lv24_seo.services.Fetcher",return_value=Fetcher(allow_private=True,timeout=2)):
+                    t=time.perf_counter();r=service.crawl_and_store(start_url=root,max_urls=n,workers=workers,adaptive=adaptive);elapsed=time.perf_counter()-t
+                assert r["ok"],r
+                summary=r["data"]["summary"];graph=r["data"]["graph"]
+                assert summary["urls"]==n and summary["fetched"]==n and not summary["truncated"]
+                assert summary["errors"]==summary["blocked"]==0 and len(pages)==n
+                assert len(seen)==summary["request_count"]==n+2
+                assert graph["nodes"]==n and graph["edges"]==n-1,(graph,summary)
+                assert store.conn.execute("SELECT count(*) FROM pages").fetchone()[0]==n
+                issues=store.conn.execute("SELECT count(*) FROM issues").fetchone()[0]
+                observations=r["data"]["issues"]
+                assert len(observations)==summary["issues"]
+                keys={(x["rule_id"],x["url"]) for x in observations}
+                stored={tuple(x) for x in store.conn.execute("SELECT rule_id,url FROM issues")}
+                assert stored==keys and issues==len(keys)
+                assert store.conn.execute("PRAGMA quick_check").fetchone()[0]=="ok"
+                assert not store.conn.execute("PRAGMA foreign_key_check").fetchall()
+        finally:
+            server.shutdown();worker.join(5)
+    return dict(adaptive=adaptive,adaptive_stats=r['meta'].get('adaptive_workers'),workers=workers,peak_active=peak,pages=n,requests=len(seen),seconds=elapsed,requests_per_second=len(seen)/elapsed,db_bytes=db.stat().st_size,issues_stored_unique=issues,issue_observations=summary["issues"],nodes=graph["nodes"],edges=graph["edges"],integrity="ok",coverage=1.0)
+
+if __name__=="__main__":
+    output=Path(sys.argv[1]).resolve();assert not output.exists()
+    rows=[]
+    with tempfile.TemporaryDirectory(prefix="seo-loopback-scale-") as t:
+        n=100
+        for adaptive in (False,True):
+            workers=8
+            for rep in range(3):
+                d=Path(t)/f"{adaptive}-{rep}";d.mkdir()
+                r=run(n,d,workers,adaptive);r["rep"]=rep+1;rows.append(r);print(json.dumps(r),flush=True)
+    report=dict(source="3caf262bec20b7d37ec4ab23c2de2077e3abedac + adaptive candidate",python=platform.python_version(),sqlite=sqlite3.sqlite_version,os=platform.system(),script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),results=rows,limits="Actual loopback TCP HTTP, ThreadingHTTPServer with synthetic 20ms per-page delay, synthetic HTML, no external traffic, DNS or TLS. Explicit test-only allow_private; not production throughput.")
+    with output.open("x",encoding="utf-8") as f:json.dump(report,f,indent=2)

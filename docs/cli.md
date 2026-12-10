@@ -237,7 +237,7 @@ lv24-seo yandex samples --kind indexing|events [--limit 100] [--offset 0] [--str
 lv24-seo yandex sitemaps [--id SITEMAP_ID] [--parent-id ID] [--limit 100] [--from ID] [--strict] [--json]
 lv24-seo yandex history --kind sqi|in-search|queries|query [--query-id ID] [--date-from D] [--date-to D] [--strict] [--json]
 lv24-seo yandex queue [--id TASK_ID] [--limit 100] [--offset 0] [--date-from D] [--date-to D] [--strict] [--json]
-lv24-seo crawl [--start URL] [--max-urls 500] [--max-query-variants N] [--workers N] [--strict] [--json]
+lv24-seo crawl [--start URL] [--max-urls 500] [--max-query-variants N] [--workers N] [--adaptive-workers] [--strict] [--json]
 ```
 
 For faceted navigation, opt in to `crawl --max-query-variants N` (1?1000).
@@ -253,6 +253,12 @@ off-origin links are excluded before admission regardless of the flag.
 
 Experimental parallel page acquisition: `crawl --workers 2..8`.
 Default remains one worker; the legacy concurrency config is still reserved.
+Add `--adaptive-workers` with 2..8 workers to opt into AIMD batch sizing.
+It starts at one, increases by one after two full fast 2xx batches,
+halves on error/5xx/429 or >=1500ms per result. 429 remains terminal.
+The run records bounded aggregate telemetry and a separate acquisition
+fingerprint; timing-dependent, not a requests-per-second guarantee.
+See [loopback diagnostic](research/2026-12-10-adaptive-crawl/README.md).
 Robots/sitemap discovery is serial, positive Crawl-delay forces serial
 execution, and all page/redirect attempts share an atomic HTTP budget.
 Only one bounded batch is active; a first 429 in parallel mode prevents

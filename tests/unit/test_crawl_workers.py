@@ -331,8 +331,8 @@ def test_cli_worker_provenance_and_persistence(tmp_path, monkeypatch):
         )
 
     hashes = []
-    for workers in (1, 4):
-        path = tmp_path / str(workers)
+    for workers, adaptive in ((1, False), (4, False), (4, True)):
+        path = tmp_path / f"{workers}-{adaptive}"
         path.mkdir()
         cfg = path / "seo.toml"
         cfg.write_text(
@@ -348,6 +348,7 @@ def test_cli_worker_provenance_and_persistence(tmp_path, monkeypatch):
                 str(cfg),
                 "--workers",
                 str(workers),
+                *(["--adaptive-workers"] if adaptive else []),
                 "--finding-observations",
                 "--json",
             ],
@@ -361,5 +362,96 @@ def test_cli_worker_provenance_and_persistence(tmp_path, monkeypatch):
             assert row[0] == "ok"
             stats = json.loads(row[1])
             assert stats.get("workers_effective", 1) == workers
+            if adaptive:
+                assert stats["adaptive_workers"] == payload["meta"]["adaptive_workers"]
+                assert stats["adaptive_workers"]["profile"] == "batch_aimd_v1"
         assert payload["meta"].get("workers_effective", 1) == workers
-    assert hashes[0] != hashes[1]
+    assert len(set(hashes)) == 3
+
+
+def test_adaptive_controller_increase_decrease_and_hold():
+    from lv24_seo.crawl.adaptive import BatchController
+    from lv24_seo.crawl.models import FetchResult
+
+    c = BatchController(4)
+
+    def batch(n, status=200, ms=10, error=None):
+        c.observe([FetchResult(BASE, status, BASE, elapsed_ms=ms, error=error) for _ in range(n)])
+
+    batch(1)
+    assert c.current == 1
+    batch(1)
+    assert c.current == 2
+    batch(2)
+    batch(2)
+    assert c.current == 3
+    batch(3)
+    batch(3)
+    assert c.current == 4
+    batch(4, status=503)
+    assert c.current == 2
+    batch(2, ms=1500)
+    assert c.current == 1
+    batch(1, status=404)
+    assert c.current == 1 and c.healthy == 0
+    assert c.summary()["peak_submitted"] == 4
+    assert c.increases == 3 and c.decreases == 2
+
+
+def test_adaptive_service_bounds_and_throttle():
+    calls = []
+    sizes = []
+
+    def handler(req):
+        calls.append(req.url.path)
+        if req.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        if req.url.path == "/sitemap.xml":
+            return httpx.Response(404)
+        if req.url.path == "/":
+            return httpx.Response(
+                200,
+                text="".join(f'<a href="/p{i}">P</a>' for i in range(20)),
+                headers={"Content-Type": "text/html"},
+            )
+        if req.url.path == "/p5":
+            return httpx.Response(503)
+        if req.url.path == "/p9":
+            return httpx.Response(429)
+        assert not req.headers.get("cookie")
+        return httpx.Response(200, text="<html><title>Page</title></html>")
+
+    with mock(handler) as f:
+        original = f.fetch_batch
+
+        def record(urls, **kw):
+            sizes.append(len(urls))
+            results = original(urls, **kw)
+            for result in results:
+                result.elapsed_ms = 10
+            return results
+
+        f.fetch_batch = record
+        out = service()._walk_site(f, BASE, 21, workers=4, adaptive=True)
+    assert sizes[:5] == [1, 1, 2, 2, 3]
+    assert out.adaptive_stats["peak_submitted"] == 3
+    assert out.adaptive_stats["decreases"] >= 1
+    assert out.deferred_reason == "rate_limit_deferred" and out.truncated
+    assert calls.count("/p9") == 1
+    assert "/p19" not in calls
+    assert len(calls) == out.request_count
+
+
+def test_adaptive_pacing_and_invalid_workers(monkeypatch):
+    def handler(req):
+        if req.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nCrawl-delay: 1\n")
+        return httpx.Response(404)
+
+    with mock(handler, sleep=lambda _: None) as f:
+        out = service()._walk_site(f, BASE, 10, workers=4, adaptive=True)
+    assert out.adaptive_requested and out.adaptive_stats is None
+    assert out.workers_effective == 1
+    monkeypatch.setattr("lv24_seo.services.Fetcher", lambda **_: pytest.fail("transport"))
+    result = service().crawl_and_store(start_url=BASE, workers=1, adaptive=True)
+    assert not result["ok"] and result["error"]["code"] == "INVALID_INPUT"
