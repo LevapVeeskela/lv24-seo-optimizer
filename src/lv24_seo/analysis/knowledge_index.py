@@ -233,6 +233,8 @@ def search_knowledge_index(
     model: str | None = None,
     port: int | None = None,
     hybrid: bool = False,
+    vector_cache: Path | None = None,
+    vector_sha256: str | None = None,
 ) -> dict[str, Any]:
     if (
         not isinstance(query, str)
@@ -246,6 +248,10 @@ def search_knowledge_index(
         raise _invalid("invalid knowledge search selection")
     if model is None and (port is not None or hybrid):
         raise _invalid("semantic port or hybrid search requires an explicit embedding model")
+    if (vector_cache is None) != (vector_sha256 is None) or (
+        vector_cache is not None and model is None
+    ):
+        raise _invalid("vector cache requires exact cache SHA-256 and explicit model")
     if model is not None:
         _text(query, 400)
     terms = sorted(set(_tokens(query)))
@@ -300,14 +306,27 @@ def search_knowledge_index(
         ranking = lexical
         if model is not None:
             docs = _semantic_documents(snapshot)
-            embedded, requests, dimensions = _embedding(
-                docs,
-                [{"id": "query", "text": query}],
-                model,
-                port if port is not None else 1234,
-                len(docs),
-            )
-            semantic = embedded["query"]
+            if vector_cache is not None and vector_sha256 is not None:
+                from lv24_seo.analysis.knowledge_vectors import cached_rank
+
+                semantic, requests, dimensions = cached_rank(
+                    vector_cache,
+                    expected_vector_sha256=vector_sha256,
+                    graph_sha256=expected_sha256,
+                    docs=docs,
+                    query=query,
+                    model=model,
+                    port=port if port is not None else 1234,
+                )
+            else:
+                embedded, requests, dimensions = _embedding(
+                    docs,
+                    [{"id": "query", "text": query}],
+                    model,
+                    port if port is not None else 1234,
+                    len(docs),
+                )
+                semantic = embedded["query"]
             if len(semantic) != len(nodes) or set(semantic) != set(nodes):
                 raise _invalid("invalid semantic knowledge ranking")
             total = len(nodes)
@@ -317,6 +336,11 @@ def search_knowledge_index(
                 "embedding_model": model,
                 "embedding_dimensions": dimensions,
                 "model_promotion_authorized": False,
+                **(
+                    {"vector_sha256": vector_sha256, "compatibility_probe": "passed"}
+                    if vector_cache is not None
+                    else {}
+                ),
             }
         hits = []
         omitted_edges = 0
@@ -351,7 +375,11 @@ def search_knowledge_index(
             },
             limitations=[
                 (
-                    "Read-only on-demand semantic search of one immutable graph."
+                    (
+                        "Read-only cached semantic search of one immutable graph."
+                        if vector_cache is not None
+                        else "Read-only on-demand semantic search of one immutable graph."
+                    )
                     if model is not None
                     else "Read-only lexical search of one immutable graph, not semantic ranking."
                 ),
@@ -362,7 +390,16 @@ def search_knowledge_index(
                     [
                         "Explicit loopback model receives typed fields, URL paths and query text.",
                         "URL query parameters omitted; paths and caller query may be sensitive.",
-                        "No persistent vectors, revision attestation, cloud fallback or writes.",
+                        (
+                            "Cache hash checked; one probe is not revision attestation."
+                            if vector_cache is not None
+                            else "No persistent vectors, attestation, cloud fallback or writes."
+                        ),
+                        *(
+                            ["No cloud fallback or writes; query and one probe encoded live."]
+                            if vector_cache is not None
+                            else []
+                        ),
                         "Hybrid RRF is experimental; semantic relevance is not causal evidence.",
                     ]
                     if model is not None

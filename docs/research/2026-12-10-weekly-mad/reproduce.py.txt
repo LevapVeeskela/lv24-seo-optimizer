@@ -1,0 +1,97 @@
+"""Fixed new paired metric-week comparison of daily and weekly evidence."""
+import hashlib
+import json
+import random
+import sys
+import time
+from datetime import date, timedelta
+from pathlib import Path
+from lv24_seo.analysis.robust_anomalies import robust_daily_anomalies
+from lv24_seo.store.datasets import DatasetIdentity
+from lv24_seo.store.repositories import content_hash
+
+SEED = 2026121011
+N = 300
+START = date(2026, 8, 1)
+SCENARIOS = (
+    ("stable_null", .10, 0, 0, 0, 1),
+    ("volatile_null", .40, 0, 0, 0, 1),
+    ("correlated_null", .40, .65, 0, 0, 1),
+    ("trend_null", .10, .45, .006, 0, 1),
+    ("stable_sustained_drop40", .10, 0, 0, -.40, 7),
+    ("correlated_sustained_drop40", .30, .65, 0, -.40, 7),
+    ("correlated_sustained_drop30", .30, .65, 0, -.30, 7),
+    ("growing_sustained_drop40", .10, .45, .006, -.40, 7),
+)
+IDENTITY = json.loads(json.dumps(DatasetIdentity.gsc(
+    "sc-domain:example.invalid", ("date",), aggregation="byProperty"
+).to_dict()))
+
+def collection(rows, start, days):
+    meta = {"fetched_at":"2026-12-01T00:00:00Z","row_cap":100,
+            "observed_count":len(rows),"truncated":False,"response_aggregation":"byProperty"}
+    obj = {"dataset_id":content_hash(IDENTITY),"start":start.isoformat(),
+           "end":(start+timedelta(days=days-1)).isoformat(),"metadata":meta,"rows":rows}
+    return {**obj,"collection_id":content_hash(obj),"identity":IDENTITY,
+            "coverage":"provider_limited","fetched_at":meta["fetched_at"]}
+
+def run():
+    rng = random.Random(SEED)
+    summary = []
+    t = time.perf_counter()
+    for name,noise,ar,trend,effect,duration in SCENARIOS:
+        counts = {key:dict(tp=0,fp=0,tn=0,fn=0,abstain_positive=0,abstain_negative=0)
+                  for key in ("daily_v2","daily_v3","weekly_v2","weekly_v3")}
+        for rep in range(N):
+            rows=[]; positive=set(); error=[0.,0.]
+            injection=56 if duration==7 else 56+rep%7
+            for i in range(63):
+                day=START+timedelta(days=i)
+                trend_i = (1+trend*i) if name != "trend_reversal_null" or i < 56 else (1+trend*55-trend*(i-55))
+                base=(100,110,120,115,130,80,70)[day.weekday()]*trend_i
+                for j in range(2):
+                    # stationary variance normalization for AR(1) innovations
+                    error[j]=ar*error[j]+(1-ar*ar)**.5*rng.uniform(-noise,noise)
+                clicks=max(0,round(base*(1+error[0])))
+                impressions=max(0,round(base*10*(1+error[1])))
+                if effect and injection<=i<injection+duration:
+                    clicks=round(clicks*(1+effect));positive.add((day.isoformat(),"clicks"))
+                rows.append(dict(date=day.isoformat(),clicks=clicks,impressions=impressions))
+            hold=collection(rows[56:],START+timedelta(days=56),7)
+            reports = {
+                "v2": robust_daily_anomalies(collection(rows[:56],START,56),hold,weekly=True),
+                "v3": robust_daily_anomalies(collection(rows[:56],START,56),hold,weekly=True,trend=True),
+            }
+            for key,report in reports.items():
+                for metric in ("clicks","impressions"):
+                    pos=bool(effect) and metric=="clicks"
+                    days=[c["state"] for c in report["data"]["observations"] if c["metric"]==metric]
+                    assert len(days)==7
+                    daily="alert" if "alert" in days else "within_threshold" if all(
+                        state=="within_threshold" for state in days) else "unknown"
+                    weekly=next(c["state"] for c in report["data"]["weekly"]["observations"] if c["metric"]==metric)
+                    for kind,state in (("daily",daily),("weekly",weekly)):
+                        c=counts[kind+"_"+key]
+                        if state not in {"alert","within_threshold"}:
+                            c["abstain_positive" if pos else "abstain_negative"]+=1
+                        else:
+                            c[("tp" if pos else "fp") if state=="alert" else ("fn" if pos else "tn")]+=1
+        for c in counts.values():
+            assert sum(c.values())==N*2
+            pos=c["tp"]+c["fn"]+c["abstain_positive"]
+            neg=c["fp"]+c["tn"]+c["abstain_negative"]
+            assert pos==N*bool(effect)
+            c.update(coverage=(c["tp"]+c["fp"]+c["tn"]+c["fn"])/(N*2),
+                     recall_all=c["tp"]/pos if pos else None,
+                     false_alert_rate_all=c["fp"]/neg,
+                     false_alert_rate_scored=c["fp"]/(c["fp"]+c["tn"]) if c["fp"]+c["tn"] else None)
+        summary.append({"scenario":name,"jitter":noise,"ar":ar,"trend":trend,"effect":effect,"duration":duration,"models":counts})
+        print(name,json.dumps(counts),flush=True)
+    return dict(seed=SEED,replicates=N,source_commit="38db0531335f84b02a01d046e3e0cf9323b5781f + weekly candidate",
+                script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                elapsed_seconds=time.perf_counter()-t,scenarios=summary,
+                limits="Synthetic uniform jitter and AR(1), linear trend, labelled injected effects. No training on holdout, no tuning, no real-site inference or automation. Abstention counted in all-cell recall and reported separately.")
+
+if __name__=="__main__":
+    with Path(sys.argv[1]).open("x",encoding="utf-8") as f:
+        json.dump(run(),f,indent=2)

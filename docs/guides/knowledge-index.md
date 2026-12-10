@@ -87,3 +87,27 @@ consistent and nonzero. No attestation of model revision. FTS postings
 are still not attested in hybrid mode. The fused rank is experimental,
 not proof of relevance, correctness or causality. See
 [synthetic functional smoke](../research/2026-12-10-knowledge-semantic/README.md).
+
+## Persistent vector sidecar
+
+Preview offline, then create with explicit consent and exact graph hash:
+
+```bash
+lv24-seo report knowledge-vectors --index knowledge.sqlite3 --output vectors.json --graph-sha256 GRAPH_SHA --local-embedding-model YOUR_MODEL_ID --json
+lv24-seo report knowledge-vectors --index knowledge.sqlite3 --output vectors.json --graph-sha256 GRAPH_SHA --local-embedding-model YOUR_MODEL_ID --allow-write --json
+lv24-seo report knowledge-search --index knowledge.sqlite3 --graph-sha256 GRAPH_SHA --query "noindex canonical" --local-embedding-model YOUR_MODEL_ID --vector-cache vectors.json --vector-sha256 VECTOR_SHA --verify-source --hybrid --json
+```
+
+The cache binds canonical normalized vectors to the graph hash, sorted
+document identities, encoding text hash and explicit model alias.
+Creation never overwrites an existing file; atomic hard-link publication
+in a trusted directory, 0600 on Unix, same filesystem requirement.
+Preview makes no inference or writes. Search verifies exact cache hash,
+canonical bytes, complete document set, finite unit vectors and model
+alias before inference. It re-encodes the first document and the query
+in one request, rejects a dimension mismatch or probe cosine below
+0.99999, and ranks against persisted vectors. The single probe is a
+compatibility check, not model revision attestation; a changed model
+must use a fresh artifact. No auto-refresh, cross-graph search or ANN.
+Keep the cache and trusted digest together; derived vectors are sensitive.
+64 nodes, 1024 dimensions, 2 MB artifact cap. Use a fresh destination.

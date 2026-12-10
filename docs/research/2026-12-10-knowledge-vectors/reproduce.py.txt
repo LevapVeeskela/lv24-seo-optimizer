@@ -1,0 +1,38 @@
+from pathlib import Path
+import tempfile,runpy,hashlib,json,time
+from lv24_seo.analysis.knowledge_index import build_knowledge_index,search_knowledge_index
+from lv24_seo.analysis.knowledge_vectors import build_vectors
+test=runpy.run_path("tests/unit/test_evidence_graph.py")
+o=Path("../knowledge-vectors-cuda.json")
+assert not o.exists()
+def digest(f):return hashlib.sha256(f.read_bytes()).hexdigest()
+with tempfile.TemporaryDirectory(prefix="seo-vectors-synthetic-") as t:
+ p=Path(t);db,ids,_,_=test["fixture"](p,receipt=False)
+ index=p/"knowledge.sqlite3";cache=p/"vectors.json"
+ preview=build_knowledge_index(db,*ids,test["A"],index=index)["data"]
+ sha=preview["graph_sha256"]
+ build_knowledge_index(db,*ids,test["A"],index=index,allow_write=True,expected_sha256=sha)
+ before=(digest(db),digest(index))
+ opts=dict(model="seo-qual-embedding",port=18090)
+ start=time.perf_counter()
+ v=build_vectors(index,cache,graph_sha256=sha,allow_write=True,**opts)
+ build_seconds=time.perf_counter()-start
+ cs=v["data"]["vector_sha256"];assert cs==digest(cache)
+ rows=[]
+ for q in ["noindex canonical","page","resolved finding"]:
+  rankings=[]
+  for cached in (False,True):
+   for hybrid in (False,True):
+    args=dict(vector_cache=cache,vector_sha256=cs) if cached else {}
+    start=time.perf_counter()
+    r=search_knowledge_index(index,q,expected_sha256=sha,source_db=db,limit=5,hybrid=hybrid,**opts,**args)
+    assert r["ok"] and r["data"]["source_state"]=="matched"
+    ranks=[h["node"]["id"] for h in r["data"]["hits"]]
+    rankings.append(ranks)
+    rows.append(dict(query=q,cached=cached,hybrid=hybrid,seconds=time.perf_counter()-start,request_count=r["meta"]["request_count"],ranking=ranks))
+    if cached:assert r["data"]["compatibility_probe"]=="passed" and r["meta"]["request_count"]==1
+  assert rankings[0]==rankings[2] and rankings[1]==rankings[3],rankings
+ assert (digest(db),digest(index))==before and digest(cache)==cs
+ report=dict(nodes=preview["node_count"],dimensions=v["data"]["dimensions"],cache_bytes=cache.stat().st_size,cache_sha256=cs,build_seconds=build_seconds,build_requests=v["meta"]["request_count"],rows=rows,all_rankings_match=True,files_unchanged=True,model_sha256="06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",limits="Synthetic functional equivalence only; one compatibility probe is not model revision attestation.")
+ o.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
+ print(json.dumps({k:v for k,v in report.items() if k!="rows"}))

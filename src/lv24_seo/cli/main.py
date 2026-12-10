@@ -3557,6 +3557,9 @@ def report_robust_anomalies(
     trend: Annotated[
         bool, typer.Option("--trend", help="Experimental Theil-Sen trend forecast.")
     ] = False,
+    weekly: Annotated[
+        bool, typer.Option("--weekly", help="Also evaluate full weekly totals.")
+    ] = False,
     strict: Annotated[bool, typer.Option("--strict")] = False,
     config_path: Annotated[Path | None, typer.Option("--config")] = None,
     as_json: Annotated[bool, typer.Option("--json")] = False,
@@ -3570,7 +3573,7 @@ def report_robust_anomalies(
 
         db = data_dir_path(load_config(config_path)) / DB_FILENAME
         old, new = read_collection_pair(db, previous, current)
-        return robust_daily_anomalies(old, new, strict=strict, trend=trend)
+        return robust_daily_anomalies(old, new, strict=strict, trend=trend, weekly=weekly)
 
     payload = run_envelope(action)
     lines = []
@@ -3579,6 +3582,14 @@ def report_robust_anomalies(
             f"Alerts: {payload['data']['alerts']}",
             f"Scored cells: {payload['data']['scored_cells']}/14",
             *[f"{r['date']} {r['metric']}: {r['state']}" for r in payload["data"]["observations"]],
+            *(
+                [
+                    f"Weekly {r['metric']}: {r['state']}"
+                    for r in payload["data"]["weekly"]["observations"]
+                ]
+                if weekly
+                else []
+            ),
             *payload["meta"]["limitations"],
         ]
     emit(payload, as_json=as_json, lines=lines)
@@ -3825,6 +3836,42 @@ def report_knowledge_index(
     emit(payload, as_json=as_json, lines=lines)
 
 
+@report_app.command("knowledge-vectors")
+def report_knowledge_vectors(
+    index: Annotated[Path, typer.Option("--index")],
+    output: Annotated[Path, typer.Option("--output")],
+    graph_sha256: Annotated[str, typer.Option("--graph-sha256")],
+    model: Annotated[str, typer.Option("--local-embedding-model")],
+    port: Annotated[int, typer.Option("--local-embedding-port", min=1, max=65535)] = 1234,
+    allow_write: Annotated[bool, typer.Option("--allow-write")] = False,
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Preview or explicitly create an immutable local vector sidecar."""
+    from lv24_seo.analysis.knowledge_vectors import build_vectors
+
+    payload = run_envelope(
+        lambda: build_vectors(
+            index,
+            output,
+            graph_sha256=graph_sha256,
+            model=model,
+            port=port,
+            allow_write=allow_write,
+            strict=strict,
+        )
+    )
+    lines = []
+    if payload["ok"]:
+        data = payload["data"]
+        lines = [
+            f"Created: {data['created']}; nodes: {data['node_count']}",
+            f"Vector SHA-256: {data['vector_sha256']}",
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
 @report_app.command("knowledge-search")
 def report_knowledge_search(
     index: Annotated[Path, typer.Option("--index")],
@@ -3839,6 +3886,8 @@ def report_knowledge_search(
         int | None, typer.Option("--local-embedding-port", min=1, max=65535)
     ] = None,
     hybrid: Annotated[bool, typer.Option("--hybrid")] = False,
+    vector_cache: Annotated[Path | None, typer.Option("--vector-cache")] = None,
+    vector_sha256: Annotated[str | None, typer.Option("--vector-sha256")] = None,
     strict: Annotated[bool, typer.Option("--strict")] = False,
     config_path: Annotated[Path | None, typer.Option("--config")] = None,
     as_json: Annotated[bool, typer.Option("--json")] = False,
@@ -3860,6 +3909,8 @@ def report_knowledge_search(
             model=local_embedding_model,
             port=local_embedding_port,
             hybrid=hybrid,
+            vector_cache=vector_cache,
+            vector_sha256=vector_sha256,
         )
 
     payload = run_envelope(action)
