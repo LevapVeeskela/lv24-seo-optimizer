@@ -11,6 +11,7 @@ FEATURES: dict[str, tuple[str, ...]] = {
     "crawl.adaptive_batches.v1": ("crawl", "--adaptive-workers"),
     "crawl.parallel_batches.v1": ("crawl", "--workers"),
     "report.action_plan.v1": ("report", "action-plan"),
+    "report.agent_cloud_adapters.v1": ("report", "agent-review", "--allow-cloud-review"),
     "report.agent_mistral.v1": ("report", "agent-review", "--planner-provider"),
     "report.agent_snapshot_bound.v1": ("report", "agent-review", "--expected-graph-sha256"),
     "report.agent_consensus.v1": ("report", "agent-review"),
