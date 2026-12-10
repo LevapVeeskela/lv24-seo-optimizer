@@ -1167,7 +1167,7 @@ def test_vector_scale_rejects_over_limit_and_cli_preview(tmp_path, monkeypatch):
     assert result.exit_code == 2 and not cache.exists()
 
 
-@pytest.mark.parametrize("provider", ["local", "openai", "groq"])
+@pytest.mark.parametrize("provider", ["local", "openai", "groq", "mistral"])
 @pytest.mark.parametrize(
     "mode", ["agree", "partial", "disagree", "stale", "redirect", "wrong_model"]
 )
@@ -1181,6 +1181,7 @@ def test_agent_consensus_transport_and_refusal(tmp_path, monkeypatch, provider, 
     before = db.read_bytes()
     monkeypatch.setenv("LV24_SEO_OPENAI_API_KEY", "synthetic-openai")
     monkeypatch.setenv("LV24_SEO_GROQ_API_KEY", "synthetic-groq")
+    monkeypatch.setenv("LV24_SEO_MISTRAL_API_KEY", "synthetic-mistral")
     calls = []
 
     def handler(req):
@@ -1195,10 +1196,14 @@ def test_agent_consensus_transport_and_refusal(tmp_path, monkeypatch, provider, 
             endpoint = {
                 "openai": "https://api.openai.com/v1/chat/completions",
                 "groq": "https://api.groq.com/openai/v1/chat/completions",
+                "mistral": "https://api.mistral.ai/v1/chat/completions",
             }[provider]
             assert str(req.url) == endpoint
             assert req.headers["authorization"] == "Bearer synthetic-" + provider
-            assert body["max_completion_tokens"] == 256 and "max_tokens" not in body
+            if provider == "mistral":
+                assert body["max_tokens"] == 256 and "max_completion_tokens" not in body
+            else:
+                assert body["max_completion_tokens"] == 256 and "max_tokens" not in body
             assert (body.get("store") is False) == (provider == "openai")
         else:
             assert str(req.url) == "http://127.0.0.1:1234/v1/chat/completions"
@@ -1281,6 +1286,12 @@ def test_agent_review_consent_and_preflight(tmp_path, monkeypatch):
     )
     local = ReviewAdapter("local", "planner")
     cloud = ReviewAdapter("groq", "reviewer")
+    mistral = ReviewAdapter("mistral", "reviewer")
+    monkeypatch.delenv("LV24_SEO_MISTRAL_API_KEY", raising=False)
+    with pytest.raises(SeoError, match="explicit consent"):
+        review_agents(db, *ids, A, planner=local, reviewer=mistral)
+    with pytest.raises(SeoError, match="LV24_SEO_MISTRAL_API_KEY"):
+        review_agents(db, *ids, A, planner=local, reviewer=mistral, allow_cloud=True)
     with pytest.raises(SeoError, match="explicit consent"):
         review_agents(db, *ids, A, planner=local, reviewer=cloud)
     with pytest.raises(SeoError, match="LV24_SEO_GROQ_API_KEY"):

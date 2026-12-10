@@ -116,9 +116,9 @@ lv24-seo report agent-review --previous-run 12 --current-run 13 --url https://ex
 ```
 
 Omit the reviewer for a single model. Choose local (default), openai or
-groq for each role. Cloud review requires explicit
+groq or mistral for each role. Cloud review requires explicit
 `--allow-cloud-review` and the respective credential in
-`LV24_SEO_OPENAI_API_KEY` or `LV24_SEO_GROQ_API_KEY`. It may incur
+`LV24_SEO_OPENAI_API_KEY`, `LV24_SEO_GROQ_API_KEY` or `LV24_SEO_MISTRAL_API_KEY`. It may incur
 charges. Fixed HTTPS destinations; no custom base URLs or port overrides,
 environment proxy, redirects, automatic fallback or retries.
 Compatible chat-completion models must return exact requested model
@@ -172,3 +172,5 @@ The fixed catalogue priorities are observed failure, missing evidence,
 resolution review, historical receipt; same-priority omissions are
 not covered by this check. See [negative CUDA diagnostic](../research/2026-12-10-agent-context/README.md).
 The contextual profile remains experimental, not quality-promoted.
+
+Mistral uses the [native Chat Completion endpoint](https://docs.mistral.ai/api/endpoint/chat), JSON object response format and max_tokens (256). Explicit consent, exact returned model identity and token accounting are mandatory; no tool/connector parameters are sent. Transport tests use synthetic credentials and MockTransport, not a live paid request. Compatible model availability, billing and provider retention policies are not attested.

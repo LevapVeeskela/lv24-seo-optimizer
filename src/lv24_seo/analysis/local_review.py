@@ -34,6 +34,7 @@ _SYSTEM = (
 _CLOUD = {
     "openai": ("https://api.openai.com/v1/chat/completions", "LV24_SEO_OPENAI_API_KEY"),
     "groq": ("https://api.groq.com/openai/v1/chat/completions", "LV24_SEO_GROQ_API_KEY"),
+    "mistral": ("https://api.mistral.ai/v1/chat/completions", "LV24_SEO_MISTRAL_API_KEY"),
 }
 
 
@@ -147,7 +148,7 @@ def _select(
                 },
             },
         }
-    if provider != "local":
+    if provider in {"openai", "groq"}:
         request["max_completion_tokens"] = request.pop("max_tokens")
         if provider == "openai":
             request["store"] = False
