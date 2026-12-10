@@ -1,6 +1,6 @@
 """Experimental deterministic sign-sketch candidate index.
 
-The index is transient; build cost must be included in one-shot CLI timing.
+The index can use trusted persistent signatures or build them in memory.
 It is not a calibrated or promoted replacement for exact cosine ranking.
 """
 
@@ -12,12 +12,14 @@ from lv24_seo.analysis.clusters import _invalid
 
 
 def _signature(vector: Sequence[float]) -> int:
-    # Each coordinate contributes one bit (stored in a byte for cheap packing).
-    return int.from_bytes(bytes(value >= 0 for value in vector), "little")
+    # One bit per coordinate; bit order is identical for corpus and query.
+    return int("0" + "".join("1" if value >= 0 else "0" for value in vector), 2)
 
 
 class SignSketchIndex:
-    def __init__(self, rows: Sequence[tuple[str, list[float]]]) -> None:
+    def __init__(
+        self, rows: Sequence[tuple[str, list[float]]], *, signatures: Sequence[int] | None = None
+    ) -> None:
         if not 1 <= len(rows) <= 1024:
             raise _invalid("ANN index requires 1..1024 verified vectors")
         self.dimensions = len(rows[0][1])
@@ -28,7 +30,18 @@ class SignSketchIndex:
         ):
             raise _invalid("duplicate ANN identity or mismatched dimensions")
         # Caller has already validated normalization, finite values and artifact identity.
-        self._rows = [(ident, tuple(v), _signature(v)) for ident, v in rows]
+        if signatures is not None and (
+            len(signatures) != len(rows)
+            or any(
+                type(sig) is not int or sig < 0 or sig.bit_length() > self.dimensions
+                for sig in signatures
+            )
+        ):
+            raise _invalid("invalid ANN signature inventory")
+        self._rows = [
+            (ident, tuple(v), _signature(v) if signatures is None else signatures[i])
+            for i, (ident, v) in enumerate(rows)
+        ]
 
     def rank(self, query: Sequence[float], candidates: int) -> list[str]:
         if (

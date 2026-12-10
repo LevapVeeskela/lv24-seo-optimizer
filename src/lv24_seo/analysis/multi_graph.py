@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from lv24_seo.analysis.ann import SignSketchIndex
+from lv24_seo.analysis.ann_artifact import build_sketch, load_sketch
 from lv24_seo.analysis.clusters import _invalid, _unique_pairs
 from lv24_seo.analysis.evidence_graph import inspect_evidence_graph
 from lv24_seo.analysis.knowledge_index import (
@@ -123,6 +124,9 @@ def search_graphs(
     port: int | None = None,
     hybrid: bool = False,
     ann_candidates: int | None = None,
+    ann_index: Path | None = None,
+    ann_index_sha256: str | None = None,
+    _ann_build: tuple[Path, bool, str | None] | None = None,
 ) -> dict[str, Any]:
     """Rebuild a transient global corpus from verified snapshots, not FTS postings."""
     _text(query, 400)
@@ -137,6 +141,14 @@ def search_graphs(
         or not limit <= ann_candidates <= MAX_CACHED_TOTAL
     ):
         raise _invalid("ANN requires explicit model, cosine only and candidates >= limit")
+    if (ann_index is None) != (ann_index_sha256 is None) or (
+        ann_index is not None and ann_candidates is None
+    ):
+        raise _invalid("ANN index requires candidate budget, path and exact SHA-256")
+    if _ann_build is not None and (
+        model is None or hybrid or ann_candidates is not None or ann_index is not None
+    ):
+        raise _invalid("ANN build requires an explicit model and no search options")
     terms = sorted(set(_tokens(query)))
     if not terms:
         raise _invalid("knowledge query contains no searchable tokens")
@@ -144,7 +156,7 @@ def search_graphs(
     try:
         entries = _manifest(manifest, manifest_sha256)
         cached = "vector_file" in entries[0]
-        if ann_candidates is not None and not cached:
+        if (ann_candidates is not None or _ann_build is not None) and not cached:
             raise _invalid("ANN requires a verified vector manifest")
         if cached and model is None:
             raise _invalid("vector manifest requires explicit embedding model")
@@ -239,6 +251,51 @@ def search_graphs(
                         raise _invalid("mixed cache dimensions")
                     cache_dimensions = dim
                     cache_groups.append((scoped, vectors))
+        ann_rows = (
+            [
+                (doc["id"], vector)
+                for scoped_docs, vectors in cache_groups
+                for doc, vector in zip(scoped_docs, vectors, strict=True)
+            ]
+            if ann_candidates is not None or _ann_build is not None
+            else []
+        )
+        signatures = None
+        if _ann_build is not None:
+            output, allow_write, expected_sha = _ann_build
+            if strict and any(g["source_truncated"] for g in graph_rows):
+                raise _invalid("strict ANN build requires complete selected graphs")
+            assert model is not None
+            receipt = build_sketch(
+                manifest,
+                output,
+                manifest_sha256,
+                model,
+                ann_rows,
+                allow_write=allow_write,
+                expected_sha=expected_sha,
+            )
+            return partial(
+                receipt,
+                meta={
+                    "total": len(ann_rows),
+                    "request_count": 0,
+                    "truncated": any(g["source_truncated"] for g in graph_rows),
+                },
+                limitations=[
+                    "Offline deterministic signatures of verified vector bytes; no model calls.",
+                    "Retain the preview digest from a trusted build; hash is not authentication.",
+                    "Source currentness is optional; no SEO relevance or speed promotion.",
+                ],
+                strict=strict,
+            )
+        if ann_index is not None:
+            assert model is not None and ann_index_sha256 is not None
+            if any(os.path.samefile(ann_index, prior) for prior in paths if ann_index.is_file()):
+                raise _invalid("ANN artifact aliases another input file")
+            signatures = load_sketch(
+                manifest, ann_index, ann_index_sha256, manifest_sha256, model, ann_rows
+            )
         with closing(sqlite3.connect(":memory:")) as conn:
             conn.execute(
                 "CREATE VIRTUAL TABLE corpus USING fts5(graph UNINDEXED, "
@@ -267,25 +324,21 @@ def search_graphs(
                     raise _invalid("cached vector dimensions differ from live model")
                 q = observed[-1]
                 scores: list[tuple[float, str]] = []
-                ann_rows: list[tuple[str, list[float]]] = []
                 for probe, (scoped_docs, vectors) in zip(observed[:-1], cache_groups, strict=True):
                     if (
                         sum(a * b for a, b in zip(probe, vectors[0], strict=True))
                         < MIN_PROBE_COSINE
                     ):
                         raise _invalid("multi-graph vector compatibility probe failed")
-                    if ann_candidates is not None:
-                        ann_rows.extend(
-                            (doc["id"], vector)
-                            for doc, vector in zip(scoped_docs, vectors, strict=True)
-                        )
-                    else:
+                    if ann_candidates is None:
                         scores.extend(
                             (sum(a * b for a, b in zip(q, vector, strict=True)), doc["id"])
                             for doc, vector in zip(scoped_docs, vectors, strict=True)
                         )
                 if ann_candidates is not None:
-                    ranked = SignSketchIndex(ann_rows).rank(q, ann_candidates)
+                    ranked = SignSketchIndex(ann_rows, signatures=signatures).rank(
+                        q, ann_candidates
+                    )
                 else:
                     ranked = [ident for _, ident in sorted(scores, key=lambda x: (-x[0], x[1]))]
             else:
@@ -327,7 +380,12 @@ def search_graphs(
                             "candidate_budget": ann_candidates,
                             "exact_scores": expected,
                             "approximate": expected < len(semantic_docs),
-                            "persistent_index": False,
+                            "persistent_index": signatures is not None,
+                            **(
+                                {"artifact_sha256": ann_index_sha256}
+                                if signatures is not None
+                                else {}
+                            ),
                         }
                     }
                     if ann_candidates is not None
@@ -394,7 +452,12 @@ def search_graphs(
                         *(
                             [
                                 "Experimental sign-sketch shortlist and exact cosine rerank.",
-                                "Recall and speed are not guaranteed; index rebuilt per call.",
+                                "No recall or speed guarantee; verified cache reads required.",
+                                *(
+                                    ["Trusted digest binds signatures; no recomputation."]
+                                    if signatures is not None
+                                    else ["Transient signatures rebuilt per call."]
+                                ),
                             ]
                             if ann_candidates is not None
                             else []
