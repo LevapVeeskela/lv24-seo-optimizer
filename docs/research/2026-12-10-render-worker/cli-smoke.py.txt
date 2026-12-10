@@ -1,0 +1,49 @@
+"""Actual CLI -> Fetcher -> isolated Chromium; synthetic HTTP transport only."""
+import json
+import pathlib
+import signal
+import subprocess
+from unittest.mock import patch
+
+import httpx
+from typer.testing import CliRunner
+from lv24_seo.cli.main import app
+from lv24_seo.crawl import render_acquire
+from lv24_seo.crawl.fetcher import Fetcher
+
+ROOT="https://render-fixture.invalid/"
+RUNTIME=pathlib.Path.home()/".local/share/lv24-seo-w2-qualification"
+HTML=b"<!doctype html><html><head><title>Shell</title></head><body><main></main><script src='/hydrate.js'></script></body></html>"
+JS=b"document.title='Hydrated fixture'; document.querySelector('main').innerHTML='<h1>Hydrated fixture</h1>';"
+calls=[]
+def handler(request):
+    calls.append((request.method,request.url.path,bool(request.headers.get("cookie"))))
+    if request.url.path=="/robots.txt":
+        return httpx.Response(404)
+    if request.url.path=="/":
+        return httpx.Response(200,content=HTML,headers={"Content-Type":"text/html","Set-Cookie":"synthetic=secret"})
+    if request.url.path=="/hydrate.js":
+        return httpx.Response(200,content=JS,headers={"Content-Type":"text/javascript"})
+    raise AssertionError("unexpected request")
+def factory(**kwargs):
+    assert kwargs["allow_private"] is False and kwargs["stateless"] is True
+    return Fetcher(transport=httpx.MockTransport(handler),resolver=lambda _:["93.184.216.34"],**kwargs)
+before=signal.getsignal(signal.SIGINT)
+args=["report","render-replay","--url",ROOT,"--script",ROOT+"hydrate.js","--runtime",str(RUNTIME),"--strict","--json"]
+runner=CliRunner()
+with patch.object(render_acquire,"Fetcher",factory):
+    blocked=runner.invoke(app,args)
+    assert blocked.exit_code==2 and not calls
+    result=runner.invoke(app,[*args,"--allow-network"])
+assert signal.getsignal(signal.SIGINT)==before
+assert result.exit_code==5,result.output
+p=json.loads(result.stdout)
+assert p["ok"] and p["meta"]["truncated"] and not p["meta"]["complete"]
+assert p["meta"]["request_count"]==3 and p["meta"]["request_budget"]==3
+assert p["data"]["state"]=="changed" and {"title","h1"}<=set(p["data"]["changed_signals"])
+assert not p["data"]["rendering_verified"] and not p["data"]["indexability_verified"] and not p["data"]["execution_authorized"]
+assert calls==[("GET","/robots.txt",False),("GET","/",False),("GET","/hydrate.js",False)]
+assert "Hydrated fixture" not in result.stdout
+units=subprocess.run(["systemctl","--user","list-units","--type=scope","--all","--plain","--no-legend","lv24-seo-replay-*.scope"],capture_output=True,text=True,check=True)
+assert not units.stdout.strip()
+print(json.dumps(dict(exitCode=result.exit_code,publicNetwork=False,requests=calls,residualReplayScopes=0,report=p),indent=2))

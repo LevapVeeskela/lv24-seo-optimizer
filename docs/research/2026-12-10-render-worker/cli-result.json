@@ -1,0 +1,134 @@
+{
+  "exitCode": 5,
+  "publicNetwork": false,
+  "requests": [
+    [
+      "GET",
+      "/robots.txt",
+      false
+    ],
+    [
+      "GET",
+      "/",
+      false
+    ],
+    [
+      "GET",
+      "/hydrate.js",
+      false
+    ]
+  ],
+  "residualReplayScopes": 0,
+  "report": {
+    "ok": true,
+    "data": {
+      "profile": "isolated_render_replay_v1",
+      "url": "https://render-fixture.invalid/",
+      "raw": {
+        "sha256": "5ab1bba7caf1f81ec0363f8dca36496d9e41a414df464d74f4b8bc576b661855",
+        "bytes": 122,
+        "state": "observed",
+        "signals": {
+          "title": {
+            "present": true,
+            "length": 5,
+            "sha256": "a733285486d5438327c37af6e6e84a69a6c6f22aae74b94d33cf88c6eeda93cc"
+          },
+          "description": {
+            "present": false,
+            "length": 0,
+            "sha256": null
+          },
+          "h1": {
+            "count": 0,
+            "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+          },
+          "canonical": {
+            "state": "no_declaration",
+            "count": 0,
+            "targets_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+          },
+          "meta_robots": {
+            "noindex_or_none": false,
+            "directives_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+          },
+          "links": {
+            "unique_count": 0,
+            "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+          },
+          "jsonld_objects": 0,
+          "word_count": 0
+        }
+      },
+      "rendered": {
+        "sha256": "4af28d38cb97f060970b7ccd1fe3d798d98f93f79ff60709d802f04e9f785d29",
+        "bytes": 158,
+        "state": "observed",
+        "signals": {
+          "title": {
+            "present": true,
+            "length": 16,
+            "sha256": "6564eb6ab73ca12a9af950369c10cafbb5922c0e8a947b1eb2813f5f794f1499"
+          },
+          "description": {
+            "present": false,
+            "length": 0,
+            "sha256": null
+          },
+          "h1": {
+            "count": 1,
+            "sha256": "8f1860b040a815acb9adaff2b554e4e09aa19708287a917ad3c4a40f4fe687d1"
+          },
+          "canonical": {
+            "state": "no_declaration",
+            "count": 0,
+            "targets_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+          },
+          "meta_robots": {
+            "noindex_or_none": false,
+            "directives_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+          },
+          "links": {
+            "unique_count": 0,
+            "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+          },
+          "jsonld_objects": 0,
+          "word_count": 2
+        }
+      },
+      "state": "changed",
+      "changed_signals": [
+        "h1",
+        "title",
+        "word_count"
+      ],
+      "link_delta": {
+        "added": 0,
+        "removed": 0
+      },
+      "rendering_verified": false,
+      "execution_authorized": false,
+      "browser_version": "159.0.8154.6",
+      "resource_count": 2,
+      "indexability_verified": false
+    },
+    "meta": {
+      "version": "0.18.0",
+      "request_count": 3,
+      "request_budget": 3,
+      "complete": false,
+      "truncated": true,
+      "total": null,
+      "data_age_days": null,
+      "limitations": [
+        "Only approved same-origin document, script and stylesheet bytes are acquired.",
+        "Restricted replay is not a live page or search engine render; always partial.",
+        "Blocked resources, runtime and asynchronous changes may affect the DOM.",
+        "Markup signals do not verify visibility, computed style, headers or indexability.",
+        "No crawl findings, storage writes or automated decisions."
+      ],
+      "strict": true
+    },
+    "warnings": []
+  }
+}

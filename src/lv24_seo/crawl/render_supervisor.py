@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Any
 
+from lv24_seo.core.envelope import partial
 from lv24_seo.core.errors import INVALID_INPUT, SeoError
 from lv24_seo.crawl.cancellation import CrawlCancellation
 from lv24_seo.crawl.render_broker import MAX_REQUESTS, MAX_RESOURCE_BYTES, ReplayBroker
@@ -428,3 +429,61 @@ def acquire_and_render_replay(
     if cancellation is not None and cancellation.requested:
         raise _invalid("isolated replay cancelled before launch")
     return render_replay(broker, runtime=runtime, cancellation=cancellation)
+
+
+def inspect_replay(
+    root: str,
+    resources: Sequence[tuple[str, str]],
+    *,
+    runtime: Path,
+    cancellation: CrawlCancellation,
+    strict: bool = False,
+) -> dict[str, Any]:
+    """Explicit read-only markup diagnostic from an isolated partial capture."""
+    from lv24_seo.crawl.render_acquire import acquire_replay_with_receipt
+    from lv24_seo.crawl.render_check import compare_rendered
+
+    runtime = _validated_runtime(runtime)
+    if cancellation.requested:
+        raise _invalid("isolated replay cancelled before acquisition")
+    broker, count = acquire_replay_with_receipt(root, resources, cancellation=cancellation)
+    if cancellation.requested:
+        raise _invalid("isolated replay cancelled before launch")
+    capture = render_replay(broker, runtime=runtime, cancellation=cancellation)
+    raw = broker.root_html
+    data = compare_rendered(
+        raw,
+        capture.html,
+        url=root,
+        raw_sha256=hashlib.sha256(raw).hexdigest(),
+        rendered_sha256=capture.sha256,
+    )["data"]
+    if cancellation.requested:
+        raise _invalid("isolated replay cancelled before report")
+    return partial(
+        {
+            **data,
+            "profile": "isolated_render_replay_v1",
+            "browser_version": capture.browser_version,
+            "resource_count": len(resources),
+            "indexability_verified": False,
+            "rendering_verified": False,
+            "execution_authorized": False,
+        },
+        meta={
+            "request_count": count,
+            "request_budget": len(resources) + 1,
+            "complete": False,
+            "truncated": True,
+            "total": None,
+            "data_age_days": None,
+        },
+        limitations=[
+            "Only approved same-origin document, script and stylesheet bytes are acquired.",
+            "Restricted replay is not a live page or search engine render; always partial.",
+            "Blocked resources, runtime and asynchronous changes may affect the DOM.",
+            "Markup signals do not verify visibility, computed style, headers or indexability.",
+            "No crawl findings, storage writes or automated decisions.",
+        ],
+        strict=strict,
+    )

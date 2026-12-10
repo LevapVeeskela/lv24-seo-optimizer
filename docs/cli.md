@@ -1271,3 +1271,23 @@ gap checks and all snapshot validation remain. No selection is repaired,
 inserted, retried or executed; coverage is a policy guard, not independent SEO
 quality or a guarantee of correctness. Legacy typed and narrow profiles are
 unchanged. See the retained negative real CPU selector matrix.
+
+### Explicit CLI replay diagnostic
+
+On a qualified Linux host with a trusted installed replay runtime:
+
+    lv24-seo report render-replay --url https://example.com/ --script https://example.com/app.js --runtime /path/to/trusted-runtime --allow-network --strict --json
+
+The root is mandatory and additional scripts/stylesheets must be listed explicitly
+(repeat --script or --stylesheet). No discovery, fetch-on-miss, redirects, private
+addresses, cookies or cross-origin resources. The parent checks robots policy and
+acquires a maximum of 32 resources plus robots.txt, with a 500000-byte per-resource
+and 2000000-byte aggregate bundle ceiling. Browser network remains isolated.
+The explicit runtime is trusted by the caller, not attested by the command.
+Unsupported platforms fail before acquisition; no fallback.
+
+The result contains exact raw/DOM hashes, markup signal deltas and actual HTTP
+attempt count. It is always partial; --strict always exits 5 on a successful
+capture. Ctrl+C requests cooperative cancellation and verified scope cleanup.
+No HTML bodies are exported, no SQLite writes, no finding resolution or automatic
+crawler activation. Native Windows/macOS and Linux outside WSL remain unqualified.

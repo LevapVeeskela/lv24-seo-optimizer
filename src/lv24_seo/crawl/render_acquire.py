@@ -47,6 +47,16 @@ def acquire_replay(
     cancellation: CrawlCancellation | None = None,
 ) -> ReplayBroker:
     """Acquire a root-first explicit allowlist with a fresh public-only Fetcher."""
+    return acquire_replay_with_receipt(root, resources, cancellation=cancellation)[0]
+
+
+def acquire_replay_with_receipt(
+    root: str,
+    resources: Sequence[tuple[str, str]],
+    *,
+    cancellation: CrawlCancellation | None = None,
+) -> tuple[ReplayBroker, int]:
+    """Return the broker and actual bounded parent HTTP attempt count."""
     origin = _origin(root)
     if not 1 <= len(resources) <= MAX_RESOURCES:
         raise _invalid("replay resource count exceeds budget")
@@ -95,4 +105,5 @@ def acquire_replay(
             # Validate every acquired resource before issuing the next request.
             broker = ReplayBroker(root, acquired)
             remaining -= len(result.body)
-    return broker
+        request_count = fetcher.request_count
+    return broker, request_count
