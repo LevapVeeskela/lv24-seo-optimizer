@@ -31,9 +31,12 @@ def review_agents(
     max_actions: int = 10,
     strict: bool = False,
     evidence_context: bool = False,
+    require_top_tier: bool = False,
     expected_graph_sha256: str | None = None,
     expected_catalogue_sha256: str | None = None,
 ) -> dict[str, Any]:
+    if require_top_tier and not (strict and evidence_context):
+        raise _invalid("top-tier coverage requires strict typed evidence context")
     if (expected_graph_sha256 is None) != (expected_catalogue_sha256 is None) or any(
         not isinstance(value, str) or not re.fullmatch(r"[a-f0-9]{64}", value)
         for value in (expected_graph_sha256, expected_catalogue_sha256)
@@ -75,6 +78,8 @@ def review_agents(
     candidates = data["candidates"]
     context = data["review_context"] if evidence_context else None
     profile = "typed_evidence_consensus_v1" if evidence_context else "bounded_review_consensus_v1"
+    if require_top_tier:
+        profile = "typed_evidence_consensus_top_tier_v1"
     if not candidates or (strict and initial["meta"]["truncated"]):
         data["agent_review"] = {
             "profile": profile,
@@ -82,6 +87,17 @@ def review_agents(
             "agents": [],
             "cloud_model_calls": 0,
             "consensus_is_not_authorization": True,
+            **(
+                {
+                    "priority_coverage": {
+                        "status": "unavailable",
+                        "required_action_ids": None,
+                        "missing_action_ids": None,
+                    }
+                }
+                if require_top_tier
+                else {}
+            ),
         }
         return initial
 
@@ -140,6 +156,23 @@ def review_agents(
             for i, c in enumerate(candidates, start=1)
             if i not in common and PRIORITY[c["kind"]] < lowest
         ]
+    coverage = None
+    if require_top_tier:
+        top = min(PRIORITY[c["kind"]] for c in candidates)
+        required = [c["id"] for c in candidates if PRIORITY[c["kind"]] == top]
+        missing = [
+            c["id"]
+            for i, c in enumerate(candidates, 1)
+            if PRIORITY[c["kind"]] == top and i not in common
+        ]
+        coverage = {
+            "status": "missing" if missing else "complete",
+            "required_action_ids": required,
+            "missing_action_ids": missing,
+        }
+        if common:
+            gaps = set(priority_gap) | set(missing)
+            priority_gap = [c["id"] for c in candidates if c["id"] in gaps]
     checked = fresh(proposal(sorted(common))) if common else fresh()
     if (
         checked["data"]["graph_sha256"] != data["graph_sha256"]
@@ -173,6 +206,7 @@ def review_agents(
             if evidence_context
             else {}
         ),
+        **({"priority_coverage": coverage} if require_top_tier else {}),
         "total_usage": {
             k: sum(a["usage"][k] for a in agents)
             for k in ("prompt_tokens", "completion_tokens", "total_tokens")
@@ -192,6 +226,11 @@ def review_agents(
             *(
                 ["Selecting a lower priority while omitting higher priority marks incomplete."]
                 if evidence_context
+                else []
+            ),
+            *(
+                ["Every candidate in the highest priority tier must be selected unanimously."]
+                if require_top_tier
                 else []
             ),
             "Only unanimous selections are retained; disagreement marks incomplete coverage.",

@@ -16,6 +16,7 @@ FEATURES: dict[str, tuple[str, ...]] = {
     "report.agent_snapshot_bound.v1": ("report", "agent-review", "--expected-graph-sha256"),
     "report.agent_consensus.v1": ("report", "agent-review"),
     "report.agent_typed_context.v1": ("report", "agent-review", "--evidence-context"),
+    "report.agent_top_tier.v1": ("report", "agent-review", "--require-top-tier"),
     "report.ctr_pooled_history.v1": ("report", "ctr-evaluation", "--history-windows"),
     "report.evidence_graph.v1": ("report", "evidence-graph"),
     "report.experiment_archive.v1": ("report", "experiment-register"),
