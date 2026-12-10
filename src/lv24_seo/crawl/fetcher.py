@@ -111,6 +111,7 @@ class Fetcher:
         transport: httpx.BaseTransport | None = None,
         max_bytes: int = _DEFAULT_MAX_BYTES,
         allow_private: bool = False,
+        stateless: bool = False,
         resolver: Callable[[str], list[str]] | None = None,
         sleep: Callable[[float], None] = time.sleep,
         max_elapsed_seconds: float = 120.0,
@@ -146,6 +147,7 @@ class Fetcher:
         self._max_redirects = max_redirects
         self._max_bytes = max_bytes
         self._allow_private = allow_private
+        self._stateless = stateless
         self._resolver = resolver or _resolve_host
         self._sleep = sleep
         self._attempt_lock = Lock()
@@ -305,8 +307,8 @@ class Fetcher:
                     target_url.copy_with(host=address) if self._pin_addresses else target_url
                 )
                 headers = {"Host": target_url.netloc.decode("ascii")}
-                if self._parallel_mode:
-                    # Batch acquisition is deliberately stateless, including redirects.
+                if self._stateless or self._parallel_mode:
+                    # Explicit replay and batch acquisition send no cookies.
                     headers["Cookie"] = ""
                 extensions = {"sni_hostname": target_url.host}
                 with self._client.stream(
