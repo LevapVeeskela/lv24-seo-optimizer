@@ -1224,3 +1224,5 @@ Reconciliation only changes local evidence. It never sends a report or proves pr
 acceptance. Partial recipient outcomes must remain unresolved.
 
 Experimental trend-aware anomaly comparison: `report robust-anomalies --previous ID --current ID --trend --json`. See [diagnostic](research/2026-12-10-trend-mad/README.md); default unchanged, no automatic alerts.
+
+Optional weekly aggregate evidence: `report robust-anomalies --previous ID --current ID --weekly [--trend] --json`. Eight disjoint training weeks, complete seven-day holdout, no imputation or automatic alerts. See [weekly diagnostic](research/2026-12-10-weekly-mad/README.md).

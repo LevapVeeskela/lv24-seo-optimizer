@@ -3557,6 +3557,9 @@ def report_robust_anomalies(
     trend: Annotated[
         bool, typer.Option("--trend", help="Experimental Theil-Sen trend forecast.")
     ] = False,
+    weekly: Annotated[
+        bool, typer.Option("--weekly", help="Also evaluate full weekly totals.")
+    ] = False,
     strict: Annotated[bool, typer.Option("--strict")] = False,
     config_path: Annotated[Path | None, typer.Option("--config")] = None,
     as_json: Annotated[bool, typer.Option("--json")] = False,
@@ -3570,7 +3573,7 @@ def report_robust_anomalies(
 
         db = data_dir_path(load_config(config_path)) / DB_FILENAME
         old, new = read_collection_pair(db, previous, current)
-        return robust_daily_anomalies(old, new, strict=strict, trend=trend)
+        return robust_daily_anomalies(old, new, strict=strict, trend=trend, weekly=weekly)
 
     payload = run_envelope(action)
     lines = []
@@ -3579,6 +3582,14 @@ def report_robust_anomalies(
             f"Alerts: {payload['data']['alerts']}",
             f"Scored cells: {payload['data']['scored_cells']}/14",
             *[f"{r['date']} {r['metric']}: {r['state']}" for r in payload["data"]["observations"]],
+            *(
+                [
+                    f"Weekly {r['metric']}: {r['state']}"
+                    for r in payload["data"]["weekly"]["observations"]
+                ]
+                if weekly
+                else []
+            ),
             *payload["meta"]["limitations"],
         ]
     emit(payload, as_json=as_json, lines=lines)

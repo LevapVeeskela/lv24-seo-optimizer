@@ -37,12 +37,71 @@ def _trend_forecast(values: list[int]) -> tuple[float, float, float]:
     return intercept + slope * len(values), mad, slope
 
 
+def _weekly_evidence(
+    history: dict[date, dict[str, Any]],
+    observed: dict[date, dict[str, Any]],
+    start: date,
+    capped: bool,
+    trend: bool,
+) -> list[dict[str, Any]]:
+    """Compare entire non-overlapping weeks, never fill absent days or fit the holdout."""
+    rows: list[dict[str, Any]] = []
+    for metric in ("clicks", "impressions"):
+        item: dict[str, Any] = {
+            "metric": metric,
+            "start": start.isoformat(),
+            "end": (start + timedelta(days=6)).isoformat(),
+        }
+        if capped or len(history) != WEEKS * 7 or len(observed) != 7:
+            item.update(state="unknown", reason="missing_or_capped_evidence")
+        else:
+            values = [
+                sum(
+                    history[start - timedelta(days=7 * k) + timedelta(days=i)][metric]
+                    for i in range(7)
+                )
+                for k in range(WEEKS, 0, -1)
+            ]
+            actual = sum(observed[start + timedelta(days=i)][metric] for i in range(7))
+            center = median(values)
+            mad = median(abs(v - center) for v in values)
+            expected = float(center)
+            if trend:
+                expected, mad, slope = _trend_forecast(values)
+                item["weekly_slope"] = slope
+            relative = SCALE * mad / expected if expected > 0 else None
+            delta = actual - expected
+            threshold = max(70.0, RELATIVE_FLOOR * expected, SIGMA_MULTIPLIER * SCALE * mad)
+            item.update(
+                observed=actual,
+                expected=expected,
+                training_weekly_median=center,
+                mad=mad,
+                relative_scaled_mad=relative,
+                delta=delta,
+                threshold=threshold,
+            )
+            if trend and expected <= 0:
+                item.update(state="abstained", reason="nonpositive_trend_forecast")
+            elif min(center, expected) < 7 * MIN_CENTER:
+                item.update(state="low_volume", reason="weekly_baseline_below_minimum")
+            elif relative is not None and relative > MAX_RELATIVE_MAD:
+                item.update(state="abstained", reason="high_weekly_baseline_volatility")
+            elif abs(delta) >= threshold:
+                item.update(state="alert", reason="outside_fixed_weekly_threshold")
+            else:
+                item.update(state="within_threshold", reason="inside_fixed_weekly_threshold")
+        rows.append(item)
+    return rows
+
+
 def robust_daily_anomalies(
     previous: Mapping[str, Any],
     current: Mapping[str, Any],
     *,
     strict: bool = False,
     trend: bool = False,
+    weekly: bool = False,
 ) -> dict[str, Any]:
     """Frozen 56-day baseline, 7-day holdout; no adaptation using holdout."""
     old, new = validate_pair(
@@ -99,6 +158,8 @@ def robust_daily_anomalies(
                     item.update(state="within_threshold", reason="inside_fixed_robust_threshold")
             results.append(item)
     scored = sum(r["state"] in {"alert", "within_threshold"} for r in results)
+    weekly_rows = _weekly_evidence(history, observed, cs, capped, trend) if weekly else []
+    weekly_scored = sum(r["state"] in {"alert", "within_threshold"} for r in weekly_rows)
     return partial(
         {
             "profile": (
@@ -115,6 +176,19 @@ def robust_daily_anomalies(
             "total_cells": 14,
             "scored_fraction": scored / 14,
             "automatic_alerts_authorized": False,
+            **(
+                {
+                    "weekly": {
+                        "profile": "weekly_theil_sen_mad_v1" if trend else "weekly_mad_v1",
+                        "observations": weekly_rows,
+                        "scored_cells": weekly_scored,
+                        "total_cells": 2,
+                        "alerts": sum(r["state"] == "alert" for r in weekly_rows),
+                    }
+                }
+                if weekly
+                else {}
+            ),
             "thresholds": {
                 "weeks": WEEKS,
                 "minimum_center": MIN_CENTER,
@@ -123,7 +197,11 @@ def robust_daily_anomalies(
                 "sigma_multiplier": SIGMA_MULTIPLIER,
             },
         },
-        meta={"complete": False, "truncated": scored != 14, "request_count": 0},
+        meta={
+            "complete": False,
+            "truncated": scored != 14 or (weekly and weekly_scored != 2),
+            "request_count": 0,
+        },
         limitations=[
             (
                 "Experimental eight-week same-weekday Theil-Sen forecast and residual MAD."
@@ -131,6 +209,14 @@ def robust_daily_anomalies(
                 else "Experimental eight-week weekday median/MAD; no holdout adaptation."
             ),
             "High relative baseline variability causes abstention, not a clean result.",
+            *(
+                [
+                    "Weekly totals use eight disjoint training weeks and one full holdout week.",
+                    "No imputation, sequential testing, p-values or independence claim.",
+                ]
+                if weekly
+                else []
+            ),
             *(
                 [
                     "Linear trend extrapolation can fail at regime changes.",

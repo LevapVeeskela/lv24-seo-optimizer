@@ -1,0 +1,475 @@
+{
+  "seed": 2026121011,
+  "replicates": 300,
+  "source_commit": "38db0531335f84b02a01d046e3e0cf9323b5781f + weekly candidate",
+  "script_sha256": "2d5bae0a5ebd29fa53cb664141b9c9a480ef1d1ce99190129361d3935b5348ef",
+  "elapsed_seconds": 2.645952300008503,
+  "scenarios": [
+    {
+      "scenario": "stable_null",
+      "jitter": 0.1,
+      "ar": 0,
+      "trend": 0,
+      "effect": 0,
+      "duration": 1,
+      "models": {
+        "daily_v2": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 600,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": null,
+          "false_alert_rate_all": 0.0,
+          "false_alert_rate_scored": 0.0
+        },
+        "daily_v3": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 600,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": null,
+          "false_alert_rate_all": 0.0,
+          "false_alert_rate_scored": 0.0
+        },
+        "weekly_v2": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 600,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": null,
+          "false_alert_rate_all": 0.0,
+          "false_alert_rate_scored": 0.0
+        },
+        "weekly_v3": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 600,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": null,
+          "false_alert_rate_all": 0.0,
+          "false_alert_rate_scored": 0.0
+        }
+      }
+    },
+    {
+      "scenario": "volatile_null",
+      "jitter": 0.4,
+      "ar": 0,
+      "trend": 0,
+      "effect": 0,
+      "duration": 1,
+      "models": {
+        "daily_v2": {
+          "tp": 0,
+          "fp": 91,
+          "tn": 0,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 509,
+          "coverage": 0.15166666666666667,
+          "recall_all": null,
+          "false_alert_rate_all": 0.15166666666666667,
+          "false_alert_rate_scored": 1.0
+        },
+        "daily_v3": {
+          "tp": 0,
+          "fp": 265,
+          "tn": 6,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 329,
+          "coverage": 0.45166666666666666,
+          "recall_all": null,
+          "false_alert_rate_all": 0.44166666666666665,
+          "false_alert_rate_scored": 0.977859778597786
+        },
+        "weekly_v2": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 599,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 1,
+          "coverage": 0.9983333333333333,
+          "recall_all": null,
+          "false_alert_rate_all": 0.0,
+          "false_alert_rate_scored": 0.0
+        },
+        "weekly_v3": {
+          "tp": 0,
+          "fp": 5,
+          "tn": 595,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": null,
+          "false_alert_rate_all": 0.008333333333333333,
+          "false_alert_rate_scored": 0.008333333333333333
+        }
+      }
+    },
+    {
+      "scenario": "correlated_null",
+      "jitter": 0.4,
+      "ar": 0.65,
+      "trend": 0,
+      "effect": 0,
+      "duration": 1,
+      "models": {
+        "daily_v2": {
+          "tp": 0,
+          "fp": 88,
+          "tn": 4,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 508,
+          "coverage": 0.15333333333333332,
+          "recall_all": null,
+          "false_alert_rate_all": 0.14666666666666667,
+          "false_alert_rate_scored": 0.9565217391304348
+        },
+        "daily_v3": {
+          "tp": 0,
+          "fp": 255,
+          "tn": 13,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 332,
+          "coverage": 0.44666666666666666,
+          "recall_all": null,
+          "false_alert_rate_all": 0.425,
+          "false_alert_rate_scored": 0.9514925373134329
+        },
+        "weekly_v2": {
+          "tp": 0,
+          "fp": 8,
+          "tn": 488,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 104,
+          "coverage": 0.8266666666666667,
+          "recall_all": null,
+          "false_alert_rate_all": 0.013333333333333334,
+          "false_alert_rate_scored": 0.016129032258064516
+        },
+        "weekly_v3": {
+          "tp": 0,
+          "fp": 32,
+          "tn": 503,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 65,
+          "coverage": 0.8916666666666667,
+          "recall_all": null,
+          "false_alert_rate_all": 0.05333333333333334,
+          "false_alert_rate_scored": 0.059813084112149535
+        }
+      }
+    },
+    {
+      "scenario": "trend_null",
+      "jitter": 0.1,
+      "ar": 0.45,
+      "trend": 0.006,
+      "effect": 0,
+      "duration": 1,
+      "models": {
+        "daily_v2": {
+          "tp": 0,
+          "fp": 53,
+          "tn": 529,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 18,
+          "coverage": 0.97,
+          "recall_all": null,
+          "false_alert_rate_all": 0.08833333333333333,
+          "false_alert_rate_scored": 0.09106529209621993
+        },
+        "daily_v3": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 600,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": null,
+          "false_alert_rate_all": 0.0,
+          "false_alert_rate_scored": 0.0
+        },
+        "weekly_v2": {
+          "tp": 0,
+          "fp": 1,
+          "tn": 599,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": null,
+          "false_alert_rate_all": 0.0016666666666666668,
+          "false_alert_rate_scored": 0.0016666666666666668
+        },
+        "weekly_v3": {
+          "tp": 0,
+          "fp": 0,
+          "tn": 600,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": null,
+          "false_alert_rate_all": 0.0,
+          "false_alert_rate_scored": 0.0
+        }
+      }
+    },
+    {
+      "scenario": "stable_sustained_drop40",
+      "jitter": 0.1,
+      "ar": 0,
+      "trend": 0,
+      "effect": -0.4,
+      "duration": 7,
+      "models": {
+        "daily_v2": {
+          "tp": 300,
+          "fp": 0,
+          "tn": 300,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": 1.0,
+          "false_alert_rate_all": 0.0,
+          "false_alert_rate_scored": 0.0
+        },
+        "daily_v3": {
+          "tp": 300,
+          "fp": 0,
+          "tn": 300,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": 1.0,
+          "false_alert_rate_all": 0.0,
+          "false_alert_rate_scored": 0.0
+        },
+        "weekly_v2": {
+          "tp": 300,
+          "fp": 0,
+          "tn": 300,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": 1.0,
+          "false_alert_rate_all": 0.0,
+          "false_alert_rate_scored": 0.0
+        },
+        "weekly_v3": {
+          "tp": 300,
+          "fp": 0,
+          "tn": 300,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": 1.0,
+          "false_alert_rate_all": 0.0,
+          "false_alert_rate_scored": 0.0
+        }
+      }
+    },
+    {
+      "scenario": "correlated_sustained_drop40",
+      "jitter": 0.3,
+      "ar": 0.65,
+      "trend": 0,
+      "effect": -0.4,
+      "duration": 7,
+      "models": {
+        "daily_v2": {
+          "tp": 208,
+          "fp": 37,
+          "tn": 58,
+          "fn": 7,
+          "abstain_positive": 85,
+          "abstain_negative": 205,
+          "coverage": 0.5166666666666667,
+          "recall_all": 0.6933333333333334,
+          "false_alert_rate_all": 0.12333333333333334,
+          "false_alert_rate_scored": 0.3894736842105263
+        },
+        "daily_v3": {
+          "tp": 252,
+          "fp": 103,
+          "tn": 61,
+          "fn": 5,
+          "abstain_positive": 43,
+          "abstain_negative": 136,
+          "coverage": 0.7016666666666667,
+          "recall_all": 0.84,
+          "false_alert_rate_all": 0.3433333333333333,
+          "false_alert_rate_scored": 0.6280487804878049
+        },
+        "weekly_v2": {
+          "tp": 137,
+          "fp": 0,
+          "tn": 293,
+          "fn": 155,
+          "abstain_positive": 8,
+          "abstain_negative": 7,
+          "coverage": 0.975,
+          "recall_all": 0.45666666666666667,
+          "false_alert_rate_all": 0.0,
+          "false_alert_rate_scored": 0.0
+        },
+        "weekly_v3": {
+          "tp": 155,
+          "fp": 5,
+          "tn": 290,
+          "fn": 142,
+          "abstain_positive": 3,
+          "abstain_negative": 5,
+          "coverage": 0.9866666666666667,
+          "recall_all": 0.5166666666666667,
+          "false_alert_rate_all": 0.016666666666666666,
+          "false_alert_rate_scored": 0.01694915254237288
+        }
+      }
+    },
+    {
+      "scenario": "correlated_sustained_drop30",
+      "jitter": 0.3,
+      "ar": 0.65,
+      "trend": 0,
+      "effect": -0.3,
+      "duration": 7,
+      "models": {
+        "daily_v2": {
+          "tp": 141,
+          "fp": 33,
+          "tn": 43,
+          "fn": 13,
+          "abstain_positive": 146,
+          "abstain_negative": 224,
+          "coverage": 0.38333333333333336,
+          "recall_all": 0.47,
+          "false_alert_rate_all": 0.11,
+          "false_alert_rate_scored": 0.4342105263157895
+        },
+        "daily_v3": {
+          "tp": 206,
+          "fp": 102,
+          "tn": 69,
+          "fn": 19,
+          "abstain_positive": 75,
+          "abstain_negative": 129,
+          "coverage": 0.66,
+          "recall_all": 0.6866666666666666,
+          "false_alert_rate_all": 0.34,
+          "false_alert_rate_scored": 0.5964912280701754
+        },
+        "weekly_v2": {
+          "tp": 70,
+          "fp": 5,
+          "tn": 282,
+          "fn": 223,
+          "abstain_positive": 7,
+          "abstain_negative": 13,
+          "coverage": 0.9666666666666667,
+          "recall_all": 0.23333333333333334,
+          "false_alert_rate_all": 0.016666666666666666,
+          "false_alert_rate_scored": 0.017421602787456445
+        },
+        "weekly_v3": {
+          "tp": 88,
+          "fp": 13,
+          "tn": 282,
+          "fn": 204,
+          "abstain_positive": 8,
+          "abstain_negative": 5,
+          "coverage": 0.9783333333333334,
+          "recall_all": 0.29333333333333333,
+          "false_alert_rate_all": 0.043333333333333335,
+          "false_alert_rate_scored": 0.04406779661016949
+        }
+      }
+    },
+    {
+      "scenario": "growing_sustained_drop40",
+      "jitter": 0.1,
+      "ar": 0.45,
+      "trend": 0.006,
+      "effect": -0.4,
+      "duration": 7,
+      "models": {
+        "daily_v2": {
+          "tp": 186,
+          "fp": 27,
+          "tn": 264,
+          "fn": 108,
+          "abstain_positive": 6,
+          "abstain_negative": 9,
+          "coverage": 0.975,
+          "recall_all": 0.62,
+          "false_alert_rate_all": 0.09,
+          "false_alert_rate_scored": 0.09278350515463918
+        },
+        "daily_v3": {
+          "tp": 300,
+          "fp": 0,
+          "tn": 300,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": 1.0,
+          "false_alert_rate_all": 0.0,
+          "false_alert_rate_scored": 0.0
+        },
+        "weekly_v2": {
+          "tp": 35,
+          "fp": 0,
+          "tn": 300,
+          "fn": 265,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": 0.11666666666666667,
+          "false_alert_rate_all": 0.0,
+          "false_alert_rate_scored": 0.0
+        },
+        "weekly_v3": {
+          "tp": 300,
+          "fp": 0,
+          "tn": 300,
+          "fn": 0,
+          "abstain_positive": 0,
+          "abstain_negative": 0,
+          "coverage": 1.0,
+          "recall_all": 1.0,
+          "false_alert_rate_all": 0.0,
+          "false_alert_rate_scored": 0.0
+        }
+      }
+    }
+  ],
+  "limits": "Synthetic uniform jitter and AR(1), linear trend, labelled injected effects. No training on holdout, no tuning, no real-site inference or automation. Abstention counted in all-cell recall and reported separately.",
+  "candidate_module_sha256": "335894f2d3a7c62f2d997d778949d1999f8bd3372bdd3ac99e9ffa6ba3a31fb8"
+}
