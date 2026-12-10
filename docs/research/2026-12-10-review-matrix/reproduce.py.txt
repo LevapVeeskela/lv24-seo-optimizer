@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import pathlib
+import socket
 import subprocess
 import sys
 import time
@@ -42,6 +43,14 @@ def score(case, selection):
             "priority_gap": any(i not in selected and PRIORITY[kind] < lowest for i, kind in enumerate(kinds, 1)),
             "abstention": not selected}
 
+def assert_port_available(port):
+    # A closed Windows loopback port can time out rather than refuse HTTP.
+    # Exclusive bind checks ownership without touching another process.
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        sock.bind(("127.0.0.1", port))
+
 def run_model(model, cases, modes, exe, model_root, output):
     path = model_root / model["file"]
     if not path.is_file():
@@ -50,13 +59,7 @@ def run_model(model, cases, modes, exe, model_root, output):
         path = matches[0]
     port, alias = model["port"], model["alias"]
     url = f"http://127.0.0.1:{port}/health"
-    with httpx.Client(trust_env=False, timeout=2) as client:
-        try:
-            client.get(url)
-        except httpx.ConnectError:
-            pass
-        else:
-            raise RuntimeError("port already occupied")
+    assert_port_available(port)
     model_sha = digest(path)
     args = [str(exe), "-m", str(path), "--host", "127.0.0.1", "--port", str(port),
             "--alias", alias, "-c", "4096", "-np", "1", "-t", "8",
@@ -103,13 +106,7 @@ def run_model(model, cases, modes, exe, model_root, output):
                 except subprocess.TimeoutExpired:
                     proc.kill()
                     proc.wait(5)
-    with httpx.Client(trust_env=False, timeout=2) as client:
-        try:
-            client.get(url)
-        except httpx.ConnectError:
-            pass
-        else:
-            raise RuntimeError("model server still reachable")
+    assert_port_available(port)
 
 def main():
     protocol, exe, root, output = map(pathlib.Path,sys.argv[1:])
