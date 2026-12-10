@@ -13,6 +13,7 @@ FEATURES: dict[str, tuple[str, ...]] = {
     "report.agent_consensus.v1": ("report", "agent-review"),
     "report.agent_typed_context.v1": ("report", "agent-review", "--evidence-context"),
     "report.ctr_pooled_history.v1": ("report", "ctr-evaluation", "--history-windows"),
+    "report.evidence_graph.v1": ("report", "evidence-graph"),
     "report.experiment_archive.v1": ("report", "experiment-register"),
     "report.experiment_power.v1": ("report", "experiment-power"),
     "report.knowledge_index.v1": ("report", "knowledge-index"),
