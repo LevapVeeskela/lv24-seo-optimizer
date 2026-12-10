@@ -1,0 +1,106 @@
+{
+  "documents": 77,
+  "exit_code": 1,
+  "manifest_sha256": "c10062ed07fee2c4dcbfe83c609ac40de4bda0bfa058dece58efa5e5ab04bfe2",
+  "minimum": 96,
+  "model_calls": 0,
+  "profile": "real_seo_accepted_answer_ann_scale_v1",
+  "promotion_authorized": false,
+  "protocol_sha256": "70c69c3554d33d64fd67c8144995919180d066eaab0d4470af293255df9f12a3",
+  "reason": "insufficient corpus 77",
+  "requests": [
+    {
+      "backoff": null,
+      "count": 100,
+      "endpoint": "questions",
+      "params": {
+        "fromdate": 1577836800,
+        "order": "desc",
+        "page": 1,
+        "pagesize": 100,
+        "sort": "creation",
+        "tagged": "seo",
+        "todate": 1767225599
+      },
+      "quota": 299,
+      "response_sha256": "b1438c448e041f548b7873a78f22d925344c1d32568d9da144f85be327dfcd93",
+      "status": 200
+    },
+    {
+      "backoff": null,
+      "count": 100,
+      "endpoint": "questions",
+      "params": {
+        "fromdate": 1577836800,
+        "order": "desc",
+        "page": 2,
+        "pagesize": 100,
+        "sort": "creation",
+        "tagged": "seo",
+        "todate": 1767225599
+      },
+      "quota": 299,
+      "response_sha256": "1ca39194f8f432f7fd1c83820cd229f809fd86fbf88d76f9d6bd633d2dcf0c84",
+      "status": 200
+    },
+    {
+      "backoff": null,
+      "count": 100,
+      "endpoint": "questions",
+      "params": {
+        "fromdate": 1577836800,
+        "order": "desc",
+        "page": 3,
+        "pagesize": 100,
+        "sort": "creation",
+        "tagged": "seo",
+        "todate": 1767225599
+      },
+      "quota": 297,
+      "response_sha256": "b720212e57e2f855ed7815e304d9622021d5ee9d11c598604a881406f89302a9",
+      "status": 200
+    },
+    {
+      "backoff": null,
+      "count": 100,
+      "endpoint": "questions",
+      "params": {
+        "fromdate": 1577836800,
+        "order": "desc",
+        "page": 4,
+        "pagesize": 100,
+        "sort": "creation",
+        "tagged": "seo",
+        "todate": 1767225599
+      },
+      "quota": 296,
+      "response_sha256": "4709c9a0dfb033887a84c9a17659b0efc871b6744af5e41c8301832287d80bc2",
+      "status": 200
+    },
+    {
+      "backoff": null,
+      "count": 50,
+      "endpoint": "answers",
+      "params": {
+        "filter": "withbody",
+        "pagesize": 100
+      },
+      "quota": 296,
+      "response_sha256": "048ef63b4ab8a68d9ccbfa5852797fa1b2459dd8f979111369496a6579e2c22d",
+      "status": 200
+    },
+    {
+      "backoff": null,
+      "count": 27,
+      "endpoint": "answers",
+      "params": {
+        "filter": "withbody",
+        "pagesize": 100
+      },
+      "quota": 294,
+      "response_sha256": "c5ac798e4fd74b1d0d33556d7983bb1413a3e69208fc641848ea0e7f8ed710ff",
+      "status": 200
+    }
+  ],
+  "retrieved_utc": "2026-12-10T19:13:53.747947+00:00"
+}

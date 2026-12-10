@@ -1,0 +1,80 @@
+"""Bounded public corpus acquisition. No model scoring or secret credentials."""
+import hashlib, html, json, pathlib, re, sys, datetime
+from html.parser import HTMLParser
+import httpx
+class Plain(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts=[]
+    def handle_data(self,data):
+        self.parts.append(data)
+def clean(s,n):
+    p=Plain();p.feed(s)
+    return re.sub(r"\s+"," "," ".join(p.parts)).strip()[:n]
+protocol,previous,initial,output=map(pathlib.Path,sys.argv[1:])
+p=json.loads(protocol.read_bytes());s=p["selection"]
+assert hashlib.sha256(previous.read_bytes()).hexdigest()==s["exclude_manifest_sha256"]
+old=json.loads(previous.read_bytes())
+excluded={x["id"] for x in old["documents"]+old["queries"]}
+initial_manifest=initial/"manifest.json"
+initial_raw=initial_manifest.read_bytes()
+assert hashlib.sha256(initial_raw).hexdigest()==s["initial_manifest_sha256"]
+initial_data=json.loads(initial_raw)
+initial_prov=json.loads((initial/"provenance.json").read_bytes())
+assert len(initial_data["documents"])==len(initial_data["queries"])==s["initial_documents"]
+assert initial_prov["manifest_sha256"]==s["initial_manifest_sha256"]
+seen_initial={x["id"] for x in initial_data["documents"]+initial_data["queries"]}
+assert not (excluded&seen_initial)
+output.mkdir()
+requests=[]
+base="https://api.stackexchange.com/2.3/"
+def get(path,params):
+    assert len(requests)<s["max_requests"]
+    record={"endpoint":path.split("/")[0],"params":params}
+    requests.append(record)
+    try:
+        with httpx.Client(timeout=30,follow_redirects=False,trust_env=False,headers={"User-Agent":"lv24-seo-qualification/0.18 (read-only research)"}) as c:
+            with c.stream("GET",base+path,params={"site":"webmasters",**params}) as r:
+                record["status"]=r.status_code
+                r.raise_for_status()
+                raw=bytearray()
+                for chunk in r.iter_bytes(chunk_size=16384):
+                    raw.extend(chunk)
+                    if len(raw)>s["max_response_bytes"]:raise RuntimeError("response budget")
+        data=json.loads(raw)
+        record.update(count=len(data.get("items",[])),quota=data.get("quota_remaining"),backoff=data.get("backoff"),response_sha256=hashlib.sha256(raw).hexdigest())
+        if data.get("backoff"):raise RuntimeError("API backoff, stop")
+        return data
+    finally:
+        (output/"requests.json").write_text(json.dumps(requests,indent=2),encoding="utf-8")
+        print(record,flush=True)
+chosen=[]
+seen=set(seen_initial)
+for page in range(s["first_page"],s["pages"]+1):
+    data=get("questions",{"tagged":"seo","fromdate":s["fromdate"],"todate":s["todate"],"sort":s["sort"],"order":s["order"],"pagesize":s["pagesize"],"page":page})
+    for x in data["items"]:
+        qid="q"+str(x["question_id"]);aid="a"+str(x.get("accepted_answer_id"))
+        if not x.get("accepted_answer_id") or x.get("content_license")!="CC BY-SA 4.0" or qid in excluded|seen or aid in excluded|seen:continue
+        seen.update([qid,aid]);chosen.append(x)
+        if len(chosen)+s["initial_documents"]>=s["max_documents"]:break
+    if len(chosen)+s["initial_documents"]>=s["max_documents"] or not data.get("has_more"):break
+answers={}
+for i in range(0,len(chosen),s["answer_batch"]):
+    ids=";".join(str(x["accepted_answer_id"]) for x in chosen[i:i+s["answer_batch"]])
+    data=get("answers/"+ids,{"filter":"withbody","pagesize":100})
+    answers.update({x["answer_id"]:x for x in data["items"]})
+docs=list(initial_data["documents"]);queries=list(initial_data["queries"]);sources=list(initial_prov["sources"])
+for x in chosen:
+    y=answers.get(x["accepted_answer_id"])
+    if not y or not y.get("is_accepted") or y.get("content_license")!="CC BY-SA 4.0":continue
+    title=html.unescape(x["title"]).strip()[:400];body=clean(y["body"],1600)
+    if not title or not body:continue
+    qid="q"+str(x["question_id"]);aid="a"+str(y["answer_id"])
+    docs.append({"id":aid,"text":body});queries.append({"id":qid,"text":title,"relevance":{aid:2}})
+    sources.append({"query_id":qid,"document_id":aid,"question_url":x["link"],"answer_url":"https://webmasters.stackexchange.com/a/"+str(y["answer_id"]),"question_author":x.get("owner",{}),"answer_author":y.get("owner",{}),"license":"CC BY-SA 4.0","license_url":"https://creativecommons.org/licenses/by-sa/4.0/","changes":"HTML decoded, normalized answer text capped 1600 characters; title capped 400"})
+raw=(json.dumps({"version":1,"documents":docs,"queries":queries},ensure_ascii=False,indent=2)+"\n").encode()
+(output/"manifest.json").write_bytes(raw)
+(output/"provenance.json").write_text(json.dumps({"source":p["source"],"protocol_sha256":hashlib.sha256(protocol.read_bytes()).hexdigest(),"manifest_sha256":hashlib.sha256(raw).hexdigest(),"retrieved_utc":datetime.datetime.now(datetime.timezone.utc).isoformat(),"sources":sources,"requests":requests,"initial_manifest_sha256":s["initial_manifest_sha256"],"initial_requests":initial_prov["requests"]},ensure_ascii=False,indent=2),encoding="utf-8")
+assert s["min_documents"]<=len(docs)<=s["max_documents"],f"insufficient corpus {len(docs)}"
+assert len(docs)==len(queries) and not excluded.intersection(x["id"] for x in docs+queries)
+print("FROZEN",len(docs),hashlib.sha256(raw).hexdigest(),flush=True)
