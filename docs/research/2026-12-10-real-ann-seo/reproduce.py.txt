@@ -1,0 +1,56 @@
+"""Fixed SEO accepted-answer diagnostic, CPU Qwen embeddings, exact vs ANN."""
+from pathlib import Path
+import hashlib,json,math,statistics,time
+from lv24_seo.analysis.ann import SignSketchIndex
+from lv24_seo.analysis.retrieval import _encode_inputs
+root=Path("../independent-seo-018")
+raw=(root/"manifest.json").read_bytes()
+sha=hashlib.sha256(raw).hexdigest()
+assert sha=="87eff9d2812ec9603b1879d136116df29e09d80038e05d207266266ea5cd6d23"
+manifest=json.loads(raw);docs=manifest["documents"];queries=manifest["queries"]
+assert len(docs)==len(queries)==32
+inputs=[x["text"] for x in docs+queries]
+vectors=[];requests=0
+start=time.perf_counter()
+for i in range(0,len(inputs),8):
+    batch,n,dim=_encode_inputs(inputs[i:i+8],"seo-ann-cpu",18092)
+    assert dim==1024
+    vectors.extend(batch);requests+=n
+    print("encoded",len(vectors),"/",len(inputs),flush=True)
+embedding_s=time.perf_counter()-start
+rows=[(d["id"],v) for d,v in zip(docs,vectors[:32],strict=True)]
+t=time.perf_counter();index=SignSketchIndex(rows);build=time.perf_counter()-t
+records=[]
+for q,v in zip(queries,vectors[32:],strict=True):
+    assert len(q["relevance"])==1
+    gold=next(iter(q["relevance"]))
+    t=time.perf_counter()
+    exact=[ident for ident,_ in sorted(rows,key=lambda row:(-sum(a*b for a,b in zip(v,row[1],strict=True)),row[0]))][:5]
+    exact_s=time.perf_counter()-t
+    for budget in (5,8,16,32):
+        t=time.perf_counter();rank=index.rank(v,budget)[:5];ann_s=time.perf_counter()-t
+        if budget==32:assert rank==exact
+        def metrics(rank):
+            r=rank.index(gold)+1 if gold in rank else 0
+            return dict(recall=float(r>0),mrr=1/r if r else 0,ndcg=1/math.log2(r+1) if r else 0)
+        records.append(dict(query_id=q["id"],gold=gold,budget=budget,exact=exact,ann=rank,
+                            exact_metrics=metrics(exact),ann_metrics=metrics(rank),
+                            overlap=len(set(exact)&set(rank))/5,exact_seconds=exact_s,ann_seconds=ann_s))
+summary=[]
+for budget in (5,8,16,32):
+    rs=[r for r in records if r["budget"]==budget]
+    summary.append(dict(budget=budget,exact={k:statistics.mean(r["exact_metrics"][k] for r in rs) for k in ("recall","mrr","ndcg")},
+      ann={k:statistics.mean(r["ann_metrics"][k] for r in rs) for k in ("recall","mrr","ndcg")},
+      mean_overlap=statistics.mean(r["overlap"] for r in rs),min_overlap=min(r["overlap"] for r in rs),
+      median_exact_seconds=statistics.median(r["exact_seconds"] for r in rs),
+      median_ann_seconds=statistics.median(r["ann_seconds"] for r in rs)))
+assert hashlib.sha256((root/"manifest.json").read_bytes()).hexdigest()==sha
+report=dict(manifest_sha256=sha,model_sha256="06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
+    runtime="llama.cpp 9294 (0f3cb3fc8), CPU only, threads=4, pooling last, raw input",
+    docs=32,queries=32,k=5,dimensions=1024,requests=requests,embedding_seconds=embedding_s,
+    build_seconds=build,summary=summary,records=records,script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+    limitations="Frozen Webmasters Stack Exchange accepted-answer labels; one positive per query, alternative answers unjudged, no independently adjudicated relevance or factual accuracy. Small corpus, not graph artifacts or end-to-end CLI benchmark. No promotion.")
+out=Path("../ann-real-seo-018.json")
+assert not out.exists()
+out.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
+print(json.dumps({k:v for k,v in report.items() if k!="records"},indent=2),flush=True)
