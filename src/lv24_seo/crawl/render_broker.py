@@ -136,6 +136,11 @@ class ReplayBroker:
         return self._root
 
     @property
+    def root_html(self) -> bytes:
+        """Immutable approved root bytes; reading does not consume replay budget."""
+        return self._approved[self._root][1].body
+
+    @property
     def incomplete(self) -> bool:
         with self._lock:
             return self._denied

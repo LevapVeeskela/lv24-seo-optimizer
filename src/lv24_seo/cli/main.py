@@ -3997,6 +3997,63 @@ def report_agent_review(
     emit(payload, as_json=as_json, lines=lines)
 
 
+@report_app.command("render-replay")
+def report_render_replay(
+    url: Annotated[str, typer.Option("--url")],
+    runtime: Annotated[
+        Path, typer.Option("--runtime", help="Explicit trusted Linux runtime directory.")
+    ],
+    script: Annotated[list[str] | None, typer.Option("--script")] = None,
+    stylesheet: Annotated[list[str] | None, typer.Option("--stylesheet")] = None,
+    allow_network: Annotated[bool, typer.Option("--allow-network")] = False,
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Inspect bounded same-origin replay, never complete or indexability evidence."""
+    from lv24_seo.crawl.render_supervisor import inspect_replay
+
+    token = CrawlCancellation()
+
+    def action() -> dict[str, Any]:
+        if not allow_network:
+            raise SeoError(code=INVALID_INPUT, message="explicit --allow-network required")
+        return inspect_replay(
+            url,
+            [
+                (url, "document"),
+                *[(u, "script") for u in script or []],
+                *[(u, "stylesheet") for u in stylesheet or []],
+            ],
+            runtime=runtime,
+            cancellation=token,
+            strict=strict,
+        )
+
+    if threading.current_thread() is not threading.main_thread():
+        payload = fail(
+            SeoError(code=INVALID_INPUT, message="cooperative SIGINT requires main thread")
+        )
+    else:
+        previous = signal.getsignal(signal.SIGINT)
+
+        def stop(_signum: int, _frame: Any) -> None:
+            token.cancel()
+
+        signal.signal(signal.SIGINT, stop)
+        try:
+            payload = run_envelope(action)
+        finally:
+            signal.signal(signal.SIGINT, previous)
+    lines = []
+    if payload["ok"]:
+        lines = [
+            f"Restricted markup parity: {payload['data']['state']}",
+            f"HTTP attempts: {payload['meta']['request_count']}",
+            *payload["meta"]["limitations"],
+        ]
+    emit(payload, as_json=as_json, lines=lines)
+
+
 @report_app.command("render-parity")
 def report_render_parity(
     raw: Annotated[Path, typer.Option("--raw")],

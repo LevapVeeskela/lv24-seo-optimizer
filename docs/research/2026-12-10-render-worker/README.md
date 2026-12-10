@@ -77,3 +77,15 @@ a partial DOM to resolve a finding.
 The same caller-owned CrawlCancellation token now reaches the renderer. With a token, nonblocking IPC readiness and worker exit are polled in 50 ms slices; cancellation is checked before acknowledgement, before returning a capture and again after scope cleanup. It never bypasses the existing exact-scope stop and verified-empty requirement. The bounded systemd scope lookup and cleanup can take longer than a poll slice; this is not an immediate-kill SLA. No default crawler activation or platform fallback.
 
 Synthetic real WSL Chromium test: cancellation triggered after the approved script request during an infinite script, returned isolated replay cancelled in 1.568 s total, zero residual replay scopes; subsequent fresh replay succeeded (130 bytes, complete=false). No public network. Reproducer: cancellation-smoke.py.txt; captured stdout: cancellation-result.jsonl. Native Linux outside WSL, Windows and macOS remain unqualified.
+
+### Explicit CLI integration
+
+The optional report render-replay command requires an explicit --allow-network
+flag and trusted runtime path. It compares root bytes from the same acquisition
+with the captured DOM, reports only markup summaries and exact hashes, records
+actual parent HTTP attempt count and always marks coverage partial.
+Strict successful capture returns exit 5; no storage or finding changes.
+The synthetic actual CLI-to-Fetcher-to-Chromium test used MockTransport only:
+three GET attempts, no cookie forwarding, H1/title/word_count changed,
+158-byte DOM, zero residual scopes, no public network. SIGINT handler restored.
+See cli-smoke.py.txt and cli-result.json.
