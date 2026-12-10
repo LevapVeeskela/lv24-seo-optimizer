@@ -1,0 +1,48 @@
+from pathlib import Path
+import tempfile,runpy,hashlib,json,time,statistics
+from lv24_seo.analysis.knowledge_index import build_knowledge_index
+from lv24_seo.analysis.knowledge_vectors import build_vectors
+from lv24_seo.analysis.multi_graph import search_graphs
+from lv24_seo.core.errors import SeoError
+test=runpy.run_path("tests/unit/test_evidence_graph.py")
+out=Path("../multi-graph-1024-018.json")
+assert not out.exists()
+def digest(f):return hashlib.sha256(f.read_bytes()).hexdigest()
+opts=dict(model="seo-qual-embedding",port=18090)
+with tempfile.TemporaryDirectory(prefix="seo-multi-1024-") as t:
+ p=Path(t);db,ids=test["large_graph_fixture"](p)
+ entries=[];build=[]
+ for i,root in enumerate([test["A"],*[test["SITE"]+f"/product-{i:02}" for i in range(1,5)]]):
+  index=p/f"graph-{i}.sqlite3";vec=p/f"vector-{i}.json"
+  v=build_knowledge_index(db,*ids,root,index=index,depth=2)["data"];sha=v["graph_sha256"]
+  assert v["node_count"]==256 and v["edge_count"]==404
+  build_knowledge_index(db,*ids,root,index=index,depth=2,allow_write=True,expected_sha256=sha)
+  if i==4:
+   excess=dict(file=index.name,graph_sha256=sha,vector_file=vec.name,vector_sha256="a"*64)
+   break
+  start=time.perf_counter();b=build_vectors(index,vec,graph_sha256=sha,allow_write=True,max_nodes=256,**opts);elapsed=time.perf_counter()-start
+  assert b["data"]["vector_sha256"]==digest(vec) and b["data"]["dimensions"]==1024
+  entries.append(dict(file=index.name,graph_sha256=sha,vector_file=vec.name,vector_sha256=digest(vec)))
+  build.append(dict(nodes=256,edges=404,bytes=vec.stat().st_size,seconds=elapsed,requests=b["meta"]["request_count"]))
+ m=p/"manifest.json";m.write_text(json.dumps(dict(version=2,graphs=entries)),encoding="utf-8")
+ extra=p/"excess.json";extra.write_text(json.dumps(dict(version=2,graphs=entries+[excess])),encoding="utf-8")
+ try:
+  search_graphs(extra,"noindex",manifest_sha256=digest(extra),source_db=db,**opts)
+  raise AssertionError("excess graph accepted")
+ except SeoError as e:
+  assert "node budget" in str(e),str(e)
+ before={f.name:digest(f) for f in p.iterdir() if f.is_file()};rows=[]
+ for q in ["noindex canonical","product review","crawl run"]:
+  for hybrid in (False,True):
+   ranks=[]
+   for rep in range(2):
+    start=time.perf_counter();r=search_graphs(m,q,manifest_sha256=digest(m),source_db=db,limit=20,hybrid=hybrid,**opts);elapsed=time.perf_counter()-start
+    data=r["data"];assert len(data["graphs"])==4 and data["candidate_nodes"]==1024 and all(g["source_state"]=="matched" for g in data["graphs"])
+    assert data["compatibility_probes"]==4 and data["embedding_dimensions"]==1024 and r["meta"]["request_count"]==1
+    hits=[(h["graph_sha256"],h["node"]["id"]) for h in data["hits"]];assert len(set(hits))==20
+    ranks.append(hits);rows.append(dict(query=q,hybrid=hybrid,rep=rep+1,seconds=elapsed,request_count=1,hits=hits))
+   assert ranks[0]==ranks[1]
+ assert {f.name:digest(f) for f in p.iterdir() if f.is_file()}==before
+ report=dict(graphs=4,nodes=1024,edges=1616,dimensions=1024,build=build,files_unchanged=True,rankings_repeatable=True,excess_1280_refused=True,rows=rows,script_sha256=digest(Path(__file__)),model_sha256="06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",limits="Synthetic graph-scoped identities include repeated evidence; not 1024 distinct pages. No independent relevance or ANN claim.")
+ out.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
+ print(json.dumps(dict(build_seconds=sum(x["seconds"] for x in build),cache_bytes=sum(x["bytes"] for x in build),build_requests=sum(x["requests"] for x in build),median_seconds=statistics.median(x["seconds"] for x in rows),min_seconds=min(x["seconds"] for x in rows),max_seconds=max(x["seconds"] for x in rows),rows=len(rows))))

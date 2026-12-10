@@ -181,3 +181,5 @@ in batches of eight (one or two requests). Global exact cosine or
 fixed RRF retains graph-scoped identities. This is not ANN, model
 revision attestation or cross-workspace source mapping.
 See [CUDA comparison](../research/2026-12-10-multi-graph-cache/README.md).
+
+The full 1024-node aggregate bound was exercised in a [CUDA functional diagnostic](../research/2026-12-10-multi-graph-1024/README.md); the result is not a distinct-site or relevance benchmark.
