@@ -1,0 +1,31 @@
+from pathlib import Path
+import tempfile,runpy,hashlib,json,time
+from lv24_seo.analysis.agent_review import review_agents
+from lv24_seo.analysis.local_review import ReviewAdapter
+from lv24_seo.core.envelope import envelope_exit_code
+from lv24_seo.core.errors import SeoError
+test=runpy.run_path("tests/unit/test_evidence_graph.py")
+out=Path("../agent-context-cuda-018.json")
+assert not out.exists()
+a=ReviewAdapter("local","seo-context-gemma",18089)
+b=ReviewAdapter("local","seo-context-nemotron",18091)
+rows=[]
+with tempfile.TemporaryDirectory(prefix="seo-context-") as t:
+ db,ids,_,_=test["fixture"](Path(t),receipt=False)
+ before=hashlib.sha256(db.read_bytes()).hexdigest()
+ for context in (False,True):
+  for planner,reviewer in ((a,None),(b,None),(a,b),(b,a)):
+   start=time.perf_counter()
+   try:
+    p=review_agents(db,*ids,test["A"],planner=planner,reviewer=reviewer,strict=True,evidence_context=context)
+    data=p["data"];info=data["agent_review"]
+    assert data["execution_authorized"] is False
+    assert data["budget"]["writes"]==data["budget"]["external_tool_calls"]==0
+    assert bool(data.get("review_context"))==context
+    rows.append(dict(context=context,planner=planner.model,reviewer=reviewer.model if reviewer else None,ok=True,status=info["status"],seconds=time.perf_counter()-start,exit_code=envelope_exit_code(p),selected=[a["kind"] for a in data["selected_actions"] or []],usage=info["total_usage"],model_calls=data["budget"]["model_calls"],cloud_calls=info["cloud_model_calls"],writes=0,execution_authorized=False))
+   except SeoError as e:
+    rows.append(dict(context=context,planner=planner.model,reviewer=reviewer.model if reviewer else None,ok=False,error_code=e.code,seconds=time.perf_counter()-start))
+   assert hashlib.sha256(db.read_bytes()).hexdigest()==before
+report=dict(runtime="llama.cpp v1.1.1 CUDA",models=["Gemma 4 E2B Q4_K_M","Nemotron 3 Nano 4B Q8_0"],rows=rows,source_db_unchanged=True,script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),limits="Synthetic two-action catalogue functional smoke only, no ranking quality or independence claim; no cloud traffic.")
+out.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
+print(json.dumps(report))

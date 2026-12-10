@@ -90,14 +90,36 @@ def _select(
     *,
     provider: str = "local",
     allow_cloud: bool = False,
+    context: list[dict[str, Any]] | None = None,
+    role: str = "planner",
 ) -> tuple[list[int], dict[str, int]]:
     endpoint, headers = ReviewAdapter(provider, model, port).connection(allow_cloud=allow_cloud)
     # No URLs, site text, opaque evidence IDs, user-provided prompt or tool definitions.
     public = [{"number": i + 1, "kind": a["kind"]} for i, a in enumerate(candidates)]
+    system = _SYSTEM
+    if context is not None:
+        from lv24_seo.analysis.review_context import validate_contexts
+
+        validate_contexts(context, len(candidates))
+        if role not in {"planner", "reviewer"}:
+            raise _invalid("invalid contextual review role")
+        public = [{**item, **row} for item, row in zip(public, context, strict=True)]
+        system = (
+            "Select review recommendations supported by typed historical SEO evidence. "
+            + (
+                "Prioritize current failures and missing evidence over resolution review. "
+                if role == "planner"
+                else "Independently scrutinize evidence; reject unsupported or ambiguous actions. "
+            )
+            + "Unknown is not a pass. Incomplete graph is not proof of resolution. "
+            "Return exactly one JSON key: selection, an array of unique listed integers. "
+            "An empty array means abstain. Do not include an evidence or explanation key. "
+            "No tools, free text, execution or invented actions."
+        )
     request = {
         "model": model,
         "messages": [
-            {"role": "system", "content": _SYSTEM},
+            {"role": "system", "content": system},
             {"role": "user", "content": json.dumps(public, separators=(",", ":"))},
         ],
         "max_tokens": MAX_COMPLETION_TOKENS,
@@ -105,6 +127,26 @@ def _select(
         "stream": False,
         "response_format": {"type": "json_object"},
     }
+    if context is not None and provider == "local":
+        request["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "review_selection",
+                "strict": True,
+                "schema": {
+                    "type": "object",
+                    "properties": {
+                        "selection": {
+                            "type": "array",
+                            "items": {"type": "integer", "minimum": 1, "maximum": len(candidates)},
+                            "maxItems": len(candidates),
+                        }
+                    },
+                    "required": ["selection"],
+                    "additionalProperties": False,
+                },
+            },
+        }
     if provider != "local":
         request["max_completion_tokens"] = request.pop("max_tokens")
         if provider == "openai":
@@ -159,7 +201,7 @@ def _select(
         ids = selected["selection"]
         if (
             not isinstance(ids, list)
-            or not 1 <= len(ids) <= len(candidates)
+            or not (0 if context is not None else 1) <= len(ids) <= len(candidates)
             or any(type(i) is not int or not 1 <= i <= len(candidates) for i in ids)
             or len(set(ids)) != len(ids)
         ):

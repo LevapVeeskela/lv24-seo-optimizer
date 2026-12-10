@@ -3852,6 +3852,7 @@ def report_agent_review(
     depth: Annotated[int, typer.Option("--depth", min=0, max=3)] = 1,
     page_limit: Annotated[int, typer.Option("--page-limit", min=1, max=30)] = 30,
     max_actions: Annotated[int, typer.Option("--max-actions", min=1, max=20)] = 10,
+    evidence_context: Annotated[bool, typer.Option("--evidence-context")] = False,
     strict: Annotated[bool, typer.Option("--strict")] = False,
     config_path: Annotated[Path | None, typer.Option("--config")] = None,
     as_json: Annotated[bool, typer.Option("--json")] = False,
@@ -3884,6 +3885,7 @@ def report_agent_review(
             page_limit=page_limit,
             max_actions=max_actions,
             strict=strict,
+            evidence_context=evidence_context,
         )
 
     payload = run_envelope(action)

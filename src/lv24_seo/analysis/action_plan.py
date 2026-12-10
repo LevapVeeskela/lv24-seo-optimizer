@@ -135,6 +135,7 @@ def build_action_plan(
     max_actions: int = 10,
     proposal: bytes | None = None,
     strict: bool = False,
+    include_context: bool = False,
 ) -> dict[str, Any]:
     """Rebuild evidence independently; accept only exact current catalogue IDs."""
     if type(max_actions) is not int or not 1 <= max_actions <= MAX_ACTIONS:
@@ -151,6 +152,12 @@ def build_action_plan(
         selected = _proposal(
             proposal, graph_sha, catalogue_sha, {a["id"]: a for a in candidates}, max_actions
         )
+    extra = {}
+    if include_context:
+        from lv24_seo.analysis.review_context import contexts
+
+        rows = contexts(graph, candidates)
+        extra = {"review_context": rows, "review_context_sha256": fingerprint(rows)}
     omitted = len(all_actions) - len(candidates)
     return partial(
         {
@@ -174,6 +181,7 @@ def build_action_plan(
             "proposal_validated": selected is not None,
             "execution_authorized": False,
             "site_wide_complete": False,
+            **extra,
         },
         meta={
             "total": len(all_actions),
