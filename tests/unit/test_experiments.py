@@ -278,3 +278,75 @@ def test_archive_cli_retains_inconclusive_and_requires_explicit_write(tmp_path):
     assert "archive_receipt" not in stored["data"]
     assert stored["meta"]["strict"] and stored["meta"]["truncated"]
     assert db.read_bytes() == before and len(list(root.iterdir())) == 2
+
+
+def test_power_plan_known_width_and_effect_threshold(tmp_path):
+    from lv24_seo.analysis.experiment_power import plan_experiment_power
+
+    db, raw, sha, _ = fixture(tmp_path)
+    protocol = tmp_path / "protocol.json"
+    protocol.write_bytes(raw)
+    before = db.read_bytes()
+    result = plan_experiment_power(protocol, sha, assumed_effect=5, pair_sd=5, strict=True)
+    data = result["data"]
+    assert data["required_pairs_for_power"] == 22
+    assert data["required_pairs_for_width"] == 25
+    assert data["required_pairs"] == 25
+    assert not data["planning_screen_pass"] and envelope_exit_code(result) == 5
+    dep = plan_experiment_power(protocol, sha, assumed_effect=5, pair_sd=5, design_effect=4)
+    assert dep["data"]["required_pairs_for_width"] == 97
+    assert dep["data"]["nominal_power"] < data["nominal_power"]
+    ok = plan_experiment_power(protocol, sha, assumed_effect=5, pair_sd=2, strict=True)
+    assert ok["data"]["required_pairs"] == 20
+    assert ok["data"]["planning_screen_pass"] and envelope_exit_code(ok) == 0
+    assert not ok["data"]["automatic_actions_authorized"]
+    for effect in (0, 2):
+        bad = plan_experiment_power(protocol, sha, assumed_effect=effect, pair_sd=5)
+        assert bad["data"]["required_pairs"] is None
+        assert "assumed_effect_not_above_practical_threshold" in bad["data"]["limitations_reasons"]
+    assert db.read_bytes() == before and protocol.read_bytes() == raw
+
+
+def test_power_plan_bounded_and_cli(tmp_path):
+    from lv24_seo.analysis.experiment_power import plan_experiment_power
+
+    _, raw, sha, _ = fixture(tmp_path)
+    protocol = tmp_path / "protocol.json"
+    protocol.write_bytes(raw)
+    args = {"assumed_effect": 5, "pair_sd": 5}
+    for key, val in (
+        ("pair_sd", 0),
+        ("pair_sd", float("inf")),
+        ("design_effect", 0.5),
+        ("target_power", 1),
+        ("assumed_effect", float("nan")),
+    ):
+        with pytest.raises(SeoError, match="finite"):
+            plan_experiment_power(protocol, sha, **{**args, key: val})
+    with pytest.raises(SeoError, match="SHA-256 mismatch"):
+        plan_experiment_power(protocol, "0" * 64, **args)
+    r = plan_experiment_power(protocol, sha, assumed_effect=2.000000001, pair_sd=5)
+    assert r["data"]["required_pairs"] is None
+    assert "required_pairs_exceed_reporting_bound" in r["data"]["limitations_reasons"]
+    r = plan_experiment_power(protocol, sha, assumed_effect=3, pair_sd=10)
+    assert r["data"]["required_pairs"] > 200
+    assert "required_pairs_exceed_protocol_limit" in r["data"]["limitations_reasons"]
+    cli = CliRunner().invoke(
+        app,
+        [
+            "report",
+            "experiment-power",
+            "--protocol",
+            str(protocol),
+            "--protocol-sha256",
+            sha,
+            "--assumed-effect",
+            "5",
+            "--pair-sd",
+            "5",
+            "--strict",
+            "--json",
+        ],
+    )
+    assert cli.exit_code == 5, cli.output
+    assert json.loads(cli.stdout)["data"] == plan_experiment_power(protocol, sha, **args)["data"]

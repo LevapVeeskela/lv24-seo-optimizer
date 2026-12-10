@@ -1,0 +1,26 @@
+from pathlib import Path
+import tempfile,runpy,hashlib,json,random,math
+from statistics import NormalDist
+from lv24_seo.analysis.experiment_power import plan_experiment_power,Z
+test=runpy.run_path("tests/unit/test_experiments.py")
+out=Path("../experiment-power-018.json")
+assert not out.exists()
+seed=2026121023
+rng=random.Random(seed)
+N=20000
+rows=[]
+with tempfile.TemporaryDirectory(prefix="seo-power-") as t:
+ for n,effect,sd,design in [(20,5,5,1),(25,5,5,1),(97,5,5,4),(20,2,5,1),(200,3,10,1)]:
+  path=Path(t)/f"{n}-{effect}-{design}"
+  path.mkdir()
+  _,raw,sha,_=test["fixture"](path,n=n)
+  protocol=path/"protocol.json";protocol.write_bytes(raw)
+  r=plan_experiment_power(protocol,sha,assumed_effect=effect,pair_sd=sd,design_effect=design)["data"]
+  se=sd*math.sqrt(design/n)
+  count=sum(rng.gauss(effect,se)-Z*se>=r["practical_mde"] for _ in range(N))
+  empirical=count/N
+  assert abs(empirical-r["nominal_power"])<.02
+  rows.append(dict(n=n,effect=effect,sd=sd,design_effect=design,nominal=r["nominal_power"],empirical=empirical,required_pairs=r["required_pairs"],width=r["nominal_half_width"],screen=r["planning_screen_pass"]))
+report=dict(seed=seed,replicates=N,rows=rows,script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),limits="Simulate normal sample mean with assumed known variance only; not validation of bootstrap, pair independence, site traffic or actual power.")
+out.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
+print(json.dumps(report))

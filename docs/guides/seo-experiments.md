@@ -119,3 +119,31 @@ cross-experiment power calculation, lifecycle UI or automatic deployment.
 Keep the hashes independently, archive before intervening, and protect the
 sensitive hypotheses and URL identities. Local storage alone cannot prove
 that a protocol existed before an intervention.
+
+## Planning-only power approximation
+
+Before intervention, choose an assumed true effect, pair SD and variance
+inflation factor from independent historical evidence or explicitly
+labelled scenarios. Units are clicks per page per day. Example:
+
+```bash
+lv24-seo report experiment-power --protocol protocol.json --protocol-sha256 PROTOCOL_SHA --assumed-effect 5 --pair-sd 5 --target-power 0.8 --design-effect 1 --strict --json
+```
+
+For n pairs, SE = SD * sqrt(design_effect/n). Nominal probability that
+the lower endpoint of a known-variance two-sided 95% normal interval
+exceeds the practical MDE is Phi((effect-MDE)/SE - 1.959964).
+The sample requirement is the maximum of the existing minimum 20,
+the power requirement and the half-width <= MDE requirement.
+If the assumed effect is at or below MDE, the target cannot be reached.
+The current fixed protocol supports at most 200 pairs; larger plans
+are explicitly infeasible under that contract. Extremely large requirements
+are reported as null above the one-billion reporting bound.
+Strict exit 5 marks an insufficient planning scenario.
+
+This is not a power guarantee for the actual percentile bootstrap,
+confounding, pretrend screen or dependent GSC traffic. A design effect
+does not establish independence; do not estimate assumptions from the
+post-intervention data or repeatedly optimize the protocol on outcomes.
+The actual evaluator still requires all declared pairs. No writes or
+automatic actions. See [normal-model simulation](../research/2026-12-10-experiment-power/README.md).
