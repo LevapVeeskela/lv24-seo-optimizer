@@ -1,6 +1,6 @@
 """MCP server assembly and transports (Wave 7, WP7.1 / WP7.4).
 
-The server surface is deliberately small: thirteen tools from
+The server surface is deliberately small: eighteen tools from
 :data:`lv24_seo.mcp.registry.TOOLS`, three resources and three prompts. Tool
 implementations live in :mod:`lv24_seo.mcp.tools`; this module only registers them,
 adds resources/prompts and runs a transport.
@@ -48,6 +48,7 @@ from lv24_seo.core.errors import (
     SeoError,
 )
 from lv24_seo.core.logging import configure_logging_from_env
+from lv24_seo.mcp.job_runner import ManagedJobRunner
 from lv24_seo.mcp.registry import TOOLS, ToolSpec, tool_annotations, tools_as_json
 from lv24_seo.mcp.tools import TOOL_BUILDERS, ToolState, compact_json, envelope_result
 from lv24_seo.services import SeoService
@@ -59,6 +60,7 @@ logger = logging.getLogger(__name__)
 #: Workspaces opened by :func:`create_server` (shared CLI/MCP history); closed by
 #: :func:`serve` on shutdown or explicitly via :func:`close_workspaces`.
 _OPEN_WORKSPACES: list[Any] = []
+_OPEN_JOB_RUNNERS: list[ManagedJobRunner] = []
 
 SERVER_NAME = "lv24-seo"
 TRANSPORT_STDIO = "stdio"
@@ -78,7 +80,10 @@ _INSTRUCTIONS = (
     "Every response is a JSON envelope: check `ok`, "
     "`meta.truncated`, `meta.data_age_days` and `warnings` before drawing conclusions. "
     "The two write tools are disabled unless the caller explicitly passes `allow_write=true`. "
-    "CLI runs and MCP sessions share one SQLite history when the workspace is initialised "
+    "For managed crawls use seo_job_start, seo_job_run, seo_job_status, seo_job_list and "
+    "seo_job_cancel; acceptance is not completion. Queue/cancel need allow_local_write=true; "
+    "run needs allow_network=true. CLI runs and MCP sessions share one SQLite history "
+    "when the workspace is initialised "
     "(`lv24-seo init`); without it, snapshots are not saved."
 )
 _MAX_PORT = 65_535
@@ -307,7 +312,7 @@ def _register_resources(
         "seo://docs/tools",
         name="docs_tools",
         title="Tool reference",
-        description="Generated JSON reference for the twelve MCP tools (registry source of truth).",
+        description="Generated JSON reference for all MCP tools.",
         mime_type="application/json",
     )(read_tools)
 
@@ -427,22 +432,30 @@ def create_server(
         if crawl_workspace is None:
             crawl_workspace = _crawl_workspace_factory(config)
 
+    job_runner = None
     try:
+        if workspace is not None and workspace.store is not None and config is not None:
+            job_runner = ManagedJobRunner(config)
         timezone = getattr(service, "timezone", None)
         state = ToolState(
             service=service,
             timezone=timezone if isinstance(timezone, str) and timezone else "Europe/Minsk",
             ledger=None if workspace is None else workspace.store,
             crawl_workspace=crawl_workspace,
+            job_runner=job_runner,
         )
         server = _SERVER_CLASS(name=SERVER_NAME, instructions=_INSTRUCTIONS)
         _register_tools(server, state)
         _register_resources(server, state, config)
         _register_prompts(server)
     except BaseException:
+        if job_runner is not None:
+            job_runner.close()
         if workspace is not None:
             workspace.close()
         raise
+    if job_runner is not None:
+        _OPEN_JOB_RUNNERS.append(job_runner)
     if workspace is not None:
         _OPEN_WORKSPACES.append(workspace)
     logger.debug("MCP server assembled with %s (%s)", _SERVER_FLAVOR, SERVER_NAME)
@@ -451,6 +464,8 @@ def create_server(
 
 def close_workspaces() -> None:
     """Close every store opened by :func:`create_server` (idempotent)."""
+    while _OPEN_JOB_RUNNERS:
+        _OPEN_JOB_RUNNERS.pop().close()
     while _OPEN_WORKSPACES:
         workspace = _OPEN_WORKSPACES.pop()
         try:

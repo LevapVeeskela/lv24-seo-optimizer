@@ -2,10 +2,10 @@
 
 Design rules:
 
-* **13 tools, not 50.** Agents pick better from a small, opinionated surface; the API shape stays
+* **18 tools, not 50.** Agents pick better from a small, opinionated surface; the API shape stays
   behind the adapter.
 * Names `{source}_{verb}_{object}` for primitives, `seo_{task}` for composed workflows.
-* Read-only by default. Three tools persist local state (crawl/weekly snapshots and indexing
+* Read-only by default. Six tools persist local state (managed job queue/launch/cancel, crawl/weekly snapshots and indexing
   events) and carry `readOnlyHint: false` with `writes_local_state: true`; gated write tools carry
   `destructiveHint: true`, require `allow_write=true` and a confirm token from a dry run, and use the
   same idempotency ledger as the CLI.
@@ -232,7 +232,7 @@ Exactly three resources — there is no `seo://property/{id}/baseline`.
 | `indexing_triage` | triage only, output as a fix plan |
 | `content_opportunities` | opportunities → prioritised backlog |
 
-Total: 13 tools, 3 resources, 3 prompts. `schemas/tools.json` is generated from
+Total: 18 tools, 3 resources, 3 prompts. `schemas/tools.json` is generated from
 `lv24_seo/mcp/registry.py` - never edit it by hand. The 0.15.4 release adds no MCP tool: the
 surface stays at 12. Bing URL submission, quota, sitemap-feed and crawl-issue views are
 CLI/desktop-only; `seo_sitemap_submit` still submits a sitemap, not a URL batch. The 0.9.0 release
@@ -282,3 +282,32 @@ Codes: `AUTH_REQUIRED`, `AUTH_INVALID`, `PROPERTY_NOT_FOUND`, `QUOTA_EXCEEDED`, 
 ```
 
 Registry metadata lives in `server.json` (`io.github.LevapVeeskela/lv24-seo`).
+
+## Managed crawl jobs (additive MCP interface)
+
+The initialized server-owned workspace exposes five tools sharing the CLI job
+ledger. Embedded services without an owned workspace return an unavailable
+envelope, not a simulated job.
+
+- seo_job_start(start_url, max_urls, allow_local_write=true): persist a
+  queued identity, deduplicate active requests, no network acquisition.
+- seo_job_run(job_id, start_url, max_urls, allow_network=true): explicitly
+  launch the exact queued request on a single server-owned worker.
+- seo_job_status(job_id) and seo_job_list(limit, before_id): read-only
+  current ledger snapshots without migration or network acquisition.
+- seo_job_cancel(job_id, allow_local_write=true): request cooperative stop.
+
+The runner snapshots the server configuration and absolute workspace path.
+At most one managed execution is accepted per server; additional launches
+are refused while the worker is active. This is not a global concurrency
+limit on other processes or the legacy synchronous crawler. Launch returns
+accepted, not proof of claim, network acquisition or completion. The worker
+atomically claims the exact digest and opens its own stores. An external
+claim race can leave the acceptance unexecuted; poll the durable state.
+Unexpected failures never trigger automatic retries or lease takeover.
+On orderly server shutdown the worker observes a stop event, requests
+cancellation only under its verified claim, and is joined before stores
+close. A blocking acquisition can delay shutdown; no hard cancellation SLA.
+Process loss can still leave a held claim. Queue/cancel consent is local
+only; no provider mutation is authorized. Old seo_crawl_site stays available
+with its existing timeout semantics. Use the managed interface for new work.
