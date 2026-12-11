@@ -1,0 +1,161 @@
+"""Fixed CPU embedding/ANN diagnostic on the newly frozen local corpus."""
+import hashlib,json,math,os,pathlib,socket,statistics,subprocess,sys,tempfile,time,uuid
+import httpx
+from lv24_seo.analysis.ann import SignSketchIndex
+from lv24_seo.analysis.retrieval import _encode_inputs
+
+def digest(path):
+    with path.open("rb") as f:return hashlib.file_digest(f,"sha256").hexdigest()
+def free_port(port):
+    with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as s:
+        if hasattr(socket,"SO_EXCLUSIVEADDRUSE"):s.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
+        s.bind(("127.0.0.1",port))
+def metrics(rank,gold):
+    pos=rank.index(gold)+1 if gold in rank else 0
+    return {"recall":float(pos>0),"mrr":1/pos if pos else 0,"ndcg":1/math.log2(pos+1) if pos else 0}
+if sys.flags.optimize:raise RuntimeError('assertions required')
+protocol,corpus,exe,model,out=map(pathlib.Path,sys.argv[1:])
+p=json.loads(protocol.read_bytes());spec=p["model"];q=p["ranking"]
+manifest=corpus/"manifest.json";m=json.loads(manifest.read_bytes());prov=json.loads((corpus/"provenance.json").read_bytes())
+assert digest(protocol)==prov["protocol_sha256"] and digest(manifest)==prov["manifest_sha256"]
+assert digest(model)==spec["sha256"]
+assert digest(exe)=="3827a6b634a88073dc63b97edf6e0dc575d33ecf58268803ece0ed23216095fa"
+docs,queries=m["documents"],m["queries"];n=len(docs)
+assert p["selection"]["min_documents"]<=n<=p["selection"]["max_documents"] and n==len(queries)
+assert len({x["id"] for x in docs+queries})==2*n
+assert all(len(x["relevance"])==1 and next(iter(x["relevance"])) in {d["id"] for d in docs} for x in queries)
+# New directory: never treat the interrupted uncheckpointed run as usable.
+out.mkdir(exist_ok=True)
+inputs=[x["text"] for x in docs+queries]
+identity={"protocol":digest(protocol),"manifest":digest(manifest),"model":digest(model),
+    "runtime":digest(exe),"encoder":digest(pathlib.Path(sys.modules[_encode_inputs.__module__].__file__)),
+    "ann":digest(pathlib.Path(sys.modules[SignSketchIndex.__module__].__file__)),
+    "reproducer":digest(pathlib.Path(__file__))}
+def canonical(v):
+    return json.dumps(v,sort_keys=True,separators=(",",":"),allow_nan=False).encode()
+def atomic_write(path,blob):
+    fd,tmp=tempfile.mkstemp(dir=out,prefix=".stage-")
+    try:
+        with os.fdopen(fd,"wb") as f:
+            f.write(blob);f.flush();os.fsync(f.fileno())
+        os.link(tmp,path)  # atomic no-overwrite; failed writes are not committed
+    finally:
+        pathlib.Path(tmp).unlink(missing_ok=True)
+def publish(path,payload):
+    raw=canonical(payload)
+    atomic_write(path,canonical({"sha256":hashlib.sha256(raw).hexdigest(),"payload":payload}))
+def read(path):
+    if path.stat().st_size>2_000_000:raise RuntimeError("oversized checkpoint")
+    raw=path.read_bytes()
+    v=json.loads(raw)
+    assert raw==canonical(v) and set(v)=={"sha256","payload"} and hashlib.sha256(canonical(v["payload"])).hexdigest()==v["sha256"]
+    return v["payload"]
+header=out/"identity.json"
+if not header.exists():publish(header,identity)
+assert read(header)==identity,"checkpoint identity mismatch"
+def batch_path(i):return out/f"batch-{i:04d}.json"
+def validate_batch(v,i):
+    assert set(v)=={"start","inputs_sha256","vectors","requests","seconds"}
+    assert v["start"]==i and v["inputs_sha256"]==hashlib.sha256(canonical(inputs[i:i+spec["batch"]])).hexdigest()
+    assert type(v["requests"]) is int and v["requests"]==1
+    assert type(v["seconds"]) in (float,int) and math.isfinite(v["seconds"]) and v["seconds"]>=0
+    assert len(v["vectors"])==len(inputs[i:i+spec["batch"]])
+    for row in v["vectors"]:
+        assert len(row)==spec["dimensions"] and all(type(x) in (int,float) and math.isfinite(x) for x in row)
+        assert abs(sum(x*x for x in row)-1)<1e-6
+    return v
+
+port=spec["port"];alias="w4-seo-ann-cpu";url=f"http://127.0.0.1:{port}/health"
+args=[str(exe),"-m",str(model),"--host","127.0.0.1","--port",str(port),"--alias",alias,"-c",str(spec["context"]),"-np","1","-t",str(spec["threads"]),"--device","none","-ngl","0","--embedding","--pooling",spec["pooling"]]
+vectors=[];requests=0;embedding_seconds=0.0
+for i in range(0,len(inputs),spec["batch"]):
+    f=batch_path(i)
+    if not f.exists():break
+    v=validate_batch(read(f),i)
+    vectors.extend(v["vectors"]);requests+=v["requests"];embedding_seconds+=v["seconds"]
+assert len(list(out.glob("batch-*.json")))==len(vectors)//spec["batch"],"noncontiguous batch inventory"
+# Each invocation is bounded, and all completed batches are durable.
+wall_deadline=time.monotonic()+240
+if len(vectors)<len(inputs):
+    free_port(port)
+    with (out/f"server-{uuid.uuid4().hex}.log").open("xb") as log:
+        proc=subprocess.Popen(args,stdout=log,stderr=log,cwd=exe.parent)
+        try:
+            with httpx.Client(trust_env=False,timeout=2) as client:
+                deadline=time.monotonic()+90
+                while True:
+                    if proc.poll() is not None or time.monotonic()>deadline:raise RuntimeError("embedding server startup failed")
+                    try:
+                        if client.get(url).status_code==200:break
+                    except httpx.HTTPError:pass
+                    time.sleep(.25)
+            for i in range(len(vectors),min(len(inputs),len(vectors)+128),spec["batch"]):
+                if time.monotonic()>wall_deadline:break
+                t=time.perf_counter()
+                batch,count,dim=_encode_inputs(inputs[i:i+spec["batch"]],alias,port)
+                assert dim==spec["dimensions"]
+                v=validate_batch({"start":i,"inputs_sha256":hashlib.sha256(canonical(inputs[i:i+spec["batch"]])).hexdigest(),
+                    "vectors":batch,"requests":count,"seconds":time.perf_counter()-t},i)
+                publish(batch_path(i),v)
+                vectors.extend(batch);requests+=count;embedding_seconds+=v["seconds"]
+                print("checkpointed",len(vectors),"/",len(inputs),flush=True)
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+                try:proc.wait(5)
+                except subprocess.TimeoutExpired:proc.kill();proc.wait(5)
+    free_port(port)
+if len(vectors)!=len(inputs):
+    print("PARTIAL_EMBEDDING",len(vectors),flush=True);sys.exit(0)
+wall_deadline=time.monotonic()+240
+rows=[(d["id"],v) for d,v in zip(docs,vectors[:n],strict=True)]
+start=time.perf_counter();index=SignSketchIndex(rows);build=time.perf_counter()-start
+budgets=sorted({b for b in q["candidates"] if b<=n}|{n})
+records=[]
+def rank_path(j):return out/f"rank-{j:04d}.json"
+def check_rank(group,j):
+    query=queries[j];gold=next(iter(query["relevance"]))
+    assert len(group)==len(budgets)
+    valid_ids={d["id"] for d in docs}
+    for budget,r in zip(budgets,group,strict=True):
+        assert r["query_id"]==query["id"] and r["gold"]==gold and r["budget"]==budget
+        assert r["cohort"]==("initial" if j<192 else "new")
+        for key in ("exact","ann"):
+            assert len(r[key])==q["k"] and len(set(r[key]))==q["k"] and set(r[key])<=valid_ids
+            assert r[key+"_metrics"]==metrics(r[key],gold)
+            assert type(r[key+"_seconds"]) in (int,float) and math.isfinite(r[key+"_seconds"]) and r[key+"_seconds"]>=0
+        assert r["exact"]==group[0]["exact"]
+        assert r["overlap"]==len(set(r["ann"])&set(r["exact"]))/q["k"]
+        if budget==n:assert r["ann"]==r["exact"]
+    return group
+ranked=0
+for j in range(n):
+    f=rank_path(j)
+    if not f.exists():break
+    records.extend(check_rank(read(f),j));ranked+=1
+assert len(list(out.glob("rank-*.json")))==ranked,"noncontiguous ranking inventory"
+for j in range(ranked,min(n,ranked+128)):
+    query=queries[j];v=vectors[n+j];group=[]
+    if time.monotonic()>wall_deadline:break
+    gold=next(iter(query["relevance"]))
+    start=time.perf_counter()
+    exact=[ident for ident,_ in sorted(rows,key=lambda row:(-sum(a*b for a,b in zip(v,row[1],strict=True)),row[0]))][:q["k"]]
+    exact_seconds=time.perf_counter()-start
+    for budget in budgets:
+        start=time.perf_counter();rank=index.rank(v,budget)[:q["k"]];seconds=time.perf_counter()-start
+        if budget==n:assert rank==exact
+        group.append({"cohort":"initial" if j<192 else "new","query_id":query["id"],"gold":gold,"budget":budget,"exact":exact,"ann":rank,"exact_metrics":metrics(exact,gold),"ann_metrics":metrics(rank,gold),"overlap":len(set(rank)&set(exact))/q["k"],"exact_seconds":exact_seconds,"ann_seconds":seconds})
+    publish(rank_path(j),check_rank(group,j))
+    records.extend(group);ranked+=1
+if ranked!=n:
+    print("PARTIAL_RANKING",ranked,flush=True);sys.exit(0)
+summary=[]
+for cohort in ("all","initial","new"):
+    for budget in budgets:
+        rs=[r for r in records if r["budget"]==budget and (cohort=="all" or r["cohort"]==cohort)]
+        summary.append({"cohort":cohort,"queries":len(rs),"budget":budget,"exact":{k:statistics.mean(r["exact_metrics"][k] for r in rs) for k in ("recall","mrr","ndcg")},"ann":{k:statistics.mean(r["ann_metrics"][k] for r in rs) for k in ("recall","mrr","ndcg")},"mean_overlap":statistics.mean(r["overlap"] for r in rs),"min_overlap":min(r["overlap"] for r in rs),"median_exact_seconds":statistics.median(r["exact_seconds"] for r in rs),"median_ann_seconds":statistics.median(r["ann_seconds"] for r in rs)})
+assert digest(manifest)==prov["manifest_sha256"]
+result={"profile":p["profile"],"source_commit":p["source_commit"],"protocol_sha256":digest(protocol),"manifest_sha256":digest(manifest),"model_sha256":digest(model),"runtime_sha256":digest(exe),"documents":n,"queries":n,"requests":requests,"dimensions":spec["dimensions"],"embedding_seconds":embedding_seconds,"checkpoint_identity":identity,"build_seconds":build,"summary":summary,"records":records,"limits":p["limits"],"promotion_authorized":False}
+result_file=out/"result.json"
+atomic_write(result_file,(json.dumps(result,indent=2,sort_keys=True,allow_nan=False)+"\n").encode())
+print(json.dumps({k:v for k,v in result.items() if k!="records"},indent=2),flush=True)

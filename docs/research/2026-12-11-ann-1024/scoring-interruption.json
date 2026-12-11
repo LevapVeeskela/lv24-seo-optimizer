@@ -1,0 +1,11 @@
+{
+  "source_commit": "00b966359ee19f3999f59a1d9d6bb79dfaf42ba2",
+  "status": "interrupted_unrecoverable",
+  "server_log_sha256": "1d7c59c2574e869d90a27360d7ff623dcbe1a5899a67a4fefa1d544a6dbab488",
+  "server_log_bytes": 174842,
+  "result_present": false,
+  "process_session_available": false,
+  "reason": "local process session unavailable; no persisted vectors or final metrics; termination cause unverified",
+  "checkpointed_vectors": 0,
+  "promotion_authorized": false
+}
