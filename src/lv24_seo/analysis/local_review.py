@@ -38,6 +38,39 @@ _CLOUD = {
 }
 
 
+@dataclass(slots=True)
+class ReviewAttempts:
+    # Started means submission to the HTTP client, not provider delivery or billing.
+    started: int = 0
+    cloud_started: int = 0
+    validated: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+
+    def start(self, provider: str) -> None:
+        self.started += 1
+        self.cloud_started += int(provider != "local")
+
+    def record_validated(self, usage: dict[str, int]) -> None:
+        self.validated += 1
+        self.prompt_tokens += usage["prompt_tokens"]
+        self.completion_tokens += usage["completion_tokens"]
+
+    def failure_detail(self) -> dict[str, Any]:
+        return {
+            "model_http_attempts_started": self.started,
+            "cloud_http_attempts_started": self.cloud_started,
+            "validated_model_responses": self.validated,
+            "cloud_billing_possible": self.cloud_started > 0,
+            "all_started_responses_validated": self.started == self.validated,
+            "validated_reported_usage": {
+                "prompt_tokens": self.prompt_tokens,
+                "completion_tokens": self.completion_tokens,
+                "total_tokens": self.prompt_tokens + self.completion_tokens,
+            },
+        }
+
+
 @dataclass(frozen=True, slots=True)
 class ReviewAdapter:
     provider: str
@@ -93,6 +126,7 @@ def _select(
     allow_cloud: bool = False,
     context: list[dict[str, Any]] | None = None,
     role: str = "planner",
+    attempts: ReviewAttempts | None = None,
 ) -> tuple[list[int], dict[str, int]]:
     endpoint, headers = ReviewAdapter(provider, model, port).connection(allow_cloud=allow_cloud)
     # No URLs, site text, opaque evidence IDs, user-provided prompt or tool definitions.
@@ -156,20 +190,20 @@ def _select(
         raise _invalid("local model request exceeds byte budget")
     deadline = time.monotonic() + DEADLINE_SECONDS
     try:
-        with (
-            _client() as client,
-            client.stream("POST", endpoint, json=request, headers=headers) as response,
-        ):
-            if (
-                response.status_code != 200
-                or response.headers.get("content-encoding", "identity").lower() != "identity"
-            ):
-                raise ValueError("response status or encoding")
-            raw = bytearray()
-            for chunk in response.iter_raw(chunk_size=4096):
-                if len(raw) + len(chunk) > MAX_RESPONSE_BYTES or time.monotonic() >= deadline:
-                    raise ValueError("response budget")
-                raw.extend(chunk)
+        with _client() as client:
+            if attempts is not None:
+                attempts.start(provider)
+            with client.stream("POST", endpoint, json=request, headers=headers) as response:
+                if (
+                    response.status_code != 200
+                    or response.headers.get("content-encoding", "identity").lower() != "identity"
+                ):
+                    raise ValueError("response status or encoding")
+                raw = bytearray()
+                for chunk in response.iter_raw(chunk_size=4096):
+                    if len(raw) + len(chunk) > MAX_RESPONSE_BYTES or time.monotonic() >= deadline:
+                        raise ValueError("response budget")
+                    raw.extend(chunk)
         if time.monotonic() >= deadline:
             raise ValueError("deadline")
         result = json.loads(raw, object_pairs_hook=_unique_pairs)
@@ -216,6 +250,8 @@ def _select(
             or counts["total_tokens"] != counts["prompt_tokens"] + counts["completion_tokens"]
         ):
             raise ValueError("reported token budget")
+        if attempts is not None:
+            attempts.record_validated(counts)
         return ids, counts
     except (
         httpx.HTTPError,
