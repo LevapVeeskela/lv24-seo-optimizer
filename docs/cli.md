@@ -1272,6 +1272,22 @@ inserted, retried or executed; coverage is a policy guard, not independent SEO
 quality or a guarantee of correctness. Legacy typed and narrow profiles are
 unchanged. See the retained negative real CPU selector matrix.
 
+### Agent review failure accounting
+
+After snapshot and candidate preflight, typed failures in agent-review include
+error.detail.review_attempts. It contains the number of HTTP client submissions
+started (total and cloud), validated model responses, and validated reported
+prompt/completion/total tokens. A missing credential discovered in the all-agent
+preflight yields zero attempts. A failure after a model response or a stale
+catalogue preserves the already observed accounting without returning a proposal.
+cloud_billing_possible means that a cloud submission was started, not that
+delivery, billing or the amount charged was verified. Even when
+all_started_responses_validated is true, provider-reported usage is not an invoice
+or spending cap. Early validation failures before the accounting scope and
+unexpected internal exceptions need not carry this optional object. No retry,
+fallback, partial action execution, provider response body or credential is
+included by this accounting.
+
 ### Explicit CLI replay diagnostic
 
 On a qualified Linux host with a trusted installed replay runtime:

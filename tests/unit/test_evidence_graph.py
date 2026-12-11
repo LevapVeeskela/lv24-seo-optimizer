@@ -1248,6 +1248,20 @@ def test_agent_consensus_transport_and_refusal(tmp_path, monkeypatch, provider, 
             review_agents(db, *ids, A, **args)
         assert "synthetic-" not in str(exc.value)
         assert len(calls) == (1 if mode == "stale" else 2)
+        accounting = exc.value.detail["review_attempts"]
+        assert accounting == {
+            "model_http_attempts_started": len(calls),
+            "cloud_http_attempts_started": int(provider != "local" and mode != "stale"),
+            "validated_model_responses": 1,
+            "cloud_billing_possible": provider != "local" and mode != "stale",
+            "all_started_responses_validated": mode == "stale",
+            "validated_reported_usage": {
+                "prompt_tokens": 100,
+                "completion_tokens": 10,
+                "total_tokens": 110,
+            },
+        }
+        assert "synthetic-" not in json.dumps(exc.value.to_dict())
     else:
         p = review_agents(db, *ids, A, **args)
         data = p["data"]
