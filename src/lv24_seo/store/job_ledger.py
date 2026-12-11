@@ -1,0 +1,180 @@
+"""Persistent execution identities, claims and cooperative cancellation.
+
+A lease expiry is evidence of missing heartbeats, not proof of worker death.
+Active identities remain blocked until the owning worker records its outcome.
+No network call, worker launch, or provider mutation is performed here.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import secrets
+import sqlite3
+import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from typing import Any
+
+from lv24_seo.core.errors import CONFIG_INVALID, INVALID_INPUT, SeoError
+
+_SHA = re.compile(r"[0-9a-f]{64}")
+_PUBLIC = (
+    "id",
+    "kind",
+    "request_sha256",
+    "state",
+    "created_at",
+    "updated_at",
+    "lease_until",
+    "cancel_requested_at",
+    "finished_at",
+)
+
+
+def _invalid(message: str) -> SeoError:
+    return SeoError(code=INVALID_INPUT, message=message)
+
+
+@dataclass(frozen=True, slots=True)
+class JobClaim:
+    job_id: int
+    token: str = field(repr=False)
+
+
+class JobLedger:
+    """Use a dedicated Store connection on the owning thread; no nested transaction."""
+
+    def __init__(self, conn: sqlite3.Connection, *, clock: Callable[[], float] = time.time):
+        self.conn = conn
+        self.clock = clock
+
+    def _now(self) -> int:
+        return int(self.clock())
+
+    @contextmanager
+    def _transaction(self, *, write: bool = True) -> Iterator[None]:
+        if self.conn.in_transaction:
+            raise _invalid("job ledger requires an independent transaction")
+        with self.conn:
+            self.conn.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+            if not self.conn.execute("SELECT 1 FROM schema_migrations WHERE version=14").fetchone():
+                raise SeoError(code=CONFIG_INVALID, message="execution jobs require schema 14")
+            yield
+
+    def _row(self, job_id: int) -> sqlite3.Row:
+        if type(job_id) is not int or not 0 < job_id <= 2**63 - 1:
+            raise _invalid("invalid execution job ID")
+        row = self.conn.execute("SELECT * FROM execution_jobs WHERE id=?", (job_id,)).fetchone()
+        if not isinstance(row, sqlite3.Row):
+            raise _invalid("unknown execution job")
+        return row
+
+    def _public(self, row: sqlite3.Row, now: int) -> dict[str, Any]:
+        result = {key: row[key] for key in _PUBLIC}
+        result["lease_expired"] = row["lease_until"] is not None and row["lease_until"] <= now
+        return result
+
+    def status(self, job_id: int) -> dict[str, Any]:
+        with self._transaction(write=False):
+            return self._public(self._row(job_id), self._now())
+
+    def enqueue(self, request_sha256: str) -> tuple[dict[str, Any], bool]:
+        if not isinstance(request_sha256, str) or not _SHA.fullmatch(request_sha256):
+            raise _invalid("expected exact execution request SHA-256")
+        with self._transaction():
+            now = self._now()
+            existing = self.conn.execute(
+                "SELECT * FROM execution_jobs WHERE kind='crawl' AND request_sha256=? "
+                "AND state IN ('queued','running','cancel_requested')",
+                (request_sha256,),
+            ).fetchone()
+            if existing is not None:
+                return self._public(existing, now), False
+            cursor = self.conn.execute(
+                "INSERT INTO execution_jobs(kind,request_sha256,state,created_at,updated_at) "
+                "VALUES ('crawl',?,'queued',?,?)",
+                (request_sha256, now, now),
+            )
+            assert cursor.lastrowid is not None
+            return self._public(self._row(cursor.lastrowid), now), True
+
+    @staticmethod
+    def _lease(seconds: int) -> None:
+        if type(seconds) is not int or not 1 <= seconds <= 300:
+            raise _invalid("execution lease must be 1..300 seconds")
+
+    def claim(self, job_id: int, *, lease_seconds: int = 30) -> JobClaim:
+        self._lease(lease_seconds)
+        with self._transaction():
+            row = self._row(job_id)
+            if row["state"] != "queued":
+                raise _invalid("execution job is not queued")
+            now = self._now()
+            token = secrets.token_hex(32)
+            self.conn.execute(
+                "UPDATE execution_jobs SET state='running',updated_at=?,lease_until=?,"
+                "owner_sha256=? WHERE id=?",
+                (now, now + lease_seconds, hashlib.sha256(token.encode()).hexdigest(), job_id),
+            )
+            return JobClaim(job_id, token)
+
+    def _owned(self, claim: JobClaim) -> sqlite3.Row:
+        row = self._row(claim.job_id)
+        if (
+            row["state"] not in ("running", "cancel_requested")
+            or not isinstance(claim.token, str)
+            or not _SHA.fullmatch(claim.token)
+            or not secrets.compare_digest(
+                row["owner_sha256"], hashlib.sha256(claim.token.encode()).hexdigest()
+            )
+        ):
+            raise _invalid("execution job ownership mismatch")
+        return row
+
+    def heartbeat(self, claim: JobClaim, *, lease_seconds: int = 30) -> dict[str, Any]:
+        self._lease(lease_seconds)
+        with self._transaction():
+            row = self._owned(claim)
+            now = self._now()
+            if row["lease_until"] <= now:
+                raise _invalid("execution lease expired; no automatic takeover")
+            self.conn.execute(
+                "UPDATE execution_jobs SET updated_at=?,lease_until=? WHERE id=?",
+                (now, now + lease_seconds, claim.job_id),
+            )
+            return self._public(self._row(claim.job_id), now)
+
+    def cancel(self, job_id: int) -> dict[str, Any]:
+        with self._transaction():
+            row = self._row(job_id)
+            now = self._now()
+            if row["state"] == "queued":
+                self.conn.execute(
+                    "UPDATE execution_jobs SET state='cancelled',updated_at=?,"
+                    "cancel_requested_at=?,finished_at=? WHERE id=?",
+                    (now, now, now, job_id),
+                )
+            elif row["state"] == "running":
+                self.conn.execute(
+                    "UPDATE execution_jobs SET state='cancel_requested',updated_at=?,"
+                    "cancel_requested_at=? WHERE id=?",
+                    (now, now, job_id),
+                )
+            return self._public(self._row(job_id), now)
+
+    def finish(self, claim: JobClaim, *, outcome: str) -> dict[str, Any]:
+        if outcome not in ("succeeded", "failed", "cancelled"):
+            raise _invalid("invalid execution outcome")
+        with self._transaction():
+            row = self._owned(claim)
+            if outcome == "cancelled" and row["state"] != "cancel_requested":
+                raise _invalid("cancelled outcome requires an explicit stop request")
+            now = self._now()
+            self.conn.execute(
+                "UPDATE execution_jobs SET state=?,updated_at=?,finished_at=?,"
+                "lease_until=NULL,owner_sha256=NULL WHERE id=?",
+                (outcome, now, now, claim.job_id),
+            )
+            return self._public(self._row(claim.job_id), now)
