@@ -1,0 +1,82 @@
+name: Linux exact-wheel candidate qualification
+
+# Qualification only, no signing secrets or publishing.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/linux-candidate.yml'
+      - 'scripts/qualify-linux-candidate.sh'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: linux-candidate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    env:
+      BACKEND_SHA: dae046960d1e3582f613a9f3b901c6cf64c5b330
+      DESKTOP_SHA: 2e1852bedf837377b0ff33661b1b05d4a054bfb3
+      QUALIFIED_RUN: "48761023492"
+      TARGET: x86_64-unknown-linux-gnu
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Confirm exact successful release dry run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run view "$QUALIFIED_RUN" --json headSha,status,conclusion > run.json
+          python3 -c 'import json,os; r=json.load(open("run.json")); assert r=={"headSha":os.environ["BACKEND_SHA"],"status":"completed","conclusion":"success"}'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          run-id: ${{ env.QUALIFIED_RUN }}
+          github-token: ${{ github.token }}
+          name: dist
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          run-id: ${{ env.QUALIFIED_RUN }}
+          github-token: ${{ github.token }}
+          name: qualified-release
+          path: qualified-release
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: LevapVeeskela/lv24-seo-optimizer-desktop
+          ref: ${{ env.DESKTOP_SHA }}
+          path: desktop
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          enable-cache: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.95.0"
+          targets: x86_64-unknown-linux-gnu
+      - name: Install Linux package and runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl wget file libssl-dev libxdo-dev \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
+            libfuse2 patchelf rpm cpio bubblewrap xvfb xauth xdotool dbus-x11
+      - name: Build exact-wheel packages and launch extracted desktop
+        run: bash scripts/qualify-linux-candidate.sh
+      - name: Retain evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: linux-exact-wheel-runtime
+          path: evidence/
+          retention-days: 7
+          if-no-files-found: warn

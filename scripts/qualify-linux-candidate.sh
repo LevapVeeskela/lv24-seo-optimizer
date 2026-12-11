@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# Exact-wheel package qualification only, without install or publishing.
+set -euo pipefail
+umask 077
+test "${GITHUB_ACTIONS:-}" = true
+test "${RUNNER_ENVIRONMENT:-}" = github-hosted
+test "${RUNNER_OS:-}" = Linux
+test "$TARGET" = x86_64-unknown-linux-gnu
+test "$(git -C desktop rev-parse HEAD)" = "$DESKTOP_SHA"
+unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+export LV24_SEO_ALLOW_FILE_SECRETS=0 PYTHONUTF8=1
+root=$(mktemp -d "$RUNNER_TEMP/lv24-linux-qual.XXXXXX")
+mkdir -p evidence
+evidence="$PWD/evidence"
+wheel="$PWD/dist/lv24_seo-0.18.0-py3-none-any.whl"
+report="$PWD/qualified-release/qualification.json"
+digest=$(python3 - "$wheel" "$report" "$BACKEND_SHA" <<'PY'
+import hashlib,json,sys
+from pathlib import Path
+w,p=map(Path,sys.argv[1:3])
+r=json.loads(p.read_text())
+assert r["source_commit"]==sys.argv[3] and r["version"]=="0.18.0" and r["published"] is False
+assert w.is_file() and not w.is_symlink()
+entry=r["artifacts"][w.name]
+h=hashlib.sha256(w.read_bytes()).hexdigest()
+assert h==entry["sha256"] and w.stat().st_size==entry["size"]
+print(h)
+PY
+)
+cp "$report" "$evidence/qualification.json"
+cd desktop
+npm ci
+uv python install 3.12
+uv run --no-project --python 3.12 python scripts/build-sidecar.py --engine-version 0.18.0 --engine-wheel "$wheel" --wheel-sha256 "$digest" --target "$TARGET" --out "$root/sidecar"
+cp "$root/sidecar/build-info.json" "$evidence/build-info.json"
+engine_digest=$(python3 - "$root/sidecar/build-info.json" "$digest" <<'PY'
+import json,sys
+r=json.load(open(sys.argv[1]))
+assert r["qualificationOnly"] is True and r["engineWheelSha256"]==sys.argv[2]
+print(r["sha256"])
+PY
+)
+mkdir -p src-tauri/engine
+test ! -e src-tauri/engine/lv24-seo
+cp -R "$root/sidecar/lv24-seo" src-tauri/engine/lv24-seo
+printf '%s\n' '{"bundle":{"createUpdaterArtifacts":false}}' > "$root/tauri.json"
+npm run tauri build -- --target "$TARGET" --bundles appimage,deb,rpm --config "$root/tauri.json" -- --locked
+git diff --exit-code -- package-lock.json src-tauri/Cargo.lock src-tauri/tauri.conf.json
+bundle="$PWD/src-tauri/target/$TARGET/release/bundle"
+printf 'source=%s\ndesktop=%s\ntarget=%s\nwheel_sha256=%s\n' "$BACKEND_SHA" "$DESKTOP_SHA" "$TARGET" "$digest" > "$evidence/runtime.txt"
+for kind in deb rpm appimage; do
+  case "$kind" in
+    deb) pattern='*.deb';;
+    rpm) pattern='*.rpm';;
+    appimage) pattern='*.AppImage';;
+  esac
+  mapfile -d '' packages < <(find "$bundle/$kind" -maxdepth 1 -type f -name "$pattern" -print0)
+  test "${#packages[@]}" -eq 1
+  package="${packages[0]}"
+  sha256sum "$package" > "$evidence/$kind.sha256"
+  extracted="$root/extracted-$kind"
+  mkdir "$extracted"
+  case "$kind" in
+    deb) dpkg-deb -x "$package" "$extracted";;
+    rpm) (cd "$extracted"; rpm2cpio "$package" | cpio -idm --quiet --no-absolute-filenames);;
+    appimage)
+      (cd "$extracted"; "$package" --appimage-extract > "$evidence/appimage-extract.log")
+      extracted="$extracted/squashfs-root";;
+  esac
+  mapfile -d '' engines < <(find "$extracted" -type f -path '*/engine/lv24-seo/lv24-seo' -print0)
+  mapfile -d '' shells < <(find "$extracted" -type f -path '*/bin/lv24-seo-desktop' -print0)
+  test "${#engines[@]}" -eq 1
+  test "${#shells[@]}" -eq 1
+  embedded="${engines[0]}"
+  shell="${shells[0]}"
+  test "$(sha256sum "$embedded" | cut -d' ' -f1)" = "$engine_digest"
+  sha256sum "$embedded" "$shell" > "$evidence/$kind-extracted.sha256"
+  file "$embedded" "$shell" > "$evidence/$kind-architecture.txt"
+  test "$(grep -c 'x86-64' "$evidence/$kind-architecture.txt")" -eq 2
+  gui="$root/gui-$kind"
+  mkdir "$gui" "$gui/runtime"
+  chmod 700 "$gui/runtime"
+  shell_rel="${shell#"$extracted"/}"
+  engine_rel="${embedded#"$extracted"/}"
+  # Test packaged binaries in an isolated home, PID and network namespace.
+  # Never launch the host desktop or use credentials.
+  timeout 75s bwrap --unshare-net --unshare-pid --die-with-parent --ro-bind / / --dev /dev --proc /proc \
+    --tmpfs /tmp --tmpfs /home --ro-bind "$extracted" /tmp/qualification --bind "$gui" /tmp/qual-home \
+    --clearenv --setenv PATH /usr/bin:/bin --setenv HOME /tmp/qual-home \
+    --setenv XDG_CONFIG_HOME /tmp/qual-home/config --setenv XDG_DATA_HOME /tmp/qual-home/data \
+    --setenv XDG_CACHE_HOME /tmp/qual-home/cache --setenv XDG_RUNTIME_DIR /tmp/qual-home/runtime \
+    --setenv LV24_SEO_ALLOW_FILE_SECRETS 0 --setenv LANG C.UTF-8 --chdir /tmp/qual-home \
+    /usr/bin/dbus-run-session -- /usr/bin/xvfb-run -a /bin/bash -c '
+      set -euo pipefail
+      "/tmp/qualification/$1" version --json > /tmp/qual-home/engine.json
+      "/tmp/qualification/$2" > /tmp/qual-home/desktop.log 2>&1 &
+      pid=$!
+      trap "kill $pid 2>/dev/null || true; wait $pid 2>/dev/null || true" EXIT
+      for i in $(seq 1 30); do
+        kill -0 "$pid"
+        if xdotool search --all --onlyvisible --pid "$pid" --name "LV24 SEO Optimizer" > /tmp/qual-home/windows.txt 2>/dev/null; then
+          sleep 3
+          kill -0 "$pid"
+          exit 0
+        fi
+        sleep 1
+      done
+      exit 1
+    ' _ "$engine_rel" "$shell_rel" || {
+      cp "$gui"/*.log "$evidence/" 2>/dev/null || true
+      exit 1
+    }
+  cp "$gui/engine.json" "$evidence/$kind-engine.json"
+  cp "$gui/desktop.log" "$evidence/$kind-gui.log"
+  cp "$gui/windows.txt" "$evidence/$kind-windows.txt"
+  python3 - "$evidence/$kind-engine.json" <<'PY'
+import json,sys
+p=json.load(open(sys.argv[1]))
+assert p["ok"] is True and p["data"]["version"]=="0.18.0"
+PY
+  printf '%s: extracted engine digest, version and native window PASS\n' "$kind" >> "$evidence/runtime.txt"
+done
+printf '%s\n' 'Unsigned extracted packages; not installed, no FUSE launch or signed updater certification.' >> "$evidence/runtime.txt"
