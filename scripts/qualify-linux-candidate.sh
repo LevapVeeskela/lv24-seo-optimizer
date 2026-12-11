@@ -6,6 +6,7 @@ test "${GITHUB_ACTIONS:-}" = true
 test "${RUNNER_ENVIRONMENT:-}" = github-hosted
 test "${RUNNER_OS:-}" = Linux
 test "$TARGET" = x86_64-unknown-linux-gnu
+case "$PACKAGE_KIND" in deb|rpm|appimage) ;; *) exit 2;; esac
 test "$(git -C desktop rev-parse HEAD)" = "$DESKTOP_SHA"
 unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
 export LV24_SEO_ALLOW_FILE_SECRETS=0 PYTHONUTF8=1
@@ -45,11 +46,11 @@ test ! -e src-tauri/engine/lv24-seo
 cp -R "$root/sidecar/lv24-seo" src-tauri/engine/lv24-seo
 printf '%s\n' '{"bundle":{"createUpdaterArtifacts":false}}' > "$root/tauri.json"
 export APPIMAGE_EXTRACT_AND_RUN=1
-npm run tauri build -- --target "$TARGET" --bundles appimage,deb,rpm --config "$root/tauri.json" -- --locked
+npm run tauri build -- --verbose --target "$TARGET" --bundles "$PACKAGE_KIND" --config "$root/tauri.json" -- --locked 2>&1 | tee "$evidence/bundle.log"
 git diff --exit-code -- package-lock.json src-tauri/Cargo.lock src-tauri/tauri.conf.json
 bundle="$PWD/src-tauri/target/$TARGET/release/bundle"
 printf 'source=%s\ndesktop=%s\ntarget=%s\nwheel_sha256=%s\n' "$BACKEND_SHA" "$DESKTOP_SHA" "$TARGET" "$digest" > "$evidence/runtime.txt"
-for kind in deb rpm appimage; do
+for kind in "$PACKAGE_KIND"; do
   case "$kind" in
     deb) pattern='*.deb';;
     rpm) pattern='*.rpm';;
