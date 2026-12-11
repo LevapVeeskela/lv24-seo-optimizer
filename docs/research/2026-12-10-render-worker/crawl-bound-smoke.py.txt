@@ -1,0 +1,45 @@
+"""Real WSL Chromium bound to a synthetic persisted crawl observation."""
+import hashlib,json,pathlib,subprocess,sys,tempfile
+from datetime import UTC,datetime,timedelta
+from lv24_seo.analysis.page_policy import FindingCollector
+from lv24_seo.crawl.html import parse_html
+from lv24_seo.crawl.models import FetchResult,RuleContext
+from lv24_seo.crawl.rules.rule_canonical_mismatch import RULE as CANONICAL
+from lv24_seo.crawl.rules.rule_noindex_on_200 import RULE as NOINDEX
+from lv24_seo.store import Store
+from lv24_seo.analysis.finding_lifecycle import read_finding_run
+
+sha=lambda raw:hashlib.sha256(raw).hexdigest()
+url="https://fixture.invalid/"
+html=b'<!doctype html><html><head><title>Shell</title><link rel="canonical" href="https://fixture.invalid/"></head><body><h1>Raw</h1><script src="/app.js"></script></body></html>'
+js=b"document.title='Hydrated';document.querySelector('h1').textContent='Rendered';"
+with tempfile.TemporaryDirectory() as d:
+    p=pathlib.Path(d);db=p/"seo.sqlite3";headers={"Content-Type":"text/html; charset=utf-8"}
+    page=parse_html(url,html,status=200,final_url=url,headers=headers)
+    collector=FindingCollector(url,user_agent="test",respect_robots=True)
+    collector.capture(page,FetchResult(url,200,url,headers=headers,body=html))
+    ctx=RuleContext(pages=[page],site_url=url)
+    evidence,_=collector.finish([page],[*NOINDEX.run(ctx),*CANONICAL.run(ctx)],crawl_incomplete=False)
+    with Store(db) as store:
+        now=datetime(2026,12,11,tzinfo=UTC)
+        run=store.record_run("crawl","synthetic","ok",started_at=now,finished_at=now+timedelta(seconds=1),stats={"errors":0,"blocked":0,"truncated":False,"finding_observations":evidence})
+    validated=read_finding_run(db,run)["evidence"];assert validated["rows"][0]["snapshot_sha256"]==sha(html)
+    before=sha(db.read_bytes())
+    (p/"page.html").write_bytes(html);(p/"app.js").write_bytes(js)
+    cfg=p/"seo.toml";cfg.write_text('[storage]\ndata_dir = "."\n',encoding="utf-8")
+    m={"version":1,"root":url,"resources":[{"url":url,"kind":"document","file":"page.html","sha256":sha(html)},{"url":url+"app.js","kind":"script","file":"app.js","sha256":sha(js)}]}
+    manifest=p/"manifest.json";raw=json.dumps(m).encode();manifest.write_bytes(raw)
+    def scopes():
+        return subprocess.check_output(["systemctl","--user","list-units","--type=scope","--all","--no-legend","lv24-seo-replay-*"],text=True).strip()
+    assert not scopes()
+    args=[sys.executable,"-m","lv24_seo.cli.main","report","render-offline-replay","--manifest",str(manifest),"--manifest-sha256",sha(raw),"--runtime",sys.argv[1],"--strict","--json","--config",str(cfg),"--crawl-run",str(run),"--crawl-evidence-sha256"]
+    fail=subprocess.run(args+["0"*64],capture_output=True,text=True,timeout=45)
+    assert fail.returncode==2 and not scopes(),(fail.returncode,fail.stdout,fail.stderr)
+    ok=subprocess.run(args+[validated["sha256"]],capture_output=True,text=True,timeout=45)
+    assert ok.returncode==5,(ok.returncode,ok.stdout,ok.stderr)
+    result=json.loads(ok.stdout);data=result["data"];binding=data["crawl_binding"]
+    assert binding["root_snapshot_sha256"]==sha(html) and binding["evidence_sha256"]==validated["sha256"]
+    assert binding["root_matches_stored_observation"] and not binding["subresource_provenance_verified"]
+    assert result["meta"]["request_count"]==0 and not result["meta"]["complete"] and data["changed_signals"]==["h1","title"]
+    assert not scopes() and sha(db.read_bytes())==before
+    print(json.dumps({"crawl_binding":binding,"db_sha256":before,"db_unchanged":True,"strict_exit":5,"wrong_digest_exit":2,"changed_signals":data["changed_signals"],"parent_requests":0,"residual_scopes":0,"rendered_sha256":data["rendered"]["sha256"]},sort_keys=True))

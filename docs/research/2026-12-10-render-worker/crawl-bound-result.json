@@ -1,0 +1,20 @@
+{
+  "changed_signals": [
+    "h1",
+    "title"
+  ],
+  "crawl_binding": {
+    "crawl_run_id": 1,
+    "evidence_sha256": "a994bc53f8cdc0b7f206cdddffd6d4c4c4f5402824e05b90c7cfe6a08cc03e02",
+    "root_matches_stored_observation": true,
+    "root_snapshot_sha256": "74ccd34e839cc56119ef91b0758e0bee06a9a6f0cec4b7ace1f2d49ee12212fc",
+    "subresource_provenance_verified": false
+  },
+  "db_sha256": "02232c37a730dba87ab1110a758a0accb8d92beb3b93ca698861afceea144073",
+  "db_unchanged": true,
+  "parent_requests": 0,
+  "rendered_sha256": "e905cbadf65da587713200d3733cb8122a31082061a24d41a7841296d9297be2",
+  "residual_scopes": 0,
+  "strict_exit": 5,
+  "wrong_digest_exit": 2
+}

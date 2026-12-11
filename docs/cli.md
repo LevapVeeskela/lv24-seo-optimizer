@@ -1338,3 +1338,25 @@ availability. Successful reports always have request_count=0, request_budget=0,
 complete=false, truncated=true; strict exit 5. Ctrl+C shares the cooperative
 cancellation/verified-scope cleanup path with online replay. Native Linux
 outside qualified WSL remains unqualified.
+
+### Bind offline replay to a stored crawl observation
+
+For a crawl that explicitly recorded finding observations, add
+`--crawl-run ID --crawl-evidence-sha256 SHA --config seo.toml` to
+`report render-offline-replay`. Both identity flags are required together.
+The expected evidence digest is the finding_observations.sha256 returned by
+the original crawl. The selected run is read from the configured workspace
+in a query-only SQLite transaction with the existing closed evidence
+validator. The bundle root URL and exact HTML digest must match one stored
+snapshot; the selected evidence is revalidated after replay. A mismatch
+refuses the diagnostic, never starts another HTTP acquisition or modifies
+the crawl, findings, tasks or policies.
+
+The optional crawl_binding receipt binds only the root HTML to the selected
+local observation. Subresources remain caller-provided, not proven historical
+captures; no trusted time or search-engine rendering is established.
+The strict result remains partial (exit 5) and execution_authorized=false.
+`report.isolated_crawl_bound_replay.v1` declares the interface, not runtime
+availability. No default live crawler activation or native Windows/macOS
+browser execution. Synthetic WSL qualification and exact hashes are retained
+under docs/research/2026-12-10-render-worker.
