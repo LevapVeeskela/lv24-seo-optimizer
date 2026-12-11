@@ -1,0 +1,20 @@
+{
+  "profile": "transport_only_amendment_v1",
+  "source_commit": "67cd0b0",
+  "reason": "CPU batch exceeded production 15-second HTTP read timeout; run stopped with 16 validated durable vectors",
+  "old_http_timeout_seconds": 15,
+  "research_http_timeout_seconds": 60,
+  "connect_timeout_seconds": 3,
+  "per_encode_deadline_seconds": 120,
+  "batch_size": 8,
+  "threads": 4,
+  "checkpointed_vectors": 16,
+  "predecessor_identity_sha256": "ed979a8fbfe1538f9564c016c296b4fafd696369e0da6681d10219b20000b838",
+  "predecessor_batches": {
+    "batch-0000.json": "9b088c8137e8a5a736a4866b6cc34f550019c372e1ea4a4708e7c9fb2e3c2635",
+    "batch-0008.json": "409bc48198a02a8395cad2b44ad3ac847a354bdc3aa741dbeab38f0ff9a99659"
+  },
+  "server_log_sha256": "d39217b22fbc38cd51185d1525fbbc472aa9ce8b6a3a2f706113aac73a7538fa",
+  "changes": "Only research-process client timeout, explicit checkpoint identity migration; exact input batches, model, runtime, normalization, validators and ranking unchanged; no production modification; no scores observed",
+  "promotion_authorized": false
+}
