@@ -12,7 +12,14 @@ from lv24_seo.cli import emit, run_envelope
 from lv24_seo.core.config import load_config
 from lv24_seo.core.envelope import ok
 from lv24_seo.core.errors import WRITE_DISABLED, SeoError
-from lv24_seo.job_control import job_page, job_status, prepare_run, queue_job, request_cancel
+from lv24_seo.job_control import (
+    job_page,
+    job_status,
+    prepare_run,
+    queue_job,
+    recovery_inspection,
+    request_cancel,
+)
 from lv24_seo.job_executor import run_crawl_job
 
 job_app = typer.Typer(
@@ -105,3 +112,18 @@ def run_job(
         return run_crawl_job(config, job_id, request)
 
     _emit(action, as_json)
+
+
+@job_app.command("recover-inspect")
+def inspect_recovery(
+    job_id: Annotated[int, typer.Argument(min=1)],
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Inspect held identity and committed evidence without releasing or replaying."""
+    payload = run_envelope(lambda: recovery_inspection(load_config(config_path), job_id))
+    data = payload.get("data", {})
+    lines = (
+        [str(data.get("disposition", "")), "Replay is not authorized."] if payload.get("ok") else []
+    )
+    emit(payload, as_json=as_json, lines=lines)

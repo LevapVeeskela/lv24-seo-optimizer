@@ -3468,6 +3468,8 @@ class SeoService:
                     or outcome.robots.deferred
                 ),
             )
+        if cancellation is not None and job_claim is not None:
+            cancellation.checkpoint("persisting", len(outcome.pages), outcome.request_count)
         stored_pages, stored_issues = self._persist_crawl(
             outcome, property_id, started_at, finished_at, warnings, job_claim=job_claim
         )
@@ -3639,6 +3641,8 @@ class SeoService:
             set_cancellation = getattr(fetcher, "set_cancellation", None)
             if callable(set_cancellation):
                 set_cancellation(cancellation)
+        if cancellation is not None:
+            cancellation.checkpoint("acquiring", 0, _request_count())
         fetch_robots = getattr(fetcher, "fetch_robots", None)
         robots = (
             fetch_robots(site_url)
@@ -3763,6 +3767,8 @@ class SeoService:
             batch: dict[str, FetchResult | None] = {}
 
             while queue:
+                if cancellation is not None:
+                    cancellation.checkpoint("acquiring", len(pages), _request_count())
                 # Drain completed observations in frontier order even if a sibling
                 # encounters a terminal throttle. No new batch is started afterward.
                 if not batch:
@@ -3895,6 +3901,8 @@ class SeoService:
         if cancelled:
             truncated = True
             coverage_notes.append("crawl cancelled; completed observations only")
+        if cancellation is not None:
+            cancellation.checkpoint("analyzing", len(pages), _request_count())
         # Preserve non-default ports: graph compares normalized host/port keys.
         graph = build_graph(pages, site_host=site_url, root_url=start_url)
         issues = run_all(

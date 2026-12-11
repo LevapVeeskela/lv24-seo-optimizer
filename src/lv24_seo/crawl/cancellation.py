@@ -22,6 +22,10 @@ class CrawlCancellation:
     def cancel(self) -> None:
         self._requested = True
 
+    def checkpoint(self, phase: str, observed_pages: int, http_requests: int) -> None:
+        """Optional managed-job observation hook; ordinary crawl tokens do nothing."""
+        return None
+
     def wait(self, seconds: float) -> None:
         deadline = time.monotonic() + seconds
         while not self.requested:

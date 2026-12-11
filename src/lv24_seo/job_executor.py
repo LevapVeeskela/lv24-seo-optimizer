@@ -76,6 +76,8 @@ class LedgerCancellation(CrawlCancellation):
         self.next_poll = 0.0
         self.next_heartbeat = 0.0
         self.monitor_failed = False
+        self.last_checkpoint_phase: str | None = None
+        self.next_checkpoint = 0.0
 
     @property
     def requested(self) -> bool:
@@ -105,6 +107,20 @@ class LedgerCancellation(CrawlCancellation):
             self.monitor_failed = True
             self.cancel()
         return super().requested
+
+    def checkpoint(self, phase: str, observed_pages: int, http_requests: int) -> None:
+        now = time.monotonic()
+        if self.monitor_failed or (
+            phase == self.last_checkpoint_phase and now < self.next_checkpoint
+        ):
+            return
+        try:
+            self.ledger.record_progress(self.claim, phase, observed_pages, http_requests)
+            self.last_checkpoint_phase = phase
+            self.next_checkpoint = now + 1.0
+        except Exception:
+            self.monitor_failed = True
+            self.cancel()
 
 
 def run_crawl_job(
