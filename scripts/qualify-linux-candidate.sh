@@ -44,9 +44,13 @@ PY
 mkdir -p src-tauri/engine
 test ! -e src-tauri/engine/lv24-seo
 cp -R "$root/sidecar/lv24-seo" src-tauri/engine/lv24-seo
+# The sidecar is distributable public code, not the private qualification home.
+# AppImage rejects 0600 files / 0700 dirs in its public AppDir.
+chmod -R a+rX src-tauri/engine/lv24-seo
+test "$(sha256sum src-tauri/engine/lv24-seo/lv24-seo | cut -d ' ' -f1)" = "$engine_digest"
 printf '%s\n' '{"bundle":{"createUpdaterArtifacts":false}}' > "$root/tauri.json"
 export APPIMAGE_EXTRACT_AND_RUN=1
-npm run tauri build -- --verbose --target "$TARGET" --bundles "$PACKAGE_KIND" --config "$root/tauri.json" -- --locked 2>&1 | tee "$evidence/bundle.log"
+(umask 022; npm run tauri build -- --verbose --target "$TARGET" --bundles "$PACKAGE_KIND" --config "$root/tauri.json" -- --locked) 2>&1 | tee "$evidence/bundle.log"
 git diff --exit-code -- package-lock.json src-tauri/Cargo.lock src-tauri/tauri.conf.json
 bundle="$PWD/src-tauri/target/$TARGET/release/bundle"
 printf 'source=%s\ndesktop=%s\ntarget=%s\nwheel_sha256=%s\n' "$BACKEND_SHA" "$DESKTOP_SHA" "$TARGET" "$digest" > "$evidence/runtime.txt"
@@ -64,15 +68,20 @@ for kind in "$PACKAGE_KIND"; do
   mkdir "$extracted"
   case "$kind" in
     deb) dpkg-deb -x "$package" "$extracted";;
-    rpm) (cd "$extracted"; rpm2cpio "$package" | cpio -idm --quiet --no-absolute-filenames);;
+    rpm)
+      rpm -qpl "$package" > "$evidence/rpm-package-files.txt"
+      (cd "$extracted"; rpm2cpio "$package" | cpio -idm --quiet --no-absolute-filenames);;
     appimage)
       (cd "$extracted"; "$package" --appimage-extract > "$evidence/appimage-extract.log")
       extracted="$extracted/squashfs-root";;
   esac
+  find "$extracted" -printf "%y %m %P\n" | LC_ALL=C sort > "$evidence/$kind-extracted-inventory.txt"
   mapfile -d '' engines < <(find "$extracted" -type f -path '*/engine/lv24-seo/lv24-seo' -print0)
   mapfile -d '' shells < <(find "$extracted" -type f -path '*/bin/lv24-seo-desktop' -print0)
-  test "${#engines[@]}" -eq 1
-  test "${#shells[@]}" -eq 1
+  if [[ "${#engines[@]}" -ne 1 || "${#shells[@]}" -ne 1 ]]; then
+    printf 'Unexpected package inventory: engines=%s shells=%s\n' "${#engines[@]}" "${#shells[@]}" >&2
+    exit 1
+  fi
   embedded="${engines[0]}"
   shell="${shells[0]}"
   test "$(sha256sum "$embedded" | cut -d' ' -f1)" = "$engine_digest"
