@@ -70,7 +70,9 @@ for kind in "$PACKAGE_KIND"; do
     deb) dpkg-deb -x "$package" "$extracted";;
     rpm)
       rpm -qpl "$package" > "$evidence/rpm-package-files.txt"
-      (cd "$extracted"; rpm2cpio "$package" | cpio -idm --quiet --no-absolute-filenames);;
+      # Separate decompression and extraction; preserve the exact failing command.
+      rpm2cpio "$package" > "$root/payload.cpio" 2> "$evidence/rpm2cpio.log"
+      (cd "$extracted"; cpio -idm --no-absolute-filenames < "$root/payload.cpio"         > "$evidence/rpm-extract.log" 2>&1);;
     appimage)
       (cd "$extracted"; "$package" --appimage-extract > "$evidence/appimage-extract.log")
       extracted="$extracted/squashfs-root";;
@@ -84,8 +86,13 @@ for kind in "$PACKAGE_KIND"; do
   fi
   embedded="${engines[0]}"
   shell="${shells[0]}"
-  test "$(sha256sum "$embedded" | cut -d' ' -f1)" = "$engine_digest"
   sha256sum "$embedded" "$shell" > "$evidence/$kind-extracted.sha256"
+  actual_engine_digest=$(sha256sum "$embedded" | cut -d' ' -f1)
+  printf 'expected_engine_sha256=%s\nactual_engine_sha256=%s\n'     "$engine_digest" "$actual_engine_digest" >> "$evidence/runtime.txt"
+  if [[ "$actual_engine_digest" != "$engine_digest" ]]; then
+    echo 'Packaged engine bytes differ from exact qualified sidecar; refusing runtime gate.' >&2
+    exit 1
+  fi
   file "$embedded" "$shell" > "$evidence/$kind-architecture.txt"
   test "$(grep -c 'x86-64' "$evidence/$kind-architecture.txt")" -eq 2
   gui="$root/gui-$kind"
