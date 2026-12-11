@@ -44,6 +44,7 @@ mkdir -p src-tauri/engine
 test ! -e src-tauri/engine/lv24-seo
 cp -R "$root/sidecar/lv24-seo" src-tauri/engine/lv24-seo
 printf '%s\n' '{"bundle":{"createUpdaterArtifacts":false}}' > "$root/tauri.json"
+export APPIMAGE_EXTRACT_AND_RUN=1
 npm run tauri build -- --target "$TARGET" --bundles appimage,deb,rpm --config "$root/tauri.json" -- --locked
 git diff --exit-code -- package-lock.json src-tauri/Cargo.lock src-tauri/tauri.conf.json
 bundle="$PWD/src-tauri/target/$TARGET/release/bundle"
