@@ -77,6 +77,12 @@ class JobLedger:
 
     def _public(self, row: sqlite3.Row, now: int) -> dict[str, Any]:
         result = {key: row[key] for key in _PUBLIC}
+        # Schema 14 ledgers remain readable without migration. Only schema 15 can link runs.
+        if self.conn.execute("SELECT 1 FROM schema_migrations WHERE version=15").fetchone():
+            link = self.conn.execute(
+                "SELECT run_id FROM execution_job_runs WHERE job_id=?", (row["id"],)
+            ).fetchone()
+            result["result_run_id"] = None if link is None else link["run_id"]
         result["lease_expired"] = row["lease_until"] is not None and row["lease_until"] <= now
         return result
 
@@ -166,6 +172,30 @@ class JobLedger:
         ):
             raise _invalid("execution job ownership mismatch")
         return row
+
+    def attach_run_in_transaction(self, claim: JobClaim, run_id: int) -> None:
+        """Attach an actual crawl run within the caller's existing write transaction.
+
+        The caller must own the same workspace Store transaction that inserted the run.
+        This method never commits; ownership failure rolls back the enclosing crawl persist.
+        """
+        if not self.conn.in_transaction:
+            raise _invalid("job result link requires an active write transaction")
+        if not self.conn.execute("SELECT 1 FROM schema_migrations WHERE version=15").fetchone():
+            raise _invalid("job result link requires schema 15")
+        self._owned(claim)
+        if type(run_id) is not int or not 0 < run_id <= 2**63 - 1:
+            raise _invalid("invalid crawl run ID")
+        row = self.conn.execute("SELECT kind FROM runs WHERE id=?", (run_id,)).fetchone()
+        if row is None or row["kind"] != "crawl":
+            raise _invalid("job result must link a crawl run")
+        if self.conn.execute(
+            "SELECT 1 FROM execution_job_runs WHERE job_id=? OR run_id=?", (claim.job_id, run_id)
+        ).fetchone():
+            raise _invalid("job or crawl run already linked")
+        self.conn.execute(
+            "INSERT INTO execution_job_runs(job_id,run_id) VALUES (?,?)", (claim.job_id, run_id)
+        )
 
     def heartbeat(self, claim: JobClaim, *, lease_seconds: int = 30) -> dict[str, Any]:
         self._lease(lease_seconds)

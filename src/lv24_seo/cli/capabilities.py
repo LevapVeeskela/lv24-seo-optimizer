@@ -8,6 +8,7 @@ from typing import Any
 
 # Values document the concrete CLI command/option backing each feature.
 FEATURES: dict[str, tuple[str, ...]] = {
+    "job.durable_run_link.v1": ("job", "status", "--json"),
     "job.foreground_crawl.v1": ("job", "run", "--allow-network"),
     "crawl.adaptive_batches.v1": ("crawl", "--adaptive-workers"),
     "crawl.parallel_batches.v1": ("crawl", "--workers"),

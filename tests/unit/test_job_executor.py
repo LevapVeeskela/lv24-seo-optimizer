@@ -61,8 +61,8 @@ def test_queue_status_cancel_and_identity_guard(tmp_path, monkeypatch):
     assert cli(cfg, "cancel", jid)["data"]["job"]["state"] == "cancelled"
 
 
-@pytest.mark.parametrize("stop", [False, True])
-def test_actual_crawl_job_with_separate_connection_cancel(tmp_path, monkeypatch, stop):
+@pytest.mark.parametrize("stop,lost_finish", [(False, False), (True, False), (False, True)])
+def test_actual_crawl_job_with_separate_connection_cancel(tmp_path, monkeypatch, stop, lost_finish):
     cfg, db = workspace(tmp_path)
     job = cli(cfg, "start", "--max-urls", "5")["data"]["job"]
     jid = str(job["id"])
@@ -86,6 +86,24 @@ def test_actual_crawl_job_with_separate_connection_cancel(tmp_path, monkeypatch,
 
     fetcher = Fetcher(transport=httpx.MockTransport(handler), resolver=lambda _: ["93.184.215.14"])
     monkeypatch.setattr("lv24_seo.services.Fetcher", lambda **kwargs: fetcher)
+    if lost_finish:
+
+        def lost(*args, **kwargs):
+            raise RuntimeError("synthetic loss after commit")
+
+        monkeypatch.setattr(JobLedger, "finish", lost)
+        config = load_config(cfg)
+        with pytest.raises(RuntimeError, match="loss after commit"):
+            run_crawl_job(config, job["id"], crawl_request(config, BASE, 5))
+        with Store(db) as store:
+            ledger = JobLedger(store.conn)
+            held, created = ledger.enqueue(job["request_sha256"])
+            assert not created and held["state"] == "running"
+            run = store.conn.execute("SELECT id,stats_json FROM runs").fetchone()
+            assert held["result_run_id"] == run["id"]
+            assert json.loads(run["stats_json"])["finding_observations"]
+            assert calls == ["/robots.txt", "/sitemap.xml", "/"]
+        return
     result = cli(cfg, "run", jid, "--max-urls", "5", "--allow-network", code=5 if stop else 0)
     assert result["ok"]
     receipt = result["meta"]["job"]
@@ -95,6 +113,7 @@ def test_actual_crawl_job_with_separate_connection_cancel(tmp_path, monkeypatch,
         if stop
         else receipt["cancel_requested_at"] is None
     )
+    assert receipt["result_run_id"] == result["meta"]["finding_run_id"]
     assert cli(cfg, "status", jid)["data"]["job"] == receipt
     assert calls == ["/robots.txt", "/sitemap.xml", "/"]
     with Store(db) as store:

@@ -125,6 +125,7 @@ from lv24_seo.providers.yandex_oauth import ensure_fresh_access_token
 from lv24_seo.providers.yandex_webmaster import YandexWebmasterClient
 from lv24_seo.report.models import Report, ReportSection
 from lv24_seo.store.datasets import DatasetIdentity
+from lv24_seo.store.job_ledger import JobClaim, JobLedger
 from lv24_seo.store.repositories import Store
 
 __all__ = ["SeoService"]
@@ -3366,6 +3367,7 @@ class SeoService:
         max_query_variants: int | None = None,
         workers: int = 1,
         adaptive: bool = False,
+        job_claim: JobClaim | None = None,
     ) -> dict[str, Any]:
         """Crawl one site within ``max_urls`` and persist pages and rule violations."""
         warnings: list[str] = []
@@ -3383,6 +3385,7 @@ class SeoService:
                 max_query_variants,
                 workers,
                 adaptive,
+                job_claim,
             ),
         )
 
@@ -3398,7 +3401,10 @@ class SeoService:
         max_query_variants: int | None = None,
         workers: int = 1,
         adaptive: bool = False,
+        job_claim: JobClaim | None = None,
     ) -> dict[str, Any]:
+        if job_claim is not None and (self._store is None or not include_finding_observations):
+            raise SeoError(code=INVALID_INPUT, message="managed crawl requires stored observations")
         resolved_start = _start_url(start_url, self._config)
         limit = (
             self._config.crawl.max_urls
@@ -3463,7 +3469,7 @@ class SeoService:
                 ),
             )
         stored_pages, stored_issues = self._persist_crawl(
-            outcome, property_id, started_at, finished_at, warnings
+            outcome, property_id, started_at, finished_at, warnings, job_claim=job_claim
         )
 
         issues = [
@@ -4087,6 +4093,8 @@ class SeoService:
         started_at: datetime,
         finished_at: datetime,
         warnings: list[str],
+        *,
+        job_claim: JobClaim | None = None,
     ) -> tuple[int, int]:
         store = self._store
         if store is None:
@@ -4167,6 +4175,8 @@ class SeoService:
                     ),
                 },
             )
+            if job_claim is not None:
+                JobLedger(store.conn).attach_run_in_transaction(job_claim, run_id)
             if outcome.finding_observations is not None:
                 outcome.finding_run_id = run_id
         return len(outcome.pages), len(outcome.issues)
