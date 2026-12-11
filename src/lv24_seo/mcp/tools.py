@@ -52,7 +52,9 @@ from lv24_seo.core.errors import (
 from lv24_seo.core.timeutil import compare_period
 from lv24_seo.core.write_gate import WRITE_SECRET_ENV, WriteGate, WritePlan
 from lv24_seo.core.write_gate import plan_hash as write_plan_hash
+from lv24_seo.job_control import job_page, job_status, queue_job, request_cancel
 from lv24_seo.mcp.evidence import AuditMode, run_evidence_analysis
+from lv24_seo.mcp.job_runner import ManagedJobRunner
 from lv24_seo.report.models import Report, ReportSection
 from lv24_seo.report.render import render_markdown
 
@@ -224,6 +226,8 @@ class ToolState:
     timezone: str = "Europe/Minsk"
     ledger: object | None = None
     crawl_workspace: Callable[[], AbstractContextManager[SeoService]] | None = None
+
+    job_runner: ManagedJobRunner | None = None
 
     def write_ledger(self) -> object | None:
         """The store used by :class:`~lv24_seo.core.write_gate.WriteGate` for replay claims."""
@@ -1374,9 +1378,84 @@ def _call_write(
     return dict(result)
 
 
+def _managed_jobs(state: ToolState) -> ManagedJobRunner:
+    if state.job_runner is None:
+        raise SeoError(
+            code=UPSTREAM_UNAVAILABLE,
+            message="managed jobs require an initialized server-owned workspace",
+        )
+    return state.job_runner
+
+
+def _allow_local_write(allowed: bool) -> None:
+    if allowed is not True:
+        raise SeoError(code=WRITE_DISABLED, message="managed jobs require allow_local_write=true")
+
+
+def build_job_start(state: ToolState) -> Callable[..., CallToolResult]:
+    def seo_job_start(
+        start_url: str | None = None, max_urls: int = 100, allow_local_write: bool = False
+    ) -> CallToolResult:
+        def action() -> Envelope:
+            _allow_local_write(allow_local_write)
+            return queue_job(_managed_jobs(state).config, start_url, max_urls)
+
+        return respond("seo_job_start", action)
+
+    return seo_job_start
+
+
+def build_job_run(state: ToolState) -> Callable[..., CallToolResult]:
+    def seo_job_run(
+        job_id: int, start_url: str | None = None, max_urls: int = 100, allow_network: bool = False
+    ) -> CallToolResult:
+        return respond(
+            "seo_job_run",
+            lambda: _managed_jobs(state).launch(
+                job_id, start_url, max_urls, allow_network=allow_network
+            ),
+        )
+
+    return seo_job_run
+
+
+def build_job_status(state: ToolState) -> Callable[..., CallToolResult]:
+    def seo_job_status(job_id: int) -> CallToolResult:
+        return respond(
+            "seo_job_status", lambda: ok({"job": job_status(_managed_jobs(state).config, job_id)})
+        )
+
+    return seo_job_status
+
+
+def build_job_list(state: ToolState) -> Callable[..., CallToolResult]:
+    def seo_job_list(limit: int = 50, before_id: int | None = None) -> CallToolResult:
+        return respond(
+            "seo_job_list", lambda: job_page(_managed_jobs(state).config, limit, before_id)
+        )
+
+    return seo_job_list
+
+
+def build_job_cancel(state: ToolState) -> Callable[..., CallToolResult]:
+    def seo_job_cancel(job_id: int, allow_local_write: bool = False) -> CallToolResult:
+        def action() -> Envelope:
+            _allow_local_write(allow_local_write)
+            return request_cancel(_managed_jobs(state).config, job_id)
+
+        return respond("seo_job_cancel", action)
+
+    return seo_job_cancel
+
+
 # -- registry pairing ------------------------------------------------------------------------
 
 TOOL_BUILDERS: dict[str, ToolBuilder] = {
+    "seo_job_start": build_job_start,
+    "seo_job_run": build_job_run,
+    "seo_job_status": build_job_status,
+    "seo_job_list": build_job_list,
+    "seo_job_cancel": build_job_cancel,
     "seo_properties": build_properties,
     "gsc_search_analytics": build_gsc_search_analytics,
     "yandex_query_stats": build_yandex_query_stats,

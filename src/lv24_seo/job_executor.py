@@ -10,6 +10,7 @@ import json
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Event
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -67,10 +68,11 @@ def existing_db(config: SeoConfig) -> Path:
 class LedgerCancellation(CrawlCancellation):
     """Poll through an independent connection on the serial crawl's owning thread."""
 
-    def __init__(self, ledger: JobLedger, claim: JobClaim) -> None:
+    def __init__(self, ledger: JobLedger, claim: JobClaim, stop: Event | None = None) -> None:
         super().__init__()
         self.ledger = ledger
         self.claim = claim
+        self.stop = stop
         self.next_poll = 0.0
         self.next_heartbeat = 0.0
         self.monitor_failed = False
@@ -84,6 +86,10 @@ class LedgerCancellation(CrawlCancellation):
             return False
         self.next_poll = now + 0.25
         try:
+            if self.stop is not None and self.stop.is_set():
+                self.ledger.cancel_owned(self.claim)
+                self.cancel()
+                return True
             if now >= self.next_heartbeat:
                 status = self.ledger.heartbeat(self.claim, lease_seconds=120)
                 self.next_heartbeat = now + 5.0
@@ -101,7 +107,9 @@ class LedgerCancellation(CrawlCancellation):
         return super().requested
 
 
-def run_crawl_job(config: SeoConfig, job_id: int, request: CrawlRequest) -> dict[str, Any]:
+def run_crawl_job(
+    config: SeoConfig, job_id: int, request: CrawlRequest, *, stop: Event | None = None
+) -> dict[str, Any]:
     """Return the actual crawl envelope with a terminal receipt after synchronous cleanup."""
     if request != crawl_request(config, request.start, request.max_urls):
         raise SeoError(code=INVALID_INPUT, message="execution request identity mismatch")
@@ -111,7 +119,7 @@ def run_crawl_job(config: SeoConfig, job_id: int, request: CrawlRequest) -> dict
         ledger = JobLedger(monitor_store.conn)
         monitor_store.conn.execute("PRAGMA busy_timeout=1000")
         claim = ledger.claim(job_id, lease_seconds=120, expected_sha256=request.digest)
-        token = LedgerCancellation(ledger, claim)
+        token = LedgerCancellation(ledger, claim, stop)
         if token.requested:
             if token.monitor_failed:
                 receipt = ledger.finish(claim, outcome="failed")

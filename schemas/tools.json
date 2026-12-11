@@ -3,6 +3,127 @@
   "generated_from": "lv24_seo.mcp.registry",
   "tools": [
     {
+      "name": "seo_job_start",
+      "title": "Queue managed crawl",
+      "description": "Queue an identity-bound crawl without starting network acquisition.",
+      "kind": "read",
+      "writes_local_state": true,
+      "providers": [
+        "store"
+      ],
+      "inputs": {
+        "start_url": "optional HTTP(S) URL; configured base URL by default",
+        "max_urls": "1..1000 (default 100)",
+        "allow_local_write": "explicit local write consent (default false)"
+      },
+      "returns": "{job, created, network_started:false}",
+      "limitations": [
+        "initialized server-owned workspace required",
+        "does not execute the job"
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      }
+    },
+    {
+      "name": "seo_job_run",
+      "title": "Launch managed crawl",
+      "description": "Accept an explicitly queued crawl for execution on one server-owned worker.",
+      "kind": "read",
+      "writes_local_state": true,
+      "providers": [
+        "crawl",
+        "store"
+      ],
+      "inputs": {
+        "job_id": "queued job ID",
+        "start_url": "exact original URL",
+        "max_urls": "exact original page limit",
+        "allow_network": "explicit network consent (default false)"
+      },
+      "returns": "{job_id, request_sha256, accepted, completion_confirmed:false}",
+      "limitations": [
+        "one active execution per server",
+        "acceptance is not proof of claim or completion",
+        "poll seo_job_status; no automatic retry"
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      }
+    },
+    {
+      "name": "seo_job_status",
+      "title": "Managed job status",
+      "description": "Read a durable job state without starting network acquisition.",
+      "kind": "read",
+      "writes_local_state": false,
+      "providers": [
+        "store"
+      ],
+      "inputs": {
+        "job_id": "positive job ID"
+      },
+      "returns": "{job}",
+      "limitations": [
+        "expired lease is not proof of termination"
+      ],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "seo_job_list",
+      "title": "List managed jobs",
+      "description": "Read a bounded descending page of managed job history.",
+      "kind": "read",
+      "writes_local_state": false,
+      "providers": [
+        "store"
+      ],
+      "inputs": {
+        "limit": "1..200 (default 50)",
+        "before_id": "optional exclusive job-ID cursor"
+      },
+      "returns": "{jobs,total,truncated,next_before_id}",
+      "limitations": [
+        "current snapshot, not a frozen inventory"
+      ],
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true
+      }
+    },
+    {
+      "name": "seo_job_cancel",
+      "title": "Request managed job cancellation",
+      "description": "Request cooperative stop without claiming a running worker has stopped.",
+      "kind": "read",
+      "writes_local_state": true,
+      "providers": [
+        "store"
+      ],
+      "inputs": {
+        "job_id": "positive job ID",
+        "allow_local_write": "explicit local write consent (default false)"
+      },
+      "returns": "{job}",
+      "limitations": [
+        "poll status until a terminal outcome; no hard stop guarantee"
+      ],
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false
+      }
+    },
+    {
       "name": "seo_properties",
       "title": "List properties",
       "description": "List every site/property visible to the configured tokens.",

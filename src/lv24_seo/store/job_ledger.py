@@ -228,6 +228,18 @@ class JobLedger:
                 )
             return self._public(self._row(job_id), now)
 
+    def cancel_owned(self, claim: JobClaim) -> None:
+        """Request stop only for a verified owner (server shutdown)."""
+        with self._transaction():
+            row = self._owned(claim)
+            if row["state"] == "running":
+                now = self._now()
+                self.conn.execute(
+                    "UPDATE execution_jobs SET state='cancel_requested',updated_at=?,"
+                    "cancel_requested_at=? WHERE id=?",
+                    (now, now, claim.job_id),
+                )
+
     def finish(self, claim: JobClaim, *, outcome: str) -> dict[str, Any]:
         if outcome not in ("succeeded", "failed", "cancelled"):
             raise _invalid("invalid execution outcome")
