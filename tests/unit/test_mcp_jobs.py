@@ -122,7 +122,9 @@ def test_mcp_worker_busy_cancel_and_shutdown(managed, monkeypatch, shutdown):
         assert job_status(cfg, other["id"])["state"] == "queued"
         assert calls == ["/robots.txt", "/sitemap.xml", "/"]
         with Store(db) as store:
-            assert store.conn.execute("SELECT status FROM runs").fetchone()[0] == "partial"
+            row = store.conn.execute("SELECT id,status FROM runs").fetchone()
+            assert row["status"] == "partial"
+            assert job_status(cfg, jid)["result_run_id"] == row["id"]
     finally:
         release.set()
 
