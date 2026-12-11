@@ -1,0 +1,13 @@
+{
+  "baseline": "0.9.9",
+  "candidate": "0.10.0",
+  "engine": "0.17.0",
+  "installer_sha256": "1ff2a8d439a1b3f11acd480ca31d2cc62f48fa95dd2f786322570ab37a8f2edb",
+  "steps": [
+    "baseline_install",
+    "upgrade",
+    "manual_rollback",
+    "signed_check_download_install",
+    "uninstall_preserves_data"
+  ]
+}
