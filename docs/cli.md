@@ -1291,3 +1291,34 @@ attempt count. It is always partial; --strict always exits 5 on a successful
 capture. Ctrl+C requests cooperative cancellation and verified scope cleanup.
 No HTML bodies are exported, no SQLite writes, no finding resolution or automatic
 crawler activation. Native Windows/macOS and Linux outside WSL remain unqualified.
+
+### Frozen offline replay diagnostic
+
+On a qualified Linux host with the same explicitly trusted runtime, replay an
+already captured local bundle without any parent HTTP acquisition:
+
+    lv24-seo report render-offline-replay --manifest /path/to/manifest.json --manifest-sha256 SHA --runtime /path/to/trusted-runtime --strict --json
+
+Manifest version 1 is a JSON object with exactly `version`, `root`, and
+`resources`. Each resource has exactly `url`, `kind`, `file`, and `sha256`.
+The first row is the root document; other rows are same-origin scripts or
+stylesheets. Example shape (replace hashes with exact SHA-256 values):
+
+    {"version":1,"root":"https://fixture.invalid/","resources":[
+      {"url":"https://fixture.invalid/","kind":"document","file":"page.html","sha256":"SHA"},
+      {"url":"https://fixture.invalid/app.js","kind":"script","file":"app.js","sha256":"SHA"}]}
+
+All files are selected from the manifest's directory using simple ASCII names,
+with extensions .html, .js or .css matching kind. The manifest is limited to
+256000 bytes; at most 32 resources, 500000 bytes each, 2000000 bytes aggregate.
+Linux descriptor guards refuse symlinks and special files; exact verified
+bytes are held in memory before Chromium starts. No runtime fallback,
+resource discovery, fetch-on-miss, source DB write or exported HTML. The
+manifest digest binds caller-supplied bytes, not the original HTTP response,
+capture time, robots policy, ownership or currentness. It does not establish
+indexability or authorization to act. The feature
+`report.isolated_offline_replay.v1` is an interface declaration, not runtime
+availability. Successful reports always have request_count=0, request_budget=0,
+complete=false, truncated=true; strict exit 5. Ctrl+C shares the cooperative
+cancellation/verified-scope cleanup path with online replay. Native Linux
+outside qualified WSL remains unqualified.

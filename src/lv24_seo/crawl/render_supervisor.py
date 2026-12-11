@@ -441,12 +441,57 @@ def inspect_replay(
 ) -> dict[str, Any]:
     """Explicit read-only markup diagnostic from an isolated partial capture."""
     from lv24_seo.crawl.render_acquire import acquire_replay_with_receipt
-    from lv24_seo.crawl.render_check import compare_rendered
 
     runtime = _validated_runtime(runtime)
     if cancellation.requested:
         raise _invalid("isolated replay cancelled before acquisition")
     broker, count = acquire_replay_with_receipt(root, resources, cancellation=cancellation)
+    return _inspect_broker(
+        broker,
+        runtime=runtime,
+        cancellation=cancellation,
+        resource_count=len(resources),
+        request_count=count,
+        strict=strict,
+    )
+
+
+def inspect_offline_replay(
+    manifest: Path,
+    manifest_sha256: str,
+    *,
+    runtime: Path,
+    cancellation: CrawlCancellation,
+    strict: bool = False,
+) -> dict[str, Any]:
+    """No parent HTTP acquisition; exact local bundle identity required."""
+    from lv24_seo.crawl.render_bundle import load_bundle
+
+    runtime = _validated_runtime(runtime)
+    broker, count = load_bundle(manifest, manifest_sha256, cancellation=cancellation)
+    return _inspect_broker(
+        broker,
+        runtime=runtime,
+        cancellation=cancellation,
+        resource_count=count,
+        request_count=0,
+        strict=strict,
+        manifest_sha256=manifest_sha256,
+    )
+
+
+def _inspect_broker(
+    broker: ReplayBroker,
+    *,
+    runtime: Path,
+    cancellation: CrawlCancellation,
+    resource_count: int,
+    request_count: int,
+    strict: bool,
+    manifest_sha256: str | None = None,
+) -> dict[str, Any]:
+    from lv24_seo.crawl.render_check import compare_rendered
+
     if cancellation.requested:
         raise _invalid("isolated replay cancelled before launch")
     capture = render_replay(broker, runtime=runtime, cancellation=cancellation)
@@ -454,7 +499,7 @@ def inspect_replay(
     data = compare_rendered(
         raw,
         capture.html,
-        url=root,
+        url=broker.root,
         raw_sha256=hashlib.sha256(raw).hexdigest(),
         rendered_sha256=capture.sha256,
     )["data"]
@@ -463,23 +508,31 @@ def inspect_replay(
     return partial(
         {
             **data,
-            "profile": "isolated_render_replay_v1",
+            "profile": "isolated_offline_replay_v1"
+            if manifest_sha256 is not None
+            else "isolated_render_replay_v1",
+            **({"manifest_sha256": manifest_sha256} if manifest_sha256 is not None else {}),
             "browser_version": capture.browser_version,
-            "resource_count": len(resources),
+            "resource_count": resource_count,
             "indexability_verified": False,
             "rendering_verified": False,
             "execution_authorized": False,
         },
         meta={
-            "request_count": count,
-            "request_budget": len(resources) + 1,
+            "request_count": request_count,
+            "request_budget": 0 if manifest_sha256 is not None else resource_count + 1,
             "complete": False,
             "truncated": True,
             "total": None,
             "data_age_days": None,
         },
         limitations=[
-            "Only approved same-origin document, script and stylesheet bytes are acquired.",
+            (
+                "Caller-supplied same-origin resource bytes; capture provenance and robots "
+                "policy unverified. No parent HTTP acquisition."
+                if manifest_sha256 is not None
+                else "Only approved same-origin document, script and stylesheet bytes are acquired."
+            ),
             "Restricted replay is not a live page or search engine render; always partial.",
             "Blocked resources, runtime and asynchronous changes may affect the DOM.",
             "Markup signals do not verify visibility, computed style, headers or indexability.",

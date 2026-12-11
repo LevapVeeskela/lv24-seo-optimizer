@@ -4029,6 +4029,35 @@ def report_render_replay(
             strict=strict,
         )
 
+    _emit_replay(action, token, as_json=as_json)
+
+
+@report_app.command("render-offline-replay")
+def report_render_offline_replay(
+    manifest: Annotated[Path, typer.Option("--manifest")],
+    manifest_sha256: Annotated[str, typer.Option("--manifest-sha256")],
+    runtime: Annotated[
+        Path, typer.Option("--runtime", help="Explicit trusted Linux runtime directory.")
+    ],
+    strict: Annotated[bool, typer.Option("--strict")] = False,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Render only a hash-bound local resource bundle; no HTTP acquisition."""
+    from lv24_seo.crawl.render_supervisor import inspect_offline_replay
+
+    token = CrawlCancellation()
+    _emit_replay(
+        lambda: inspect_offline_replay(
+            manifest, manifest_sha256, runtime=runtime, cancellation=token, strict=strict
+        ),
+        token,
+        as_json=as_json,
+    )
+
+
+def _emit_replay(
+    action: Callable[[], dict[str, Any]], token: CrawlCancellation, *, as_json: bool
+) -> None:
     if threading.current_thread() is not threading.main_thread():
         payload = fail(
             SeoError(code=INVALID_INPUT, message="cooperative SIGINT requires main thread")
