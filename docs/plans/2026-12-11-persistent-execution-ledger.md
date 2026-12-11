@@ -81,3 +81,27 @@ can race with completion; request timestamp remains recorded.
 No full result archive or durable result-run binding yet. Explicit queued
 restart with identical inputs is supported, interrupted running jobs stay
 held. No background worker or MCP behavior change.
+
+## Increment 3 — atomic durable run link
+
+Schema 15 adds execution_job_runs with unique job and run identities and
+restrictive foreign keys. The managed crawl stores the link under the exact
+owning claim in the same SQLite transaction as pages, issues and the crawl
+journal. A rejected link rolls the whole persist transaction back. A
+committed link remains visible through job status/list even if the worker
+is lost before terminal status. The result_run_id is not proof of successful
+completion, full coverage or safe replay. An interrupted active claim stays
+held. No automatic recovery or retry is authorized by the link.
+
+Schema 14 read-only status remains supported without result_run_id. Schema
+15 status returns null when no result was linked; historical runs are not
+guessed or backfilled. Upgrade only through the normal workspace migration.
+The job.durable_run_link.v1 capability declares the interface, not that
+every workspace has migrated. Existing unmanaged crawls are unchanged.
+The full service response is not archived; the link identifies durable
+crawl observations. No progress or MCP background execution yet.
+
+Tests cover committed link after simulated loss before terminal receipt,
+actual synthetic crawler success and cancellation, forged ownership,
+duplicate links, non-crawl run rejection, atomic rollback, reopen, and
+additive schema 14 to 15 migration. No public-site acquisition.

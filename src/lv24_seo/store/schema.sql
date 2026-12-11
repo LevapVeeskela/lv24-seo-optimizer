@@ -455,3 +455,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_execution_jobs_active
 ON execution_jobs(kind,request_sha256)
 WHERE state IN ('queued','running','cancel_requested');
 CREATE INDEX IF NOT EXISTS idx_execution_jobs_queue ON execution_jobs(state,id);
+
+-- Schema 15: atomic execution-job to crawl-run link.
+CREATE TABLE IF NOT EXISTS execution_job_runs (
+    job_id INTEGER PRIMARY KEY REFERENCES execution_jobs(id) ON DELETE RESTRICT,
+    run_id INTEGER NOT NULL UNIQUE REFERENCES runs(id) ON DELETE RESTRICT
+);

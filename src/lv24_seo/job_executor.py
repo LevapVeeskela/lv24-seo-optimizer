@@ -134,6 +134,7 @@ def run_crawl_job(config: SeoConfig, job_id: int, request: CrawlRequest) -> dict
             workers=1,
             cancellation=token,
             include_finding_observations=True,
+            job_claim=claim,
         )
         data = result.get("data")
         summary = data.get("summary") if isinstance(data, dict) else None
