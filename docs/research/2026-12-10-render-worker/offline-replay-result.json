@@ -1,0 +1,20 @@
+{
+  "captures": 2,
+  "changed_signals": [
+    "h1",
+    "title"
+  ],
+  "manifest_sha256": "ed1081a32ad20d3f39b0461487db6c872536a4893a31ad3b616ec1f6bb20df45",
+  "original_files_unchanged": true,
+  "parent_http_requests": 0,
+  "raw_sha256": "014f384aac77a8eebc5917f2ef1332172962a8c5986b14b1061c7b9647037353",
+  "refusals": [
+    "tampered",
+    "symlink",
+    "fifo",
+    "directory"
+  ],
+  "rendered_sha256": "7fc9da5972fb312173a7c2f2d2dc6fe24ed146b64913156ac7f91b32988cccac",
+  "residual_scopes": 0,
+  "strict_exit": 5
+}

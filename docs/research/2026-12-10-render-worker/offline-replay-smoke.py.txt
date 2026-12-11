@@ -1,0 +1,58 @@
+"""Actual isolated Chromium replay on synthetic frozen files (Linux only)."""
+import hashlib
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+from lv24_seo.core.errors import SeoError
+from lv24_seo.crawl.cancellation import CrawlCancellation
+from lv24_seo.crawl.render_bundle import load_bundle
+
+runtime = pathlib.Path(sys.argv[1])
+root = "https://fixture.invalid/"
+html = b'<!doctype html><html><head><title>Shell</title></head><body><h1>Raw</h1><script src="/app.js"></script></body></html>'
+js = b"document.title='Hydrated';document.querySelector('h1').textContent='Rendered';"
+sha = lambda raw: hashlib.sha256(raw).hexdigest()
+with tempfile.TemporaryDirectory() as d:
+    p = pathlib.Path(d)
+    (p/"page.html").write_bytes(html)
+    (p/"app.js").write_bytes(js)
+    m = {"version":1,"root":root,"resources":[{"url":root,"kind":"document","file":"page.html","sha256":sha(html)},{"url":root+"app.js","kind":"script","file":"app.js","sha256":sha(js)}]}
+    manifest = p/"manifest.json"
+    raw = json.dumps(m).encode()
+    manifest.write_bytes(raw)
+    digest = sha(raw)
+    def scopes():
+        return subprocess.check_output(["systemctl","--user","list-units","--type=scope","--all","--no-legend","lv24-seo-replay-*"],text=True)
+    assert not scopes().strip()
+    cmd=[sys.executable,"-m","lv24_seo.cli.main","report","render-offline-replay","--manifest",str(manifest),"--manifest-sha256",digest,"--runtime",str(runtime),"--strict","--json"]
+    results=[]
+    for _ in range(2):
+        proc=subprocess.run(cmd,capture_output=True,text=True,timeout=45)
+        assert proc.returncode==5,(proc.returncode,proc.stdout,proc.stderr)
+        v=json.loads(proc.stdout)
+        assert v["ok"] and v["meta"]["request_count"]==0 and v["meta"]["request_budget"]==0 and not v["meta"]["complete"]
+        assert v["data"]["manifest_sha256"]==digest
+        assert v["data"]["changed_signals"]==["h1","title"]
+        assert v["data"]["raw"]["sha256"]==sha(html)
+        assert not scopes().strip()
+        results.append(v["data"]["rendered"]["sha256"])
+    assert len(set(results))==1
+    assert sha(manifest.read_bytes())==digest and (p/"app.js").read_bytes()==js and (p/"page.html").read_bytes()==html
+    failures=[]
+    for kind in ("tampered","symlink","fifo","directory"):
+        f=p/"app.js";f.unlink()
+        if kind=="tampered":f.write_bytes(b"invalid")
+        elif kind=="symlink":f.symlink_to(p/"page.html")
+        elif kind=="fifo":os.mkfifo(f)
+        else:f.mkdir()
+        try:load_bundle(manifest,digest,cancellation=CrawlCancellation())
+        except SeoError:failures.append(kind)
+        else:raise AssertionError(kind)
+        if kind=="directory":f.rmdir()
+        else:f.unlink()
+        f.write_bytes(js)
+    print(json.dumps({"manifest_sha256":digest,"raw_sha256":sha(html),"rendered_sha256":results[0],"captures":2,"parent_http_requests":0,"strict_exit":5,"changed_signals":["h1","title"],"refusals":failures,"original_files_unchanged":True,"residual_scopes":0},sort_keys=True))
