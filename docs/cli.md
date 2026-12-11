@@ -1360,3 +1360,7 @@ The strict result remains partial (exit 5) and execution_authorized=false.
 availability. No default live crawler activation or native Windows/macOS
 browser execution. Synthetic WSL qualification and exact hashes are retained
 under docs/research/2026-12-10-render-worker.
+
+### Managed foreground crawl jobs
+
+Use job start/list/status/cancel/run; run requires --allow-network and exact original inputs. See [persistent execution ledger](plans/2026-12-11-persistent-execution-ledger.md).

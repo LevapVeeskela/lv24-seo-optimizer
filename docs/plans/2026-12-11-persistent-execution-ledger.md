@@ -54,3 +54,30 @@ identity and one owner, heartbeat/expiry, reopen, ownership, cancellation,
 terminal outcomes, invalid identities, nested transactions and additive
 migration. Existing finding resolution, future-schema and backup/restore
 regressions must remain green. No new dependency.
+
+## Increment 2 — foreground execution
+
+Requires initialized schema 14. The digest binds effective crawl/project
+configuration, workspace path, engine version, URL and page limit.
+
+    lv24-seo job start --start https://example.com/ --max-urls 100 --config seo.toml --json
+    lv24-seo job list --limit 50 --config seo.toml --json
+    lv24-seo job run 1 --start https://example.com/ --max-urls 100 --config seo.toml --allow-network --json
+    lv24-seo job status 1 --config seo.toml --json
+    lv24-seo job cancel 1 --config seo.toml --json
+
+Start only queues/deduplicates. Run needs exact original inputs and explicit
+network consent. Status/list are query-only; list uses exclusive next_before_id
+and current snapshots, not frozen inventory. Run enforces robots, serial
+acquisition and 1000 pages maximum. An independent ledger connection checks
+cancellation at crawler checkpoints (up to 4/s) and renews a 120s lease
+approximately every 5s at checkpoints. Blocking acquisition cannot be
+preempted. Cancel from a separate process. Abrupt Ctrl+C or process loss
+may retain a held claim; no automatic takeover/retry. Monitor failure
+requests stop and reports failure. Unexpected executor exceptions hold claims.
+Successful terminal state is not complete coverage; inspect meta.truncated.
+Cancelled crawl retains partial observations and exits 5. Late cancellation
+can race with completion; request timestamp remains recorded.
+No full result archive or durable result-run binding yet. Explicit queued
+restart with identical inputs is supported, interrupted running jobs stay
+held. No background worker or MCP behavior change.

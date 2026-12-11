@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from lv24_seo.core.errors import CONFIG_INVALID, INVALID_INPUT, SeoError
+from lv24_seo.store.db import SCHEMA_VERSION
 
 _SHA = re.compile(r"[0-9a-f]{64}")
 _PUBLIC = (
@@ -59,7 +60,10 @@ class JobLedger:
             raise _invalid("job ledger requires an independent transaction")
         with self.conn:
             self.conn.execute("BEGIN IMMEDIATE" if write else "BEGIN")
-            if not self.conn.execute("SELECT 1 FROM schema_migrations WHERE version=14").fetchone():
+            versions = {
+                row[0] for row in self.conn.execute("SELECT version FROM schema_migrations")
+            }
+            if 14 not in versions or not versions <= set(range(1, SCHEMA_VERSION + 1)):
                 raise SeoError(code=CONFIG_INVALID, message="execution jobs require schema 14")
             yield
 
@@ -79,6 +83,32 @@ class JobLedger:
     def status(self, job_id: int) -> dict[str, Any]:
         with self._transaction(write=False):
             return self._public(self._row(job_id), self._now())
+
+    def list_jobs(self, *, limit: int = 50, before_id: int | None = None) -> dict[str, Any]:
+        if type(limit) is not int or not 1 <= limit <= 200:
+            raise _invalid("execution list limit must be 1..200")
+        if before_id is not None and (type(before_id) is not int or not 0 < before_id <= 2**63 - 1):
+            raise _invalid("invalid execution list cursor")
+        with self._transaction(write=False):
+            now = self._now()
+            total = self.conn.execute("SELECT count(*) FROM execution_jobs").fetchone()[0]
+            if before_id is None:
+                rows = self.conn.execute(
+                    "SELECT * FROM execution_jobs ORDER BY id DESC LIMIT ?", (limit + 1,)
+                ).fetchall()
+            else:
+                rows = self.conn.execute(
+                    "SELECT * FROM execution_jobs WHERE id < ? ORDER BY id DESC LIMIT ?",
+                    (before_id, limit + 1),
+                ).fetchall()
+            more = len(rows) > limit
+            selected = [self._public(row, now) for row in rows[:limit]]
+            return {
+                "jobs": selected,
+                "total": total,
+                "truncated": more,
+                "next_before_id": selected[-1]["id"] if more else None,
+            }
 
     def enqueue(self, request_sha256: str) -> tuple[dict[str, Any], bool]:
         if not isinstance(request_sha256, str) or not _SHA.fullmatch(request_sha256):
@@ -105,10 +135,14 @@ class JobLedger:
         if type(seconds) is not int or not 1 <= seconds <= 300:
             raise _invalid("execution lease must be 1..300 seconds")
 
-    def claim(self, job_id: int, *, lease_seconds: int = 30) -> JobClaim:
+    def claim(
+        self, job_id: int, *, lease_seconds: int = 30, expected_sha256: str | None = None
+    ) -> JobClaim:
         self._lease(lease_seconds)
         with self._transaction():
             row = self._row(job_id)
+            if expected_sha256 is not None and row["request_sha256"] != expected_sha256:
+                raise _invalid("execution request identity mismatch")
             if row["state"] != "queued":
                 raise _invalid("execution job is not queued")
             now = self._now()
