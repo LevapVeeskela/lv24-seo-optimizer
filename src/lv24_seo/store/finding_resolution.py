@@ -25,6 +25,7 @@ from lv24_seo.core.errors import (
     WRITE_DISABLED,
     SeoError,
 )
+from lv24_seo.store.db import SCHEMA_VERSION
 
 MAX_RECEIPT_BYTES = 64_000
 LEDGER_VERSION = 13
@@ -35,8 +36,8 @@ def _invalid(message: str) -> SeoError:
 
 
 def _require_schema(conn: sqlite3.Connection) -> None:
-    version = conn.execute("SELECT max(version) FROM schema_migrations").fetchone()[0]
-    if version != LEDGER_VERSION:
+    versions = {row[0] for row in conn.execute("SELECT version FROM schema_migrations")}
+    if LEDGER_VERSION not in versions or not versions <= set(range(1, SCHEMA_VERSION + 1)):
         raise SeoError(
             code=CONFIG_INVALID,
             message="finding resolution requires schema 13",

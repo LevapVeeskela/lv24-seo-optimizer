@@ -410,7 +410,9 @@ def test_schema13_backup_restore_preserves_receipt_and_replay(tmp_path, monkeypa
     restored = restore_to_directory(
         archive_path=archived.archive_path, directory=tmp_path / "restored"
     )
-    assert restored.schema_version == 13
+    from lv24_seo.store.db import SCHEMA_VERSION
+
+    assert restored.schema_version == SCHEMA_VERSION
     assert restored.quick_check == "ok"
     target = restored.database_path
     assert target is not None

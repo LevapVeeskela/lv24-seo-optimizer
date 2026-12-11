@@ -49,7 +49,7 @@ _WAL_ATTEMPTS = 5
 _WAL_RETRY_SECONDS = 0.05
 
 #: Current schema version. Bump when appending to ``_MIGRATIONS``.
-SCHEMA_VERSION = 13
+SCHEMA_VERSION = 14
 
 _MIGRATIONS: tuple[tuple[int, str, str], ...] = (
     # v1 backfills databases created before ``schema_migrations`` /
@@ -377,6 +377,33 @@ _MIGRATIONS: tuple[tuple[int, str, str], ...] = (
         );
         CREATE INDEX IF NOT EXISTS idx_finding_resolution_history
         ON finding_resolution_events (issue_id, current_run_id DESC);
+        """,
+    ),
+    (
+        14,
+        "Persistent execution job identity and lease ledger",
+        """
+        CREATE TABLE IF NOT EXISTS execution_jobs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            kind TEXT NOT NULL CHECK (kind IN ('crawl')),
+            request_sha256 TEXT NOT NULL CHECK (length(request_sha256)=64),
+            state TEXT NOT NULL CHECK (state IN
+                ('queued','running','cancel_requested','cancelled','succeeded','failed')),
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            lease_until INTEGER,
+            owner_sha256 TEXT,
+            cancel_requested_at INTEGER,
+            finished_at INTEGER,
+            CHECK ((state IN ('running','cancel_requested')) = (owner_sha256 IS NOT NULL)),
+            CHECK ((owner_sha256 IS NULL) = (lease_until IS NULL)),
+            CHECK ((state IN ('cancelled','succeeded','failed')) = (finished_at IS NOT NULL)),
+            CHECK (state != 'cancel_requested' OR cancel_requested_at IS NOT NULL)
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_execution_jobs_active
+        ON execution_jobs(kind,request_sha256)
+        WHERE state IN ('queued','running','cancel_requested');
+        CREATE INDEX IF NOT EXISTS idx_execution_jobs_queue ON execution_jobs(state,id);
         """,
     ),
 )
