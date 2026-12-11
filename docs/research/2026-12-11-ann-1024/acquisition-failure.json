@@ -1,0 +1,31 @@
+{
+  "profile": "real_webmaster_accepted_answer_ann_1024_v1",
+  "protocol_sha256": "5c644547c956af894f93b62b7292e193981a7ff73d28b99b58ba2c714418049a",
+  "manifest_sha256": "1642e88a143ad1f25baf83b242175e82cc6367c905d02205ae55a4c2b8dd9c39",
+  "documents": 192,
+  "minimum": 1024,
+  "new_questions": 0,
+  "requests": [
+    {
+      "endpoint": "search/advanced",
+      "params": {
+        "tagged": "seo;google-search;google-search-console;robots.txt;sitemap;canonical-url",
+        "accepted": "true",
+        "fromdate": 1525219200,
+        "todate": 1767225599,
+        "sort": "creation",
+        "order": "desc",
+        "pagesize": 100,
+        "page": 1
+      },
+      "status": 200,
+      "count": 0,
+      "quota": 285,
+      "backoff": null,
+      "response_sha256": "3537ea3105ee0734c9ca1660bcd8715e2cf488052220c015ab6c9e7ecc2189dc"
+    }
+  ],
+  "exit_code": 1,
+  "reason": "insufficient corpus 192; combined tagged accepted search returned zero",
+  "model_calls": 0
+}
