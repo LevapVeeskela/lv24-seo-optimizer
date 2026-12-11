@@ -1,0 +1,31 @@
+"""Frozen unequal-cluster stress test."""
+import hashlib,json,math,random,statistics,sys
+from pathlib import Path
+from lv24_seo.analysis import experiments
+path=Path(sys.argv[1]);raw=path.read_bytes();p=json.loads(raw);rng=random.Random(p["seed"]);rows=[]
+for k in p["cluster_counts"]:
+    sizes=[p["size_cycle"][i%len(p["size_cycle"])] for i in range(k)]
+    n=sum(sizes);weighted_size=sum(m*m for m in sizes)/n
+    for scenario in p["scenarios"]:
+        for truth in p["true_effects"]:
+            totals={m:{"covered":0,"above":0,"below":0,"widths":[],"centers":[]} for m in p["methods"]}
+            for _ in range(p["repeats"]):
+                g=rng.gauss(0,p["global_sd"]) if scenario=="global_shock" else 0
+                clusters=[]
+                for size in sizes:
+                    shock=(rng.expovariate(1)-1)*p["cluster_sd"] if scenario=="unequal_skew" else rng.gauss(0,p["cluster_sd"])
+                    delta=0.5*(size-weighted_size) if scenario=="size_dependent_effect" else 0
+                    clusters.append([truth+delta+g+shock+rng.gauss(0,p["unit_sd"]) for _ in range(size)])
+                values=[v for group in clusters for v in group];center=statistics.mean(values)
+                scores=[sum(group)-len(group)*center for group in clusters]
+                se=math.sqrt(k/(k-1)*sum(v*v for v in scores))/n;half=p["t975"][str(k)]*se
+                for method,(lo,hi) in zip(p["methods"],[experiments._interval(values),(center-half,center+half)],strict=True):
+                    assert math.isfinite(lo) and math.isfinite(hi) and lo<=hi
+                    r=totals[method];r["covered"]+=lo<=truth<=hi;r["above"]+=lo>=p["mde"];r["below"]+=hi<p["mde"];r["widths"].append(hi-lo);r["centers"].append(center)
+            for method,r in totals.items():
+                cov=r["covered"]/p["repeats"]
+                rows.append({"clusters":k,"pairs":n,"scenario":scenario,"truth":truth,"method":method,"repeats":p["repeats"],"covered":r["covered"],"coverage":cov,"mc_se":math.sqrt(cov*(1-cov)/p["repeats"]),"lower_ge_mde":r["above"],"upper_lt_mde":r["below"],"mean_width":statistics.mean(r["widths"]),"mean_estimate":statistics.mean(r["centers"])})
+            print(k,scenario,truth,[(r["method"],r["covered"]) for r in rows[-2:]],flush=True)
+result={"profile":p["profile"],"protocol_sha256":hashlib.sha256(raw).hexdigest(),"source_commit":p["source_commit"],"experiment_module_sha256":hashlib.sha256(Path(experiments.__file__).read_bytes().replace(b"\r\n",b"\n")).hexdigest(),"summary":rows,"promotion_authorized":False}
+with Path(sys.argv[2]).open("x",encoding="utf-8",newline="\n") as f:
+    json.dump(result,f,indent=2,sort_keys=True);f.write("\n")
