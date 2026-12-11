@@ -1,0 +1,40 @@
+{
+  "profile": "unequal_cluster_interval_holdout_simulation_v1",
+  "source_commit": "a2855940664b859593cd7f8dc500022c51e035e8",
+  "seed": 2026121137,
+  "repeats": 200,
+  "cluster_counts": [
+    8,
+    20
+  ],
+  "size_cycle": [
+    2,
+    3,
+    5,
+    10
+  ],
+  "true_effects": [
+    0,
+    5
+  ],
+  "mde": 2,
+  "unit_sd": 4,
+  "cluster_sd": 3,
+  "global_sd": 3,
+  "scenarios": [
+    "unequal_gaussian",
+    "unequal_skew",
+    "size_dependent_effect",
+    "global_shock"
+  ],
+  "t975": {
+    "8": 2.364624251,
+    "20": 2.093024054
+  },
+  "methods": [
+    "engine_pair_percentile",
+    "weighted_cluster_sandwich_t"
+  ],
+  "target": "pair-weighted mean conditional on fixed sizes; size-dependent means centered by pair weights",
+  "notes": "Separately specified synthetic stress test, not external expert or real-site validation. Same draws, no promotion or tuning."
+}
