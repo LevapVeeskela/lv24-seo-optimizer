@@ -40,6 +40,11 @@ FEATURES: dict[str, tuple[str, ...]] = {
     "report.render_parity.v1": ("report", "render-parity"),
     "report.isolated_render_replay.v1": ("report", "render-replay", "--allow-network"),
     "report.isolated_offline_replay.v1": ("report", "render-offline-replay", "--manifest-sha256"),
+    "report.isolated_crawl_bound_replay.v1": (
+        "report",
+        "render-offline-replay",
+        "--crawl-evidence-sha256",
+    ),
     "report.adaptive_anomaly.v1": ("report", "robust-anomalies", "--adaptive"),
     "report.weekly_anomaly.v1": ("report", "robust-anomalies", "--weekly"),
 }

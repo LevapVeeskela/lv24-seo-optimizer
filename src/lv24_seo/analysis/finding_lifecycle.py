@@ -278,48 +278,74 @@ def read_finding_runs_on_connection(
     """Validate two runs within the caller's existing transaction."""
     if not 0 < previous_id < current_id <= 2**63 - 1:
         raise _invalid("expected two increasing distinct crawl run IDs")
-    selected = []
-    for run_id in (previous_id, current_id):
-        size = conn.execute(
-            "SELECT length(CAST(stats_json AS BLOB)) FROM runs WHERE id = ? AND kind = 'crawl'",
-            (run_id,),
-        ).fetchone()
-        if size is None or size[0] is None or size[0] > MAX_RUN_BYTES:
-            raise _invalid("crawl run evidence missing or exceeds read limit")
-        row = conn.execute(
-            "SELECT id, property_id, status, started_at, finished_at, stats_json "
-            "FROM runs WHERE id = ? AND kind = 'crawl'",
-            (run_id,),
-        ).fetchone()
-        if row is None:
-            raise _invalid("crawl run not found")
-        run = dict(row)
-        stats = json.loads(run.pop("stats_json"), object_pairs_hook=_unique_pairs)
-        if not isinstance(stats, dict) or "finding_observations" not in stats:
-            raise _invalid("crawl run has no explicit finding observations")
-        try:
-            evidence = _validate_evidence(stats["finding_observations"])
-        except SeoError as exc:
-            raise ValueError("invalid stored observation URL") from exc
-        if (
-            run["status"] not in {"ok", "partial"}
-            or not isinstance(run["property_id"], str)
-            or not run["property_id"]
-            or _aware(run["finished_at"]) < _aware(run["started_at"])
-            or (
-                evidence["scope_complete"]
-                and (
-                    run["status"] != "ok"
-                    or stats.get("truncated") is not False
-                    or stats.get("errors") != 0
-                    or stats.get("blocked") != 0
-                )
+    return (
+        _read_finding_run_on_connection(conn, previous_id),
+        _read_finding_run_on_connection(conn, current_id),
+    )
+
+
+def _read_finding_run_on_connection(conn: sqlite3.Connection, run_id: int) -> dict[str, Any]:
+    size = conn.execute(
+        "SELECT length(CAST(stats_json AS BLOB)) FROM runs WHERE id = ? AND kind = 'crawl'",
+        (run_id,),
+    ).fetchone()
+    if size is None or size[0] is None or size[0] > MAX_RUN_BYTES:
+        raise _invalid("crawl run evidence missing or exceeds read limit")
+    row = conn.execute(
+        "SELECT id, property_id, status, started_at, finished_at, stats_json "
+        "FROM runs WHERE id = ? AND kind = 'crawl'",
+        (run_id,),
+    ).fetchone()
+    if row is None:
+        raise _invalid("crawl run not found")
+    run = dict(row)
+    stats = json.loads(run.pop("stats_json"), object_pairs_hook=_unique_pairs)
+    if not isinstance(stats, dict) or "finding_observations" not in stats:
+        raise _invalid("crawl run has no explicit finding observations")
+    try:
+        evidence = _validate_evidence(stats["finding_observations"])
+    except SeoError as exc:
+        raise ValueError("invalid stored observation URL") from exc
+    if (
+        run["status"] not in {"ok", "partial"}
+        or not isinstance(run["property_id"], str)
+        or not run["property_id"]
+        or _aware(run["finished_at"]) < _aware(run["started_at"])
+        or (
+            evidence["scope_complete"]
+            and (
+                run["status"] != "ok"
+                or stats.get("truncated") is not False
+                or stats.get("errors") != 0
+                or stats.get("blocked") != 0
             )
-        ):
-            raise ValueError("run metadata")
-        run["evidence"] = evidence
-        selected.append(run)
-    return selected[0], selected[1]
+        )
+    ):
+        raise ValueError("run metadata")
+    run["evidence"] = evidence
+    return run
+
+
+def read_finding_run(db_path: Path, run_id: int) -> dict[str, Any]:
+    """Read one validated stored crawl run without creating or migrating a DB."""
+    if type(run_id) is not int or not 0 < run_id <= 2**63 - 1:
+        raise _invalid("invalid crawl run ID")
+    if not db_path.is_file():
+        raise _invalid("workspace evidence database unavailable")
+    try:
+        with closing(
+            sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True, timeout=5.0)
+        ) as conn:
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA query_only = ON")
+            conn.execute("BEGIN")
+            selected = _read_finding_run_on_connection(conn, run_id)
+            conn.rollback()
+            return selected
+    except (sqlite3.Error, OSError, ValueError, TypeError, RecursionError, AttributeError) as exc:
+        raise SeoError(
+            code=UPSTREAM_UNAVAILABLE, message="cannot read valid stored finding observations"
+        ) from exc
 
 
 def project_lifecycle(

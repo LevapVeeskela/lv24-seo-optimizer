@@ -26,6 +26,7 @@ from typing import IO, Any
 from lv24_seo.core.envelope import partial
 from lv24_seo.core.errors import INVALID_INPUT, SeoError
 from lv24_seo.crawl.cancellation import CrawlCancellation
+from lv24_seo.crawl.render_binding import CrawlReplayBinding
 from lv24_seo.crawl.render_broker import MAX_REQUESTS, MAX_RESOURCE_BYTES, ReplayBroker
 from lv24_seo.crawl.render_ipc import MAX_REQUEST_FRAME, ReplaySession, _unique_pairs
 
@@ -463,13 +464,15 @@ def inspect_offline_replay(
     runtime: Path,
     cancellation: CrawlCancellation,
     strict: bool = False,
+    binding: CrawlReplayBinding | None = None,
 ) -> dict[str, Any]:
     """No parent HTTP acquisition; exact local bundle identity required."""
     from lv24_seo.crawl.render_bundle import load_bundle
 
     runtime = _validated_runtime(runtime)
     broker, count = load_bundle(manifest, manifest_sha256, cancellation=cancellation)
-    return _inspect_broker(
+    receipt = binding.verify(broker) if binding is not None else None
+    report = _inspect_broker(
         broker,
         runtime=runtime,
         cancellation=cancellation,
@@ -478,6 +481,17 @@ def inspect_offline_replay(
         strict=strict,
         manifest_sha256=manifest_sha256,
     )
+    if binding is not None:
+        if binding.verify(broker) != receipt:
+            raise _invalid("stored crawl evidence changed during replay")
+        if cancellation.requested:
+            raise _invalid("isolated replay cancelled before bound report")
+        report["data"]["crawl_binding"] = receipt
+        report["meta"]["limitations"].append(
+            "Only the root HTML matches a stored crawl observation; subresource provenance "
+            "and capture time remain unverified. No findings or crawl record changed."
+        )
+    return report
 
 
 def _inspect_broker(

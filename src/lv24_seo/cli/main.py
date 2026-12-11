@@ -4039,20 +4039,44 @@ def report_render_offline_replay(
     runtime: Annotated[
         Path, typer.Option("--runtime", help="Explicit trusted Linux runtime directory.")
     ],
+    crawl_run: Annotated[int | None, typer.Option("--crawl-run", min=1)] = None,
+    crawl_evidence_sha256: Annotated[str | None, typer.Option("--crawl-evidence-sha256")] = None,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
     strict: Annotated[bool, typer.Option("--strict")] = False,
     as_json: Annotated[bool, typer.Option("--json")] = False,
 ) -> None:
     """Render only a hash-bound local resource bundle; no HTTP acquisition."""
+    from lv24_seo.composition import DB_FILENAME
+    from lv24_seo.crawl.render_binding import CrawlReplayBinding
     from lv24_seo.crawl.render_supervisor import inspect_offline_replay
 
     token = CrawlCancellation()
-    _emit_replay(
-        lambda: inspect_offline_replay(
-            manifest, manifest_sha256, runtime=runtime, cancellation=token, strict=strict
-        ),
-        token,
-        as_json=as_json,
-    )
+
+    def action() -> dict[str, Any]:
+        if (crawl_run is None) != (crawl_evidence_sha256 is None) or (
+            config_path is not None and crawl_run is None
+        ):
+            raise SeoError(
+                code=INVALID_INPUT,
+                message="require both crawl-run and crawl-evidence-sha256 for workspace binding",
+            )
+        binding = None
+        if crawl_run is not None and crawl_evidence_sha256 is not None:
+            binding = CrawlReplayBinding(
+                data_dir_path(load_config(config_path)) / DB_FILENAME,
+                crawl_run,
+                crawl_evidence_sha256,
+            )
+        return inspect_offline_replay(
+            manifest,
+            manifest_sha256,
+            runtime=runtime,
+            cancellation=token,
+            strict=strict,
+            binding=binding,
+        )
+
+    _emit_replay(action, token, as_json=as_json)
 
 
 def _emit_replay(
