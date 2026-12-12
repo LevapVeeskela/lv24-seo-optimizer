@@ -77,6 +77,9 @@ from lv24_seo.crawl.fetcher import (
 from lv24_seo.crawl.graph import GraphStats, build_graph, normalize_url
 from lv24_seo.crawl.html import parse_html
 from lv24_seo.crawl.models import FetchResult, Issue, PageData, RuleContext
+from lv24_seo.crawl.render_binding import CrawlReplayBinding
+from lv24_seo.crawl.render_broker import MAX_RESOURCE_BYTES
+from lv24_seo.crawl.render_capture import CrawlReplayPlan, inspect_crawl_snapshot
 from lv24_seo.crawl.rules import run_all
 from lv24_seo.crawl.sitemap import MAX_BYTES as SITEMAP_MAX_BYTES
 from lv24_seo.crawl.sitemap import OFF_ORIGIN_LOC, SitemapReader
@@ -426,6 +429,7 @@ class _CrawlOutcome:
     coverage_notes: list[str] = field(default_factory=list)
     finding_observations: dict[str, Any] | None = None
     finding_run_id: int | None = None
+    render_root: FetchResult | None = None
     cancelled: bool = False
     deferred_reason: str | None = None
     max_query_variants: int | None = None
@@ -3368,6 +3372,7 @@ class SeoService:
         workers: int = 1,
         adaptive: bool = False,
         job_claim: JobClaim | None = None,
+        render_plan: CrawlReplayPlan | None = None,
     ) -> dict[str, Any]:
         """Crawl one site within ``max_urls`` and persist pages and rule violations."""
         warnings: list[str] = []
@@ -3386,6 +3391,7 @@ class SeoService:
                 workers,
                 adaptive,
                 job_claim,
+                render_plan,
             ),
         )
 
@@ -3402,6 +3408,7 @@ class SeoService:
         workers: int = 1,
         adaptive: bool = False,
         job_claim: JobClaim | None = None,
+        render_plan: CrawlReplayPlan | None = None,
     ) -> dict[str, Any]:
         if job_claim is not None and (self._store is None or not include_finding_observations):
             raise SeoError(code=INVALID_INPUT, message="managed crawl requires stored observations")
@@ -3419,6 +3426,22 @@ class SeoService:
             raise SeoError(code=INVALID_INPUT, message="crawl workers must be 1..8")
         if type(adaptive) is not bool or (adaptive and workers < 2):
             raise SeoError(code=INVALID_INPUT, message="adaptive workers require --workers 2..8")
+        if render_plan is not None:
+            if (
+                self._store is None
+                or not self._config.crawl.respect_robots
+                or job_claim is not None
+                or workers != 1
+                or adaptive
+            ):
+                raise SeoError(
+                    code=INVALID_INPUT,
+                    message="snapshot replay requires stored serial robots crawl",
+                )
+            render_plan.preflight(resolved_start)
+            if cancellation is None:
+                cancellation = CrawlCancellation()
+            include_finding_observations = True
         started_at = utc_now()
         collector = (
             FindingCollector(
@@ -3442,6 +3465,7 @@ class SeoService:
                 max_query_variants=max_query_variants,
                 workers=workers,
                 adaptive=adaptive,
+                capture_root=render_plan is not None,
             )
         finally:
             close = getattr(fetcher, "close", None)
@@ -3603,6 +3627,36 @@ class SeoService:
                 *cast(list[str], meta.get("limitations", [])),
                 "Cancelled crawl: coverage incomplete.",
             ]
+        if render_plan is not None:
+            assert cancellation is not None and self._store is not None
+            meta["truncated"] = True
+            meta["limitations"] = [
+                *cast(list[str], meta.get("limitations", [])),
+                "Optional isolated snapshot replay is a separate partial diagnostic.",
+            ]
+            try:
+                if (
+                    outcome.render_root is None
+                    or outcome.finding_run_id is None
+                    or outcome.finding_observations is None
+                    or outcome.cancelled
+                    or outcome.deferred_reason is not None
+                    or cancellation.requested
+                ):
+                    raise SeoError(
+                        code=INVALID_INPUT, message="eligible committed crawl root unavailable"
+                    )
+                binding = CrawlReplayBinding(
+                    Path(self._store.path),
+                    outcome.finding_run_id,
+                    outcome.finding_observations["sha256"],
+                )
+                data["render_replay"] = inspect_crawl_snapshot(
+                    outcome.render_root, render_plan, binding, cancellation=cancellation
+                )
+            except SeoError as exc:
+                data["render_replay"] = fail(exc)
+                warnings.append("optional isolated replay unavailable; raw crawl retained")
         return ok(data, meta=meta, warnings=_unique(warnings))
 
     def _walk_site(
@@ -3616,6 +3670,7 @@ class SeoService:
         max_query_variants: int | None = None,
         workers: int = 1,
         adaptive: bool = False,
+        capture_root: bool = False,
     ) -> _CrawlOutcome:
         parts = urlsplit(start_url)
         site_url = f"{parts.scheme}://{parts.netloc}"
@@ -3653,6 +3708,7 @@ class SeoService:
         queue: deque[str] = deque([start_url])
         discovered = {normalize_url(start_url)}
         pages: list[PageData] = []
+        render_root: FetchResult | None = None
         errors: list[str] = []
         blocked: list[str] = []
         truncated = False
@@ -3846,6 +3902,16 @@ class SeoService:
                 pages.append(page)
                 if collector is not None:
                     collector.capture(page, result)
+                if (
+                    capture_root
+                    and url == start_url
+                    and result.url == start_url
+                    and result.final_url == start_url
+                    and result.status == 200
+                    and result.error is None
+                    and 1 <= len(result.body) <= MAX_RESOURCE_BYTES
+                ):
+                    render_root = result
                 if page.downgraded:
                     downgrades += 1
                 if page.status == 429:
@@ -3934,6 +4000,7 @@ class SeoService:
         outcome.adaptive_stats = controller.summary() if controller is not None else None
         outcome.max_query_variants = max_query_variants
         outcome.query_variant_cap_reached = query_variant_cap_reached
+        outcome.render_root = render_root
         outcome.cancelled = cancelled
         outcome.deferred_reason = deferred_reason
         outcome.sitemap_urls = list(sitemap_urls)

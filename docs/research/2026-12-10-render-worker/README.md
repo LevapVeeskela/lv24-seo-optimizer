@@ -89,3 +89,35 @@ The synthetic actual CLI-to-Fetcher-to-Chromium test used MockTransport only:
 three GET attempts, no cookie forwarding, H1/title/word_count changed,
 158-byte DOM, zero residual scopes, no public network. SIGINT handler restored.
 See cli-smoke.py.txt and cli-result.json.
+
+### W10: opt-in ordinary crawl snapshot replay
+
+The additive crawl interface requires explicit trusted Linux runtime and
+separate consent for post-crawl resource acquisition:
+
+    lv24-seo crawl --start https://example.com/ --max-urls 20 --render-runtime /trusted/runtime --render-script https://example.com/app.js --render-allow-network --strict --json
+
+Only a stored, serial, robots-respecting crawl is eligible. Runtime and
+explicit same-origin allowlist are checked before crawl acquisition. The
+start page's exact successful same-identity HTML bytes are retained only
+within this invocation (500 kB ceiling). Raw observations are committed
+first. Their exact evidence digest and root snapshot digest are checked
+before new resource acquisition and rechecked before and after replay.
+The trusted parent reacquires robots and only explicitly listed scripts
+or stylesheets, without reacquiring the root. The browser remains in the
+existing verified isolated scope, with no network fetch-on-miss. The new
+report is a separate partial diagnostic under data.render_replay, with
+separate request count/budget; raw crawl counts and findings are unchanged.
+Failures leave the raw committed crawl intact and return a nested error.
+No automatic resource discovery, capture on managed jobs, browser fallback,
+subresource contemporaneity claim, or rendered finding mutation.
+
+Actual WSL Ubuntu Chromium 159.0.8154.6 synthetic smoke ran the ordinary
+crawler with real Fetcher and MockTransport, then actual isolated Chromium.
+Three crawl requests, two post-crawl requests (robots and script), only one
+root request, changed H1/title, exact persisted root binding, one raw run,
+no replay writes on the Store and zero residual scopes. See
+crawl-snapshot-smoke.py.txt and crawl-snapshot-result.json.
+41 targeted regression tests passed on Windows; browser qualification
+is WSL only. Public-site, native distribution and independent security
+qualification remain open.
