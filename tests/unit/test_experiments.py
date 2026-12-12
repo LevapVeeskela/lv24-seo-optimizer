@@ -439,3 +439,19 @@ def test_shared_shock_sensitivity_no_positive_margin(tmp_path):
     db, raw, sha, ids = fixture(tmp_path, gain=0)
     data = evaluate(db, raw, sha, ids)["data"]
     assert data["shared_shock_sensitivity"]["positive_verdict_robustness_margin"] is None
+
+
+def test_frozen_shock_bound(tmp_path):
+    db, raw, _, ids = fixture(tmp_path, gain=5)
+    protocol = json.loads(raw)
+    protocol.update(version=2, shared_shock_bound=4)
+    raw = json.dumps(protocol).encode()
+    sha = hashlib.sha256(raw).hexdigest()
+    data = evaluate(db, raw, sha, ids)["data"]
+    assert data["verdict"] == "inconclusive"
+    assert data["shared_shock_sensitivity"]["conditional_interval"] == [1, 9]
+    assert data["automatic_actions_authorized"] is False
+    protocol["shared_shock_bound"] = 2
+    raw = json.dumps(protocol).encode()
+    sha = hashlib.sha256(raw).hexdigest()
+    assert evaluate(db, raw, sha, ids)["data"]["verdict"] == "observed_gain_above_mde"

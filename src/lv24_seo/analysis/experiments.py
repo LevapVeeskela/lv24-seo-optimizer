@@ -50,7 +50,7 @@ def load_protocol(raw: bytes, expected_sha256: str) -> dict[str, Any]:
         p = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=_unique_pairs)
         if (
             not isinstance(p, dict)
-            or set(p)
+            or set(p) - {"shared_shock_bound"}
             != {
                 "version",
                 "hypothesis",
@@ -65,7 +65,8 @@ def load_protocol(raw: bytes, expected_sha256: str) -> dict[str, Any]:
                 "stopping_rule",
             }
             or type(p["version"]) is not int
-            or p["version"] != 1
+            or p["version"] not in {1, 2}
+            or ("shared_shock_bound" in p) != (p["version"] == 2)
         ):
             raise ValueError("protocol shape")
         if not _sha(p["dataset_id"]):
@@ -87,6 +88,8 @@ def load_protocol(raw: bytes, expected_sha256: str) -> dict[str, Any]:
             raise ValueError("metric or direction")
         if p["stopping_rule"] != "fixed_three_windows_no_early_stop":
             raise ValueError("stopping rule")
+        if p["version"] == 2:
+            p["shared_shock_bound"] = _number(p["shared_shock_bound"])
         p["mde"] = _number(p["mde"])
         p["max_pretrend"] = _number(p["max_pretrend"])
         if p["max_pretrend"] > p["mde"]:
@@ -215,17 +218,23 @@ def evaluate_experiment(
     interval = _interval(effects) if len(effects) >= MIN_PAIRS else None
     if interval is not None and interval[1] - interval[0] > 2 * protocol["mde"]:
         reasons.append("interval_too_wide")
+    bound = protocol.get("shared_shock_bound")
+    guarded_interval = (
+        [interval[0] - bound, interval[1] + bound]
+        if interval is not None and bound is not None
+        else interval
+    )
     verdict = "inconclusive"
-    if not reasons and interval is not None:
-        if interval[0] >= protocol["mde"]:
+    if not reasons and guarded_interval is not None:
+        if guarded_interval[0] >= protocol["mde"]:
             verdict = "observed_gain_above_mde"
-        elif interval[1] < protocol["mde"]:
+        elif guarded_interval[1] < protocol["mde"]:
             verdict = "observed_gain_below_mde"
         else:
             reasons.append("interval_crosses_mde")
     return partial(
         {
-            "profile": "paired_seo_experiment_v1",
+            "profile": "paired_seo_experiment_v" + str(protocol["version"]),
             "protocol_sha256": protocol_sha256,
             "dataset_id": protocol["dataset_id"],
             "hypothesis": protocol["hypothesis"],
@@ -249,6 +258,8 @@ def evaluate_experiment(
             "shared_shock_sensitivity": {
                 "assumption": "additive differential post-window shock",
                 "bound_estimated": False,
+                "protocol_bound": bound,
+                "conditional_interval": guarded_interval if bound is not None else None,
                 "positive_verdict_robustness_margin": (
                     max(0.0, interval[0] - protocol["mde"])
                     if verdict == "observed_gain_above_mde" and interval is not None
