@@ -165,8 +165,11 @@ for kind in "$PACKAGE_KIND"; do
     --setenv XDG_CONFIG_HOME /tmp/qual-home/config --setenv XDG_DATA_HOME /tmp/qual-home/data \
     --setenv XDG_CACHE_HOME /tmp/qual-home/cache --setenv XDG_RUNTIME_DIR /tmp/qual-home/runtime \
     --setenv LV24_SEO_ALLOW_FILE_SECRETS 0 --setenv LANG C.UTF-8 --chdir /tmp/qual-home \
-    /usr/bin/dbus-run-session -- /usr/bin/xvfb-run -a /bin/bash -c '
+    /usr/bin/xvfb-run -a /usr/bin/dbus-run-session -- /bin/bash -c '
       set -euo pipefail
+      # D-Bus activated GTK portals must inherit the Xvfb DISPLAY.
+      test -n "${DISPLAY:-}"
+      /usr/bin/xdpyinfo -display "$DISPLAY" >/dev/null
       "/tmp/qualification/$1" version --json > /tmp/qual-home/engine.json
       "/tmp/qualification/$2" > /tmp/qual-home/desktop.log 2>&1 &
       pid=$!
