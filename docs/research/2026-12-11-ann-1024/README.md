@@ -1,6 +1,6 @@
 # Real 1024-node accepted-answer ANN diagnostic
 
-Status: scoring incomplete; no promotion. The fixed single-tag v2 protocol
+Status: scoring complete and independently verified; no promotion. The fixed single-tag v2 protocol
 acquired 1024 real query/document pairs, including the exact 192-pair prefix
 and 832 new distinct pairs. The combined-tag acquisition failure is retained.
 The original CPU scoring session stopped without a result artifact; no vectors
@@ -37,3 +37,38 @@ local validation confirmed 48 contiguous normalized vectors, including the
 unchanged 16-vector predecessor prefix. This is a progress observation,
 not an ANN result. The final report must separate all, initial and new
 cohorts; one accepted-answer positive per query, alternatives unjudged.
+
+## Completed result (2026-12-12)
+
+All 2048 vectors, 256 embedding requests, 1024 query groups and 10240
+ranking records completed on CPU. The independently implemented
+verify-final.py.txt read each original checkpoint, recomputed input
+hashes, vector norms, all cosine rankings and sign-sketch shortlists,
+all metrics and the 30 summary rows. Full-budget rankings equal exact
+rankings for all 1024 queries. verified-result.json binds the original
+local result and checkpoint inventory SHA-256; it contains no source
+texts or vectors. Full original artifacts remain local in the frozen
+corpus/checkpoint directories.
+
+| Candidates | Recall@5 | Mean overlap@5 | Median rank ms |
+|---:|---:|---:|---:|
+| 8 | 0.5732 | 0.8262 | 1.086 |
+| 16 | 0.5801 | 0.9434 | 1.519 |
+| 32 | 0.5859 | 0.9854 | 2.381 |
+| 64 | 0.5889 | 0.9986 | 4.192 |
+| 128 | 0.5889 | 0.9996 | 7.807 |
+| 256 | 0.5889 | 1.0000 | 14.877 |
+| 1024 | 0.5889 | 1.0000 | 56.488 |
+| Exact | 0.5889 | 1.0000 | 56.577 |
+
+At 64 candidates the aggregate recall, MRR and nDCG equal exact,
+while the mean overlap is 0.9986, not perfect. Median ranking-only
+latency is about 13.5x lower than exact on this run. At 256 candidates
+the top-five sets all match exact. Initial 192 and new 832 cohorts have
+exact recall 0.5521 and 0.5974 respectively. This is not an
+end-to-end speedup: embeddings required 1356.88s, and timing includes
+different resumed sessions under local load. Accepted answers are
+known positives; alternatives are unjudged. This completed diagnostic
+does not promote ANN, establish expert relevance, or tune thresholds.
+Exact ranking remains the default. The original combined-tag and
+uncheckpointed failures remain part of the research record.

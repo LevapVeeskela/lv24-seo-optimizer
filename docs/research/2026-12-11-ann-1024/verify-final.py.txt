@@ -1,0 +1,92 @@
+"""Independent verifier for the frozen 1024-pair run; no inference or network."""
+import hashlib,json,math,pathlib,statistics,sys
+
+def digest(p):
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+def canonical(v):
+    return json.dumps(v,sort_keys=True,separators=(",",":"),allow_nan=False).encode()
+def checked(p):
+    raw=p.read_bytes(); wrapper=json.loads(raw)
+    assert canonical(wrapper)==raw
+    assert set(wrapper)=={"sha256","payload"}
+    assert hashlib.sha256(canonical(wrapper["payload"])).hexdigest()==wrapper["sha256"]
+    return wrapper["payload"]
+def metrics(rank,gold):
+    if gold not in rank:return {"recall":0.,"mrr":0.,"ndcg":0.}
+    i=rank.index(gold)+1
+    return {"recall":1.,"mrr":1/i,"ndcg":1/math.log2(i+1)}
+
+if sys.flags.optimize:raise RuntimeError("assertions required")
+protocol,manifest,checkpoints,dest=map(pathlib.Path,sys.argv[1:])
+p=json.loads(protocol.read_bytes());m=json.loads(manifest.read_bytes())
+r=json.loads((checkpoints/"result.json").read_bytes())
+assert r["protocol_sha256"]==digest(protocol)
+assert r["manifest_sha256"]==digest(manifest)
+assert r["model_sha256"]==p["model"]["sha256"]
+assert r["promotion_authorized"] is False
+assert (r["documents"],r["queries"],r["dimensions"],r["requests"])==(1024,1024,1024,256)
+assert checked(checkpoints/"identity.json")==r["checkpoint_identity"]
+docs,queries=m["documents"],m["queries"]
+ids=[d["id"] for d in docs];inputs=[d["text"] for d in docs+queries]
+assert len(ids)==len(set(ids))==len(queries)==1024
+assert len({d["id"] for d in docs+queries})==2048
+assert sorted(x.name for x in checkpoints.glob("batch-*.json"))==[f"batch-{i:04d}.json" for i in range(0,2048,8)]
+vectors=[];inventory={}
+for i in range(0,2048,8):
+    f=checkpoints/f"batch-{i:04d}.json";v=checked(f)
+    inventory[f.name]=digest(f)
+    assert v["start"]==i and v["requests"]==1
+    assert v["inputs_sha256"]==hashlib.sha256(canonical(inputs[i:i+8])).hexdigest()
+    assert len(v["vectors"])==8
+    for row in v["vectors"]:
+        assert len(row)==1024 and all(type(x) in (int,float) and math.isfinite(x) for x in row)
+        assert abs(math.fsum(x*x for x in row)-1)<1e-6
+    vectors.extend(v["vectors"])
+assert sorted(x.name for x in checkpoints.glob("rank-*.json"))==[f"rank-{i:04d}.json" for i in range(1024)]
+def sign(v):
+    bits=0
+    for x in v:bits=(bits<<1)|int(x>=0)
+    return bits
+signatures=[sign(v) for v in vectors[:1024]]
+budgets=p["ranking"]["candidates"];records=[]
+for j,query in enumerate(queries):
+    f=checkpoints/f"rank-{j:04d}.json";group=checked(f);inventory[f.name]=digest(f)
+    assert len(group)==len(budgets)==10
+    assert len(query["relevance"])==1
+    gold=next(iter(query["relevance"]));assert gold in ids
+    q=vectors[1024+j];qs=sign(q)
+    scores=[sum(a*b for a,b in zip(q,v,strict=True)) for v in vectors[:1024]]
+    key=lambda i:(-scores[i],ids[i])
+    exact=[ids[i] for i in sorted(range(1024),key=key)[:5]]
+    candidate_order=sorted(range(1024),key=lambda i:((signatures[i]^qs).bit_count(),ids[i]))
+    for budget,row in zip(budgets,group,strict=True):
+        ann=[ids[i] for i in sorted(candidate_order[:budget],key=key)[:5]]
+        assert (row["query_id"],row["gold"],row["budget"])==(query["id"],gold,budget)
+        assert row["cohort"]==("initial" if j<192 else "new")
+        assert row["exact"]==exact and row["ann"]==ann
+        assert row["exact_metrics"]==metrics(exact,gold)
+        assert row["ann_metrics"]==metrics(ann,gold)
+        assert row["overlap"]==len(set(exact)&set(ann))/5
+        assert all(type(row[k]) in (int,float) and math.isfinite(row[k]) and row[k]>=0 for k in ("exact_seconds","ann_seconds"))
+        if budget==1024:assert exact==ann
+    records.extend(group)
+    if (j+1)%128==0:print("independently verified queries",j+1,flush=True)
+assert records==r["records"]
+assert len(records)==10240 and len(r["summary"])==30
+for summary in r["summary"]:
+    cohort=summary["cohort"];budget=summary["budget"]
+    selected=[x for x in records if x["budget"]==budget and (cohort=="all" or x["cohort"]==cohort)]
+    assert summary["queries"]==len(selected)
+    for kind in ("exact","ann"):
+        for metric in ("recall","mrr","ndcg"):
+            assert math.isclose(summary[kind][metric],statistics.mean(x[kind+"_metrics"][metric] for x in selected),abs_tol=1e-12)
+        assert summary["median_"+kind+"_seconds"]==statistics.median(x[kind+"_seconds"] for x in selected)
+    assert math.isclose(summary["mean_overlap"],statistics.mean(x["overlap"] for x in selected),abs_tol=1e-12)
+    assert summary["min_overlap"]==min(x["overlap"] for x in selected)
+assert {(s["cohort"],s["budget"]) for s in r["summary"]}=={(c,b) for c in ("all","initial","new") for b in budgets}
+receipt={"result_sha256":digest(checkpoints/"result.json"),"checkpoint_inventory_sha256":hashlib.sha256(canonical(inventory)).hexdigest(),
+    "validated_batches":256,"validated_vectors":2048,"verified_rank_groups":1024,"verified_records":10240,
+    "verified_summary_rows":30,"full_budget_exact_equality":True,"verifier_sha256":digest(pathlib.Path(__file__)),
+    "summary":{k:v for k,v in r.items() if k!="records"}}
+with dest.open("x",encoding="utf-8",newline="\n") as f:json.dump(receipt,f,indent=2,sort_keys=True,allow_nan=False);f.write("\n")
+print("INDEPENDENT_ANN_VERIFY_PASS",flush=True)
