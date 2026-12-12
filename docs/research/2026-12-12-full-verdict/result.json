@@ -1,0 +1,88 @@
+{
+  "pairs": 20,
+  "replicates": 100,
+  "results": [
+    {
+      "coverage": 91,
+      "effect": 0,
+      "reasons": {
+        "interval_crosses_mde": 1
+      },
+      "shared_sd": 0,
+      "trend": 0,
+      "unknown": false,
+      "verdicts": {
+        "inconclusive": 1,
+        "observed_gain_below_mde": 99
+      }
+    },
+    {
+      "coverage": 95,
+      "effect": 2,
+      "reasons": {
+        "interval_crosses_mde": 95
+      },
+      "shared_sd": 0,
+      "trend": 0,
+      "unknown": false,
+      "verdicts": {
+        "inconclusive": 95,
+        "observed_gain_above_mde": 3,
+        "observed_gain_below_mde": 2
+      }
+    },
+    {
+      "coverage": 96,
+      "effect": 5,
+      "reasons": {},
+      "shared_sd": 0,
+      "trend": 0,
+      "unknown": false,
+      "verdicts": {
+        "observed_gain_above_mde": 100
+      }
+    },
+    {
+      "coverage": 13,
+      "effect": 0,
+      "reasons": {
+        "interval_crosses_mde": 17
+      },
+      "shared_sd": 3,
+      "trend": 0,
+      "unknown": false,
+      "verdicts": {
+        "inconclusive": 17,
+        "observed_gain_above_mde": 17,
+        "observed_gain_below_mde": 66
+      }
+    },
+    {
+      "coverage": 90,
+      "effect": 5,
+      "reasons": {
+        "pretrend_equivalence_not_established": 100
+      },
+      "shared_sd": 0,
+      "trend": 3,
+      "unknown": false,
+      "verdicts": {
+        "inconclusive": 100
+      }
+    },
+    {
+      "coverage": 94,
+      "effect": 5,
+      "reasons": {
+        "confounders_not_cleared": 100
+      },
+      "shared_sd": 0,
+      "trend": 0,
+      "unknown": true,
+      "verdicts": {
+        "inconclusive": 100
+      }
+    }
+  ],
+  "seed": 20261212
+}
