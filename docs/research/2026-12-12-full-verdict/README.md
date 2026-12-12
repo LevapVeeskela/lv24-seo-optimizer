@@ -27,3 +27,5 @@ Do not interpret a positive verdict as authorization to act.
 Reproduce from repository root: uv run python docs/research/2026-12-12-full-verdict/reproduce.py.txt
 
 The production sensitivity field reports the conditional positive-verdict margin (lower bootstrap endpoint minus MDE), in clicks per page per day. It does not estimate a shock bound or correct coverage. Existing verdicts remain descriptive and unchanged.
+
+Protocol v2 requires a positive, finite shared_shock_bound in clicks per page per day, fixed by the protocol hash. Verdicts use the interval widened by that bound; v1 verdicts are unchanged. This is conditional sensitivity, not an estimated bound or a causal guarantee.

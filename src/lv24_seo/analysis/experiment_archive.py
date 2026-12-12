@@ -142,7 +142,10 @@ def experiment_write_lock(root: Path, sha: str) -> Iterator[None]:
 
 def result_identity(result: dict[str, Any]) -> tuple[bytes, str, str]:
     """Bind the exact canonical evaluation envelope, before adding any receipt."""
-    if not result.get("ok") or result["data"].get("profile") != "paired_seo_experiment_v1":
+    if not result.get("ok") or result["data"].get("profile") not in {
+        "paired_seo_experiment_v1",
+        "paired_seo_experiment_v2",
+    }:
         raise _invalid("require a valid paired experiment evaluation")
     protocol_sha256 = result["data"]["protocol_sha256"]
     if not _sha(protocol_sha256):

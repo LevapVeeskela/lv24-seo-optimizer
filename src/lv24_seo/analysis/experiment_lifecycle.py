@@ -43,7 +43,7 @@ def _summary(raw: bytes, digest: str, protocol: dict[str, Any], sha: str) -> dic
             raise ValueError("envelope")
         data, meta = envelope["data"], envelope["meta"]
         if (
-            data["profile"] != "paired_seo_experiment_v1"
+            data["profile"] not in {"paired_seo_experiment_v1", "paired_seo_experiment_v2"}
             or data["protocol_sha256"] != sha
             or data["technical_fix_verified"] is not False
             or data["automatic_actions_authorized"] is not False
