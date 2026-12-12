@@ -13,7 +13,7 @@ Entry points, in reading order:
 | Document | What it covers |
 |---|---|
 | [`cli.md`](cli.md) | 26 top-level commands, `--json` envelope, exit codes, `--strict` |
-| [`mcp.md`](mcp.md) | 18 tools, 3 resources, 3 prompts, annotations and write gates |
+| [`mcp.md`](mcp.md) | 20 tools, 3 resources, 3 prompts, annotations and write gates |
 | [`config.md`](config.md) | `seo.toml` keys, defaults, env overrides, secret storage |
 | [`data-sources.md`](data-sources.md) | per-provider capability, quota and honesty limits |
 | [`scheduling.md`](scheduling.md) | cron / systemd / Task Scheduler generators, SMTP, Telegram |

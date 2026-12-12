@@ -136,3 +136,55 @@ def test_mcp_worker_busy_cancel_and_shutdown(managed, monkeypatch, shutdown):
 def test_no_runner_for_embedded_service():
     server = create_server(SeoService(SeoConfig()))
     assert call(server, "seo_job_list")["error"]["code"] == "UPSTREAM_UNAVAILABLE"
+
+
+def test_guarded_recovery_via_mcp(managed, monkeypatch):
+    from lv24_seo.store.job_ledger import JobLedger
+    from lv24_seo.store.worker_guard import new_worker_guard
+
+    server, _cfg, db = managed
+
+    def forbidden(**kwargs):
+        pytest.fail("unexpected network")
+
+    monkeypatch.setattr("lv24_seo.services.Fetcher", forbidden)
+    job = call(server, "seo_job_start", allow_local_write=True)["data"]["job"]
+    jid, digest = job["id"], job["request_sha256"]
+    args = {"job_id": jid, "request_sha256": digest}
+    with new_worker_guard(db, jid) as guard, Store(db) as store:
+        ledger = JobLedger(store.conn, clock=lambda: 100.0)
+        claim = ledger.claim(jid, lease_seconds=1, guard=guard)
+        with store.atomic():
+            run = store.record_run("crawl", "synthetic", "partial")
+            ledger.attach_run_in_transaction(claim, run)
+        before = db.read_bytes()
+        inspect = call(server, "seo_job_recover_inspect", job_id=jid)
+        assert inspect["data"]["disposition"] == "expired_with_committed_run"
+        assert not inspect["data"]["replay_authorized"]
+        assert db.read_bytes() == before
+        assert call(server, "seo_job_recover_failed", **args)["error"]["code"] == "WRITE_DISABLED"
+        assert (
+            call(server, "seo_job_recover_failed", **args, allow_local_write=True)["error"]["code"]
+            == "WRITE_DISABLED"
+        )
+        blocked = call(
+            server,
+            "seo_job_recover_failed",
+            **args,
+            allow_local_write=True,
+            confirm_local_interrupted=True,
+        )
+        assert blocked["error"]["code"] == "INVALID_INPUT"
+        assert ledger.status(jid)["state"] == "running"
+    done = call(
+        server,
+        "seo_job_recover_failed",
+        **args,
+        allow_local_write=True,
+        confirm_local_interrupted=True,
+    )["data"]
+    assert done["job"]["state"] == "failed" and done["job"]["result_run_id"] == run
+    assert not done["replay_started"]
+    inspected = call(server, "seo_job_recover_inspect", job_id=jid)["data"]
+    assert inspected["reconciliation"]["evidence"] == "local_lifetime_guard"
+    assert not inspected["replay_authorized"]

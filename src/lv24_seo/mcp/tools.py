@@ -52,7 +52,14 @@ from lv24_seo.core.errors import (
 from lv24_seo.core.timeutil import compare_period
 from lv24_seo.core.write_gate import WRITE_SECRET_ENV, WriteGate, WritePlan
 from lv24_seo.core.write_gate import plan_hash as write_plan_hash
-from lv24_seo.job_control import job_page, job_status, queue_job, request_cancel
+from lv24_seo.job_control import (
+    job_page,
+    job_status,
+    queue_job,
+    reconcile_interrupted,
+    recovery_inspection,
+    request_cancel,
+)
 from lv24_seo.mcp.evidence import AuditMode, run_evidence_analysis
 from lv24_seo.mcp.job_runner import ManagedJobRunner
 from lv24_seo.report.models import Report, ReportSection
@@ -1448,6 +1455,37 @@ def build_job_cancel(state: ToolState) -> Callable[..., CallToolResult]:
     return seo_job_cancel
 
 
+def build_job_recover_inspect(state: ToolState) -> Callable[..., CallToolResult]:
+    def seo_job_recover_inspect(job_id: int) -> CallToolResult:
+        return respond(
+            "seo_job_recover_inspect",
+            lambda: recovery_inspection(_managed_jobs(state).config, job_id),
+        )
+
+    return seo_job_recover_inspect
+
+
+def build_job_recover_failed(state: ToolState) -> Callable[..., CallToolResult]:
+    def seo_job_recover_failed(
+        job_id: int,
+        request_sha256: str,
+        allow_local_write: bool = False,
+        confirm_local_interrupted: bool = False,
+    ) -> CallToolResult:
+        def action() -> Envelope:
+            _allow_local_write(allow_local_write)
+            if confirm_local_interrupted is not True:
+                raise SeoError(
+                    code=WRITE_DISABLED,
+                    message="explicit trusted local storage confirmation required",
+                )
+            return reconcile_interrupted(_managed_jobs(state).config, job_id, request_sha256)
+
+        return respond("seo_job_recover_failed", action)
+
+    return seo_job_recover_failed
+
+
 # -- registry pairing ------------------------------------------------------------------------
 
 TOOL_BUILDERS: dict[str, ToolBuilder] = {
@@ -1456,6 +1494,8 @@ TOOL_BUILDERS: dict[str, ToolBuilder] = {
     "seo_job_status": build_job_status,
     "seo_job_list": build_job_list,
     "seo_job_cancel": build_job_cancel,
+    "seo_job_recover_inspect": build_job_recover_inspect,
+    "seo_job_recover_failed": build_job_recover_failed,
     "seo_properties": build_properties,
     "gsc_search_analytics": build_gsc_search_analytics,
     "yandex_query_stats": build_yandex_query_stats,
