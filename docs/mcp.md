@@ -2,10 +2,10 @@
 
 Design rules:
 
-* **18 tools, not 50.** Agents pick better from a small, opinionated surface; the API shape stays
+* **20 tools, not 50.** Agents pick better from a small, opinionated surface; the API shape stays
   behind the adapter.
 * Names `{source}_{verb}_{object}` for primitives, `seo_{task}` for composed workflows.
-* Read-only by default. Six tools persist local state (managed job queue/launch/cancel, crawl/weekly snapshots and indexing
+* Read-only by default. Seven tools persist local state (managed job queue/launch/cancel/recovery, crawl/weekly snapshots and indexing
   events) and carry `readOnlyHint: false` with `writes_local_state: true`; gated write tools carry
   `destructiveHint: true`, require `allow_write=true` and a confirm token from a dry run, and use the
   same idempotency ledger as the CLI.
@@ -232,7 +232,7 @@ Exactly three resources — there is no `seo://property/{id}/baseline`.
 | `indexing_triage` | triage only, output as a fix plan |
 | `content_opportunities` | opportunities → prioritised backlog |
 
-Total: 18 tools, 3 resources, 3 prompts. `schemas/tools.json` is generated from
+Total: 20 tools, 3 resources, 3 prompts. `schemas/tools.json` is generated from
 `lv24_seo/mcp/registry.py` - never edit it by hand. The 0.15.4 release adds no MCP tool: the
 surface stays at 12. Bing URL submission, quota, sitemap-feed and crawl-issue views are
 CLI/desktop-only; `seo_sitemap_submit` still submits a sitemap, not a URL batch. The 0.9.0 release
@@ -311,3 +311,16 @@ close. A blocking acquisition can delay shutdown; no hard cancellation SLA.
 Process loss can still leave a held claim. Queue/cancel consent is local
 only; no provider mutation is authorized. Old seo_crawl_site stays available
 with its existing timeout semantics. Use the managed interface for new work.
+
+## Guarded interrupted-job recovery via MCP
+
+seo_job_recover_inspect reads the durable evidence and reconciliation audit.
+seo_job_recover_failed accepts job_id and exact request_sha256, with both
+allow_local_write=true and confirm_local_interrupted=true. The latter
+asserts trusted local storage, stable file identities, and no concurrent
+backup/restore; it is not a substitute for the actual lifetime guard.
+Both checks precede the shared ledger operation. Busy, missing, copied
+or legacy guards fail closed. Only failed is recorded, no new crawl,
+provider calls or replay. Existing linked results and checkpoints remain.
+Do not use on shared storage. The SDK tests execute the real local control
+plane with a held then released guard and verify the durable audit.

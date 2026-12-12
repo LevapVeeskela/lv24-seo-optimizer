@@ -1,6 +1,6 @@
 """MCP server assembly and transports (Wave 7, WP7.1 / WP7.4).
 
-The server surface is deliberately small: eighteen tools from
+The server surface is deliberately small: twenty tools from
 :data:`lv24_seo.mcp.registry.TOOLS`, three resources and three prompts. Tool
 implementations live in :mod:`lv24_seo.mcp.tools`; this module only registers them,
 adds resources/prompts and runs a transport.
@@ -82,7 +82,9 @@ _INSTRUCTIONS = (
     "The two write tools are disabled unless the caller explicitly passes `allow_write=true`. "
     "For managed crawls use seo_job_start, seo_job_run, seo_job_status, seo_job_list and "
     "seo_job_cancel; acceptance is not completion. Queue/cancel need allow_local_write=true; "
-    "run needs allow_network=true. CLI runs and MCP sessions share one SQLite history "
+    "run needs allow_network=true. Recovery inspection is read-only; recover_failed requires "
+    "local-write and local-storage confirmation plus the exact request digest. No replay. "
+    "CLI runs and MCP sessions share one SQLite history "
     "when the workspace is initialised "
     "(`lv24-seo init`); without it, snapshots are not saved."
 )
