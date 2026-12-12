@@ -199,3 +199,26 @@ endurance SLA. It does not qualify network mounts, backup/restore of
 active guards, native Desktop, or public-site acquisition. Local
 Windows execution on the schema-17 main source ae350e6 passed both
 tests; hosted multi-platform checks remain required.
+
+
+## Increment 7 - explicit terminal guard retention
+
+Schema 17 guard bindings and reconciliation receipts are preserved. An
+operator may move a specific released terminal guard to the same
+workspace's guard directory under retired/:
+
+    lv24-seo job guard-archive ID --request-sha256 SHA --confirm-local-offline --config seo.toml --json
+
+Stop all workspace workers and other access before invoking this local
+maintenance command. It requires the exact terminal job and request,
+the original workspace and guard identities and marker, and a
+non-waiting SQLite lifetime-lock probe. Missing, busy, replaced,
+ambiguous and active guards are refused. The archive is idempotent if
+the exact original is already there. The ledger and audit are unchanged;
+the guard is moved on the same filesystem, not deleted. No scan or
+automatic removal of unbound guard files is performed. Do not run on
+shared storage or during backup/restore. The operation does not claim
+worker termination, release active identities or authorize replay.
+Keep the entire guard directory, including retired evidence, in the
+operator's retention inventory. This is not a disk-space reclamation
+policy; unbound-file cleanup requires a separate offline protocol.

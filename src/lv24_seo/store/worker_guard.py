@@ -77,28 +77,85 @@ def new_worker_guard(db: Path, job_id: int) -> Iterator[WorkerGuard]:
 
 
 @contextmanager
+def _locked_guard(
+    db: Path,
+    path: Path,
+    job_id: int,
+    digest: str,
+    workspace_identity: str,
+    guard_identity: str,
+) -> Iterator[None]:
+    if file_identity(db.resolve()) != workspace_identity or file_identity(path) != guard_identity:
+        raise _invalid()
+    with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, timeout=0)) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if (
+            file_identity(path) != guard_identity
+            or file_identity(db.resolve()) != workspace_identity
+        ):
+            raise _invalid()
+        if conn.execute("SELECT job_id,owner_sha256 FROM marker").fetchall() != [(job_id, digest)]:
+            raise _invalid()
+        yield
+
+
+@contextmanager
 def released_worker_guard(
     db: Path, job_id: int, digest: str, workspace_identity: str, guard_identity: str
 ) -> Iterator[None]:
     try:
         path = _guard_path(db, digest, create=False)
-        if (
-            file_identity(db.resolve()) != workspace_identity
-            or file_identity(path) != guard_identity
+        # Keep the guard reserved throughout the ledger reconciliation transaction.
+        with _locked_guard(db, path, job_id, digest, workspace_identity, guard_identity):
+            yield
+    except (OSError, sqlite3.Error) as exc:
+        raise _invalid() from exc
+
+
+def archive_released_guard(
+    db: Path, job_id: int, digest: str, workspace_identity: str, guard_identity: str
+) -> bool:
+    """Move an exact, released terminal guard into same-directory retention.
+
+    Caller holds the workspace write transaction, has checked irreversible
+    terminal state, and confirmed offline trusted local storage. Never scan or
+    touch unbound files. Return True if already archived. No deletion.
+    """
+    try:
+        path = _guard_path(db, digest, create=False)
+        archive_dir = path.parent / "retired"
+        if (archive_dir.exists() or archive_dir.is_symlink()) and (
+            not archive_dir.is_dir() or archive_dir.resolve(strict=True) != archive_dir
         ):
             raise _invalid()
-        with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, timeout=0)) as conn:
-            conn.execute("BEGIN IMMEDIATE")
-            if (
-                file_identity(path) != guard_identity
-                or file_identity(db.resolve()) != workspace_identity
-            ):
+        archive = archive_dir / path.name
+        present = path.exists() or path.is_symlink()
+        archived = archive.exists() or archive.is_symlink()
+        if present == archived:
+            raise _invalid()  # Neither present, or ambiguous duplicate.
+        source = archive if archived else path
+        with _locked_guard(db, source, job_id, digest, workspace_identity, guard_identity):
+            pass
+        # Windows requires closing the SQLite handle before rename. The caller
+        # still holds the workspace transaction and the terminal job cannot
+        # become active again. A busy filesystem causes refusal.
+        for base in (path, archive):
+            for suffix in ("-journal", "-wal", "-shm"):
+                companion = base.with_name(base.name + suffix)
+                if companion.exists() or companion.is_symlink():
+                    raise _invalid()
+        if (
+            file_identity(source) != guard_identity
+            or file_identity(db.resolve()) != workspace_identity
+        ):
+            raise _invalid()
+        if not archived:
+            archive_dir.mkdir(mode=0o700, exist_ok=True)
+            if not archive_dir.is_dir() or archive_dir.resolve(strict=True) != archive_dir:
                 raise _invalid()
-            if conn.execute("SELECT job_id,owner_sha256 FROM marker").fetchall() != [
-                (job_id, digest)
-            ]:
+            if archive.exists() or archive.is_symlink():
                 raise _invalid()
-            # Keep the guard reserved throughout the ledger reconciliation transaction.
-            yield
+            source.rename(archive)
+        return archived
     except (OSError, sqlite3.Error) as exc:
         raise _invalid() from exc

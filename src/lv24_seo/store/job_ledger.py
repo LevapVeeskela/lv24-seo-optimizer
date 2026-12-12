@@ -20,7 +20,11 @@ from typing import Any
 
 from lv24_seo.core.errors import CONFIG_INVALID, INVALID_INPUT, SeoError
 from lv24_seo.store.db import SCHEMA_VERSION
-from lv24_seo.store.worker_guard import WorkerGuard, released_worker_guard
+from lv24_seo.store.worker_guard import (
+    WorkerGuard,
+    archive_released_guard,
+    released_worker_guard,
+)
 
 _SHA = re.compile(r"[0-9a-f]{64}")
 _PHASES = ("acquiring", "analyzing", "persisting")
@@ -356,6 +360,39 @@ class JobLedger:
                 "job": self._public(self._row(job_id), now),
                 "reconciled_at": now,
                 "guard_released": True,
+                "replay_started": False,
+            }
+
+    def archive_terminal_guard(self, job_id: int, expected_sha256: str) -> dict[str, Any]:
+        """Retain an exact terminal guard outside the active directory, never delete it."""
+        with self._transaction():
+            row = self._row(job_id)
+            if row["request_sha256"] != expected_sha256 or row["state"] not in (
+                "succeeded",
+                "failed",
+                "cancelled",
+            ):
+                raise _invalid("guard archive requires exact terminal job identity")
+            if not self.conn.execute("SELECT 1 FROM schema_migrations WHERE version=17").fetchone():
+                raise _invalid("guard archive requires schema 17")
+            binding = self.conn.execute(
+                "SELECT * FROM execution_job_guards WHERE job_id=?", (job_id,)
+            ).fetchone()
+            if binding is None:
+                raise _invalid("job lacks exact worker lifetime guard")
+            db = Path(self.conn.execute("PRAGMA database_list").fetchone()[2])
+            already = archive_released_guard(
+                db,
+                job_id,
+                binding["owner_sha256"],
+                binding["workspace_identity"],
+                binding["guard_identity"],
+            )
+            return {
+                "job": self._public(row, self._now()),
+                "guard_archived": True,
+                "already_archived": already,
+                "guard_deleted": False,
                 "replay_started": False,
             }
 
