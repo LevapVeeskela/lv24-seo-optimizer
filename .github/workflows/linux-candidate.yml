@@ -74,7 +74,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential curl wget file libssl-dev libxdo-dev \
             libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
-            libfuse2 patchelf rpm cpio bubblewrap xvfb xauth xdotool dbus-x11
+            libfuse2 patchelf rpm cpio libarchive-tools bubblewrap xvfb xauth xdotool dbus-x11
       - name: Build exact-wheel packages and launch extracted desktop
         run: bash scripts/qualify-linux-candidate.sh
       - name: Retain evidence

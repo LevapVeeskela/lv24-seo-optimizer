@@ -50,6 +50,8 @@ chmod -R a+rX src-tauri/engine/lv24-seo
 test "$(sha256sum src-tauri/engine/lv24-seo/lv24-seo | cut -d ' ' -f1)" = "$engine_digest"
 printf '%s\n' '{"bundle":{"createUpdaterArtifacts":false}}' > "$root/tauri.json"
 export APPIMAGE_EXTRACT_AND_RUN=1
+# Preserve the exact PyInstaller executable, including its appended archive.
+export NO_STRIP=1
 (umask 022; npm run tauri build -- --verbose --target "$TARGET" --bundles "$PACKAGE_KIND" --config "$root/tauri.json" -- --locked) 2>&1 | tee "$evidence/bundle.log"
 git diff --exit-code -- package-lock.json src-tauri/Cargo.lock src-tauri/tauri.conf.json
 bundle="$PWD/src-tauri/target/$TARGET/release/bundle"
@@ -70,9 +72,11 @@ for kind in "$PACKAGE_KIND"; do
     deb) dpkg-deb -x "$package" "$extracted";;
     rpm)
       rpm -qpl "$package" > "$evidence/rpm-package-files.txt"
-      # Separate decompression and extraction; preserve the exact failing command.
-      rpm2cpio "$package" > "$root/payload.cpio" 2> "$evidence/rpm2cpio.log"
-      (cd "$extracted"; cpio -idm --no-absolute-filenames < "$root/payload.cpio"         > "$evidence/rpm-extract.log" 2>&1);;
+      rpm -qp --queryformat '%{PAYLOADCOMPRESSOR}\n' "$package" > "$evidence/rpm-compressor.txt"
+      # Read the RPM payload directly through libarchive; no installation.
+      bsdtar -tf "$package" > "$evidence/rpm-archive-files.txt"
+      bsdtar -xf "$package" -C "$extracted" --no-same-owner --no-same-permissions \
+        > "$evidence/rpm-extract.log" 2>&1;;
     appimage)
       (cd "$extracted"; "$package" --appimage-extract > "$evidence/appimage-extract.log")
       extracted="$extracted/squashfs-root";;
