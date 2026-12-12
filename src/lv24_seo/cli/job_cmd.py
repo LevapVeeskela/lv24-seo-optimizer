@@ -13,6 +13,7 @@ from lv24_seo.core.config import load_config
 from lv24_seo.core.envelope import ok
 from lv24_seo.core.errors import WRITE_DISABLED, SeoError
 from lv24_seo.job_control import (
+    archive_terminal_guard,
     job_page,
     job_status,
     prepare_run,
@@ -146,5 +147,25 @@ def recover_failed(
                 code=WRITE_DISABLED, message="recovery requires --confirm-local-interrupted"
             )
         return reconcile_interrupted(load_config(config_path), job_id, expected_sha256)
+
+    _emit(action, as_json)
+
+
+@job_app.command("guard-archive")
+def guard_archive(
+    job_id: Annotated[int, typer.Argument(min=1)],
+    expected_sha256: Annotated[str, typer.Option("--request-sha256")],
+    confirm_local_offline: Annotated[bool, typer.Option("--confirm-local-offline")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Retain an exact released terminal guard; requires exclusive offline local maintenance."""
+
+    def action() -> dict[str, Any]:
+        if not confirm_local_offline:
+            raise SeoError(
+                code=WRITE_DISABLED, message="guard archive requires --confirm-local-offline"
+            )
+        return archive_terminal_guard(load_config(config_path), job_id, expected_sha256)
 
     _emit(action, as_json)

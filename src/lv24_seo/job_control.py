@@ -98,3 +98,19 @@ def reconcile_interrupted(config: SeoConfig, job_id: int, expected_sha256: str) 
             ]
         },
     )
+
+
+def archive_terminal_guard(config: SeoConfig, job_id: int, expected_sha256: str) -> dict[str, Any]:
+    return ok(
+        access_jobs(
+            config,
+            lambda ledger: ledger.archive_terminal_guard(job_id, expected_sha256),
+            write=True,
+        ),
+        meta={
+            "limitations": [
+                "Trusted offline local workspace only; terminal bound guard retained, not deleted.",
+                "No unbound file cleanup, recovery, replay or provider action.",
+            ]
+        },
+    )
