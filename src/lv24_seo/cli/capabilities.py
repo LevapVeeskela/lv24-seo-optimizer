@@ -13,6 +13,7 @@ FEATURES: dict[str, tuple[str, ...]] = {
     "job.recovery_inspection.v1": ("job", "recover-inspect", "--json"),
     "job.durable_run_link.v1": ("job", "status", "--json"),
     "job.foreground_crawl.v1": ("job", "run", "--allow-network"),
+    "crawl.isolated_snapshot_replay.v1": ("crawl", "--render-runtime", "--render-allow-network"),
     "crawl.adaptive_batches.v1": ("crawl", "--adaptive-workers"),
     "crawl.parallel_batches.v1": ("crawl", "--workers"),
     "report.action_plan.v1": ("report", "action-plan"),

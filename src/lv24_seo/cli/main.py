@@ -3260,15 +3260,44 @@ def crawl(
     observations: Annotated[bool, typer.Option("--observations")] = False,
     page_policy: Annotated[Path | None, typer.Option("--page-policy")] = None,
     finding_observations: Annotated[bool, typer.Option("--finding-observations")] = False,
+    render_runtime: Annotated[Path | None, typer.Option("--render-runtime")] = None,
+    render_script: Annotated[list[str] | None, typer.Option("--render-script")] = None,
+    render_stylesheet: Annotated[list[str] | None, typer.Option("--render-stylesheet")] = None,
+    render_allow_network: Annotated[bool, typer.Option("--render-allow-network")] = False,
     as_json: Annotated[
         bool, typer.Option("--json", help="Machine-readable envelope output.")
     ] = False,
 ) -> None:
     """Crawl one site within the URL budget and store pages and issues."""
 
-    token = CrawlCancellation() if cooperative_cancel else None
+    wants_render = render_runtime is not None or bool(
+        render_script or render_stylesheet or render_allow_network
+    )
+    token = CrawlCancellation() if cooperative_cancel or wants_render else None
 
     def action(service: SeoService, config: SeoConfig) -> dict[str, Any]:
+        if wants_render:
+            from lv24_seo.crawl.render_capture import CrawlReplayPlan
+
+            if render_runtime is None or not render_allow_network:
+                raise SeoError(
+                    code=INVALID_INPUT,
+                    message="render runtime and explicit network consent required",
+                )
+            return service.crawl_and_store(
+                start_url=start,
+                max_urls=max_urls,
+                include_observations=observations,
+                page_policy=page_policy,
+                include_finding_observations=True,
+                cancellation=token,
+                max_query_variants=max_query_variants,
+                workers=workers,
+                adaptive=adaptive,
+                render_plan=CrawlReplayPlan(
+                    render_runtime, tuple(render_script or []), tuple(render_stylesheet or [])
+                ),
+            )
         if max_query_variants is not None or workers != 1 or adaptive:
             return service.crawl_and_store(
                 start_url=start,

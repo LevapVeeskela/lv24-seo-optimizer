@@ -1,0 +1,61 @@
+"""Actual serial crawl to isolated Chromium on WSL, synthetic acquisition only."""
+import hashlib,json,pathlib,subprocess,sys,tempfile
+from unittest.mock import patch
+import httpx
+from lv24_seo.core.config import load_config
+from lv24_seo.crawl import render_acquire,render_supervisor
+from lv24_seo.crawl.fetcher import Fetcher
+from lv24_seo.crawl.render_capture import CrawlReplayPlan
+from lv24_seo.services import SeoService
+from lv24_seo.store import Store
+
+ROOT="https://fixture.invalid/"
+HTML=b'<!doctype html><html><head><title>Shell</title><link rel="canonical" href="https://fixture.invalid/"></head><body><h1>Raw</h1><script src="/app.js"></script></body></html>'
+JS=b"document.title='Hydrated';document.querySelector('h1').textContent='Rendered';"
+calls=[]
+def factory(parent,**kw):
+    def handle(req):
+        calls.append([parent,req.url.path])
+        assert not req.headers.get("cookie")
+        if req.url.path=="/robots.txt":return httpx.Response(200,text="User-agent: *\nDisallow:\n")
+        if req.url.path=="/sitemap.xml":return httpx.Response(404,text="missing")
+        if req.url.path=="/":
+            assert parent=="crawl"
+            return httpx.Response(200,content=HTML,headers={"Content-Type":"text/html"})
+        assert parent=="replay" and req.url.path=="/app.js"
+        return httpx.Response(200,content=JS,headers={"Content-Type":"application/javascript"})
+    return Fetcher(transport=httpx.MockTransport(handle),resolver=lambda _:["93.184.215.14"],**kw)
+def scopes():
+    return subprocess.check_output(["systemctl","--user","list-units","--type=scope","--all","--no-legend","lv24-seo-replay-*"],text=True).strip()
+assert not scopes()
+with tempfile.TemporaryDirectory() as d:
+    p=pathlib.Path(d);db=p/"seo.sqlite3";cfg=p/"seo.toml"
+    cfg.write_text('[storage]\ndata_dir="."\n[project]\nbase_url="https://fixture.invalid/"\n',encoding="utf-8")
+    with Store(db) as store:
+        service=SeoService(load_config(cfg),store=store)
+        actual=render_supervisor.render_replay
+        snapshots=[]
+        def observed(*a,**kw):
+            snapshots.append(store.conn.total_changes)
+            capture=actual(*a,**kw)
+            assert store.conn.total_changes==snapshots[-1]
+            return capture
+        with patch("lv24_seo.services.Fetcher",lambda **kw:factory("crawl",**kw)),patch.object(render_acquire,"Fetcher",lambda **kw:factory("replay",**kw)),patch.object(render_supervisor,"render_replay",observed):
+            result=service.crawl_and_store(start_url=ROOT,max_urls=5,
+                render_plan=CrawlReplayPlan(pathlib.Path(sys.argv[1]),(ROOT+"app.js",)))
+        assert result["ok"] and result["meta"]["truncated"],result
+        replay=result["data"]["render_replay"];assert replay["ok"],replay
+        data=replay["data"];binding=data["crawl_binding"]
+        assert binding["root_reused_from_crawl"] and binding["root_matches_stored_observation"]
+        assert binding["root_snapshot_sha256"]==hashlib.sha256(HTML).hexdigest()
+        assert not binding["subresource_provenance_verified"]
+        assert sorted(data["changed_signals"])==["h1","title"]
+        assert calls==[["crawl","/robots.txt"],["crawl","/sitemap.xml"],["crawl","/"],["replay","/robots.txt"],["replay","/app.js"]]
+        assert replay["meta"]["request_count"]==2 and result["data"]["summary"]["request_count"]==3
+        assert store.conn.execute("SELECT count(*) FROM runs").fetchone()[0]==1
+        assert len(snapshots)==1 and store.conn.total_changes==snapshots[0]
+        assert not scopes()
+        print(json.dumps({"binding":binding,"calls":calls,"changed_signals":data["changed_signals"],
+            "rendered_sha256":data["rendered"]["sha256"],"raw_runs":1,"raw_db_no_replay_writes":True,
+            "residual_scopes":0,"browser_version":data["browser_version"],"replay_requests":2,
+            "crawl_requests":3,"render_complete":False},sort_keys=True))

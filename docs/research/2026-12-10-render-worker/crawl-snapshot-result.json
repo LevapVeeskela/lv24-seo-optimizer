@@ -1,0 +1,45 @@
+{
+  "binding": {
+    "crawl_run_id": 1,
+    "evidence_sha256": "89467d20ea2d75abad31b68eb95476db80d08822baccb8e87ac5511c5d4071fd",
+    "root_matches_stored_observation": true,
+    "root_reused_from_crawl": true,
+    "root_snapshot_sha256": "74ccd34e839cc56119ef91b0758e0bee06a9a6f0cec4b7ace1f2d49ee12212fc",
+    "subresource_acquisition": "explicit_post_crawl_parent",
+    "subresource_provenance_verified": false
+  },
+  "browser_version": "159.0.8154.6",
+  "calls": [
+    [
+      "crawl",
+      "/robots.txt"
+    ],
+    [
+      "crawl",
+      "/sitemap.xml"
+    ],
+    [
+      "crawl",
+      "/"
+    ],
+    [
+      "replay",
+      "/robots.txt"
+    ],
+    [
+      "replay",
+      "/app.js"
+    ]
+  ],
+  "changed_signals": [
+    "h1",
+    "title"
+  ],
+  "crawl_requests": 3,
+  "raw_db_no_replay_writes": true,
+  "raw_runs": 1,
+  "render_complete": false,
+  "rendered_sha256": "e905cbadf65da587713200d3733cb8122a31082061a24d41a7841296d9297be2",
+  "replay_requests": 2,
+  "residual_scopes": 0
+}
