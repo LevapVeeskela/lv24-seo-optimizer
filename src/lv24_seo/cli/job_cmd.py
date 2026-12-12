@@ -17,6 +17,7 @@ from lv24_seo.job_control import (
     job_status,
     prepare_run,
     queue_job,
+    reconcile_interrupted,
     recovery_inspection,
     request_cancel,
 )
@@ -127,3 +128,23 @@ def inspect_recovery(
         [str(data.get("disposition", "")), "Replay is not authorized."] if payload.get("ok") else []
     )
     emit(payload, as_json=as_json, lines=lines)
+
+
+@job_app.command("recover-failed")
+def recover_failed(
+    job_id: Annotated[int, typer.Argument(min=1)],
+    expected_sha256: Annotated[str, typer.Option("--request-sha256")],
+    confirm_local: Annotated[bool, typer.Option("--confirm-local-interrupted")] = False,
+    config_path: Annotated[Path | None, typer.Option("--config")] = None,
+    as_json: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Resolve an expired guarded job as failed, only on trusted local storage."""
+
+    def action() -> dict[str, Any]:
+        if not confirm_local:
+            raise SeoError(
+                code=WRITE_DISABLED, message="recovery requires --confirm-local-interrupted"
+            )
+        return reconcile_interrupted(load_config(config_path), job_id, expected_sha256)
+
+    _emit(action, as_json)

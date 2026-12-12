@@ -89,11 +89,12 @@ def test_schema15_read_then_schema16_upgrade(tmp_path):
     with Store(tmp_path / "seo.sqlite3") as store:
         ledger = JobLedger(store.conn)
         job, _ = ledger.enqueue("d" * 64)
+        store.conn.execute("DROP TABLE execution_job_guards")
         store.conn.execute("DROP TABLE execution_job_progress")
-        store.conn.execute("DELETE FROM schema_migrations WHERE version=16")
+        store.conn.execute("DELETE FROM schema_migrations WHERE version>=16")
         store.conn.commit()
         before = ledger.status(job["id"])
         assert "progress" not in before
-        assert migrate(store.conn) == [16]
+        assert migrate(store.conn) == [16, 17]
         assert ledger.status(job["id"]) == {**before, "progress": None}
         assert migrate(store.conn) == []

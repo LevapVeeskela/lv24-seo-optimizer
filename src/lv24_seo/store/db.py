@@ -49,7 +49,7 @@ _WAL_ATTEMPTS = 5
 _WAL_RETRY_SECONDS = 0.05
 
 #: Current schema version. Bump when appending to ``_MIGRATIONS``.
-SCHEMA_VERSION = 16
+SCHEMA_VERSION = 17
 
 _MIGRATIONS: tuple[tuple[int, str, str], ...] = (
     # v1 backfills databases created before ``schema_migrations`` /
@@ -426,6 +426,19 @@ _MIGRATIONS: tuple[tuple[int, str, str], ...] = (
             observed_pages INTEGER NOT NULL CHECK (observed_pages BETWEEN 0 AND 1000),
             http_requests INTEGER NOT NULL CHECK (http_requests >= 0),
             updated_at INTEGER NOT NULL
+        );
+        """,
+    ),
+    (
+        17,
+        "Worker lifetime guard binding",
+        """
+        CREATE TABLE IF NOT EXISTS execution_job_guards (
+            job_id INTEGER PRIMARY KEY REFERENCES execution_jobs(id) ON DELETE RESTRICT,
+            owner_sha256 TEXT NOT NULL CHECK (length(owner_sha256)=64),
+            workspace_identity TEXT NOT NULL,
+            guard_identity TEXT NOT NULL,
+            reconciled_at INTEGER
         );
         """,
     ),

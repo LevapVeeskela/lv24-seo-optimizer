@@ -58,12 +58,13 @@ def test_schema14_status_then_additive_schema15(tmp_path):
     with Store(tmp_path / "seo.sqlite3") as store:
         ledger = JobLedger(store.conn)
         job, _ = ledger.enqueue("a" * 64)
+        store.conn.execute("DROP TABLE execution_job_guards")
         store.conn.execute("DROP TABLE execution_job_progress")
         store.conn.execute("DROP TABLE execution_job_runs")
         store.conn.execute("DELETE FROM schema_migrations WHERE version>=15")
         store.conn.commit()
         before = ledger.status(job["id"])
         assert "result_run_id" not in before
-        assert migrate(store.conn) == [15, 16]
+        assert migrate(store.conn) == [15, 16, 17]
         assert ledger.status(job["id"]) == {**before, "result_run_id": None, "progress": None}
         assert migrate(store.conn) == []

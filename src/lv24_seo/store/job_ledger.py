@@ -15,10 +15,12 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from lv24_seo.core.errors import CONFIG_INVALID, INVALID_INPUT, SeoError
 from lv24_seo.store.db import SCHEMA_VERSION
+from lv24_seo.store.worker_guard import WorkerGuard, released_worker_guard
 
 _SHA = re.compile(r"[0-9a-f]{64}")
 _PHASES = ("acquiring", "analyzing", "persisting")
@@ -159,7 +161,12 @@ class JobLedger:
             raise _invalid("execution lease must be 1..300 seconds")
 
     def claim(
-        self, job_id: int, *, lease_seconds: int = 30, expected_sha256: str | None = None
+        self,
+        job_id: int,
+        *,
+        lease_seconds: int = 30,
+        expected_sha256: str | None = None,
+        guard: WorkerGuard | None = None,
     ) -> JobClaim:
         self._lease(lease_seconds)
         with self._transaction():
@@ -169,12 +176,18 @@ class JobLedger:
             if row["state"] != "queued":
                 raise _invalid("execution job is not queued")
             now = self._now()
-            token = secrets.token_hex(32)
+            token = guard.token if guard is not None else secrets.token_hex(32)
             self.conn.execute(
                 "UPDATE execution_jobs SET state='running',updated_at=?,lease_until=?,"
                 "owner_sha256=? WHERE id=?",
                 (now, now + lease_seconds, hashlib.sha256(token.encode()).hexdigest(), job_id),
             )
+            if guard is not None:
+                self.conn.execute(
+                    "INSERT INTO execution_job_guards"
+                    "(job_id,owner_sha256,workspace_identity,guard_identity) VALUES (?,?,?,?)",
+                    (job_id, guard.owner_sha256, guard.workspace_identity, guard.guard_identity),
+                )
             return JobClaim(job_id, token)
 
     def _owned(self, claim: JobClaim) -> sqlite3.Row:
@@ -276,13 +289,74 @@ class JobLedger:
                 if job["lease_expired"]
                 else "active_lease"
             )
+            audit = None
+            if self.conn.execute("SELECT 1 FROM schema_migrations WHERE version=17").fetchone():
+                saved = self.conn.execute(
+                    "SELECT reconciled_at FROM execution_job_guards WHERE job_id=?", (job_id,)
+                ).fetchone()
+                if saved is not None and saved["reconciled_at"] is not None:
+                    audit = {
+                        "reconciled_at": saved["reconciled_at"],
+                        "outcome": "failed",
+                        "evidence": "local_lifetime_guard",
+                    }
             return {
                 "job": job,
                 "linked_run": run,
+                "reconciliation": audit,
                 "disposition": disposition,
                 "worker_stop_confirmed": False,
                 "replay_authorized": False,
                 "active_identity_held": active or job["state"] == "queued",
+            }
+
+    def _recoverable(self, job_id: int, expected_sha256: str) -> tuple[str, str, str]:
+        row = self._row(job_id)
+        if (
+            row["request_sha256"] != expected_sha256
+            or row["state"] not in ("running", "cancel_requested")
+            or row["lease_until"] > self._now()
+        ):
+            raise _invalid("recovery requires exact expired active job identity")
+        if not self.conn.execute("SELECT 1 FROM schema_migrations WHERE version=17").fetchone():
+            raise _invalid("recovery requires schema 17")
+        binding = self.conn.execute(
+            "SELECT * FROM execution_job_guards WHERE job_id=?", (job_id,)
+        ).fetchone()
+        if (
+            binding is None
+            or binding["owner_sha256"] != row["owner_sha256"]
+            or binding["reconciled_at"] is not None
+        ):
+            raise _invalid("job lacks exact worker lifetime guard")
+        return (
+            str(binding["owner_sha256"]),
+            str(binding["workspace_identity"]),
+            str(binding["guard_identity"]),
+        )
+
+    def reconcile_failed(self, job_id: int, expected_sha256: str) -> dict[str, Any]:
+        """Explicit local-only resolution; no success assertion or automatic replay."""
+        with self._transaction(write=False):
+            binding = self._recoverable(job_id, expected_sha256)
+            db = Path(self.conn.execute("PRAGMA database_list").fetchone()[2])
+        with released_worker_guard(db, job_id, *binding), self._transaction():
+            if self._recoverable(job_id, expected_sha256) != binding:
+                raise _invalid("worker identity changed during recovery")
+            now = self._now()
+            self.conn.execute(
+                "UPDATE execution_jobs SET state='failed',updated_at=?,finished_at=?,"
+                "lease_until=NULL,owner_sha256=NULL WHERE id=?",
+                (now, now, job_id),
+            )
+            self.conn.execute(
+                "UPDATE execution_job_guards SET reconciled_at=? WHERE job_id=?", (now, job_id)
+            )
+            return {
+                "job": self._public(self._row(job_id), now),
+                "reconciled_at": now,
+                "guard_released": True,
+                "replay_started": False,
             }
 
     def heartbeat(self, claim: JobClaim, *, lease_seconds: int = 30) -> dict[str, Any]:

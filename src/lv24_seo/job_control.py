@@ -84,3 +84,17 @@ def recovery_inspection(config: SeoConfig, job_id: int) -> dict[str, Any]:
             ]
         },
     )
+
+
+def reconcile_interrupted(config: SeoConfig, job_id: int, expected_sha256: str) -> dict[str, Any]:
+    return ok(
+        access_jobs(
+            config, lambda ledger: ledger.reconcile_failed(job_id, expected_sha256), write=True
+        ),
+        meta={
+            "limitations": [
+                "Local lifetime guard released; failed outcome recorded.",
+                "No replay, network acquisition or success assertion.",
+            ]
+        },
+    )
