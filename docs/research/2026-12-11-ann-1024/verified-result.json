@@ -1,0 +1,622 @@
+{
+  "checkpoint_inventory_sha256": "dd666ff204dd2afc801bcdf54ab0f5ba54d254cb14fafd155c450c083368ef31",
+  "full_budget_exact_equality": true,
+  "result_sha256": "2b513d9c129666be9dce92de84ec155af72484c95464200c10ae4821240b435f",
+  "summary": {
+    "build_seconds": 0.07195119999960298,
+    "checkpoint_identity": {
+      "ann": "ddf06297f41cff9444c4c211acb02aac36c909de9dfd307912ccda05c559aabd",
+      "encoder": "a9a0ec831ce70579fbe666f9767b2cf51f7bb25c076ac4f4509dc073d9e753d0",
+      "manifest": "6d655dbdfcd375c58b84379fa56c63b0dc3bd589461cb1b5fb77620cf0b99c39",
+      "model": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
+      "predecessor_batches": [
+        "9b088c8137e8a5a736a4866b6cc34f550019c372e1ea4a4708e7c9fb2e3c2635",
+        "409bc48198a02a8395cad2b44ad3ac847a354bdc3aa741dbeab38f0ff9a99659"
+      ],
+      "predecessor_identity_sha256": "ed979a8fbfe1538f9564c016c296b4fafd696369e0da6681d10219b20000b838",
+      "protocol": "13a1272d32d25c23dcac015b04859f2eda07b83924aa617e4d325f02de53c3c2",
+      "reproducer": "bab0a6069bd61771024edb18357af9fce25b970771848f11b401f7317f15187e",
+      "runtime": "3827a6b634a88073dc63b97edf6e0dc575d33ecf58268803ece0ed23216095fa",
+      "topics": "d857b8aa01802d306b9843466385355be300b182906b029f6614b1234834c9a1",
+      "transport_read_timeout_seconds": 60
+    },
+    "dimensions": 1024,
+    "documents": 1024,
+    "embedding_seconds": 1356.8834842000063,
+    "limits": [
+      "Fixed extension of previous 192 pairs (not a new holdout); new 832 pairs exclude initial and earlier 32 IDs. Report new and initial cohorts separately.",
+      "Broader tag population; accepted answers are known positives, alternatives unjudged; not independent expert SEO relevance.",
+      "No score-based selection or threshold tuning. Exact remains default. Mutable API pagination may omit records; no representativeness claim.",
+      "Anonymous public API, at most 25 question pages and 24 answer requests, stop on backoff/error. Retain failed gate without relaxing the minimum. Original texts and author attribution remain local.",
+      "No production change or promotion.",
+      "Separate protocol after the combined-tag search returned zero. No scoring observed; use ordered single-tag accepted searches with a shared request ceiling and deduplication. No more query expansion within this protocol."
+    ],
+    "manifest_sha256": "6d655dbdfcd375c58b84379fa56c63b0dc3bd589461cb1b5fb77620cf0b99c39",
+    "model_sha256": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
+    "profile": "real_webmaster_accepted_answer_ann_1024_single_tag_v2",
+    "promotion_authorized": false,
+    "protocol_sha256": "13a1272d32d25c23dcac015b04859f2eda07b83924aa617e4d325f02de53c3c2",
+    "queries": 1024,
+    "requests": 256,
+    "runtime_sha256": "3827a6b634a88073dc63b97edf6e0dc575d33ecf58268803ece0ed23216095fa",
+    "source_commit": "a2855940664b859593cd7f8dc500022c51e035e8",
+    "summary": [
+      {
+        "ann": {
+          "mrr": 0.4437174479166667,
+          "ndcg": 0.4760982174631978,
+          "recall": 0.5732421875
+        },
+        "budget": 8,
+        "cohort": "all",
+        "exact": {
+          "mrr": 0.44874674479166665,
+          "ndcg": 0.483650809245981,
+          "recall": 0.5888671875
+        },
+        "mean_overlap": 0.826171875,
+        "median_ann_seconds": 0.0010856999997486128,
+        "median_exact_seconds": 0.05657705000066926,
+        "min_overlap": 0.2,
+        "queries": 1024
+      },
+      {
+        "ann": {
+          "mrr": 0.44630533854166665,
+          "ndcg": 0.47967000629856044,
+          "recall": 0.580078125
+        },
+        "budget": 16,
+        "cohort": "all",
+        "exact": {
+          "mrr": 0.44874674479166665,
+          "ndcg": 0.483650809245981,
+          "recall": 0.5888671875
+        },
+        "mean_overlap": 0.943359375,
+        "median_ann_seconds": 0.0015187000008154428,
+        "median_exact_seconds": 0.05657705000066926,
+        "min_overlap": 0.4,
+        "queries": 1024
+      },
+      {
+        "ann": {
+          "mrr": 0.44798177083333335,
+          "ndcg": 0.4823641594751724,
+          "recall": 0.5859375
+        },
+        "budget": 32,
+        "cohort": "all",
+        "exact": {
+          "mrr": 0.44874674479166665,
+          "ndcg": 0.483650809245981,
+          "recall": 0.5888671875
+        },
+        "mean_overlap": 0.9853515625,
+        "median_ann_seconds": 0.0023809499989511096,
+        "median_exact_seconds": 0.05657705000066926,
+        "min_overlap": 0.4,
+        "queries": 1024
+      },
+      {
+        "ann": {
+          "mrr": 0.44874674479166665,
+          "ndcg": 0.483650809245981,
+          "recall": 0.5888671875
+        },
+        "budget": 64,
+        "cohort": "all",
+        "exact": {
+          "mrr": 0.44874674479166665,
+          "ndcg": 0.483650809245981,
+          "recall": 0.5888671875
+        },
+        "mean_overlap": 0.9986328125,
+        "median_ann_seconds": 0.004191749999336025,
+        "median_exact_seconds": 0.05657705000066926,
+        "min_overlap": 0.4,
+        "queries": 1024
+      },
+      {
+        "ann": {
+          "mrr": 0.44874674479166665,
+          "ndcg": 0.483650809245981,
+          "recall": 0.5888671875
+        },
+        "budget": 96,
+        "cohort": "all",
+        "exact": {
+          "mrr": 0.44874674479166665,
+          "ndcg": 0.483650809245981,
+          "recall": 0.5888671875
+        },
+        "mean_overlap": 0.9994140625,
+        "median_ann_seconds": 0.005905949999942095,
+        "median_exact_seconds": 0.05657705000066926,
+        "min_overlap": 0.8,
+        "queries": 1024
+      },
+      {
+        "ann": {
+          "mrr": 0.44874674479166665,
+          "ndcg": 0.483650809245981,
+          "recall": 0.5888671875
+        },
+        "budget": 128,
+        "cohort": "all",
+        "exact": {
+          "mrr": 0.44874674479166665,
+          "ndcg": 0.483650809245981,
+          "recall": 0.5888671875
+        },
+        "mean_overlap": 0.999609375,
+        "median_ann_seconds": 0.0078068000002531335,
+        "median_exact_seconds": 0.05657705000066926,
+        "min_overlap": 0.8,
+        "queries": 1024
+      },
+      {
+        "ann": {
+          "mrr": 0.44874674479166665,
+          "ndcg": 0.483650809245981,
+          "recall": 0.5888671875
+        },
+        "budget": 192,
+        "cohort": "all",
+        "exact": {
+          "mrr": 0.44874674479166665,
+          "ndcg": 0.483650809245981,
+          "recall": 0.5888671875
+        },
+        "mean_overlap": 0.9998046875,
+        "median_ann_seconds": 0.011426300000493939,
+        "median_exact_seconds": 0.05657705000066926,
+        "min_overlap": 0.8,
+        "queries": 1024
+      },
+      {
+        "ann": {
+          "mrr": 0.44874674479166665,
+          "ndcg": 0.483650809245981,
+          "recall": 0.5888671875
+        },
+        "budget": 256,
+        "cohort": "all",
+        "exact": {
+          "mrr": 0.44874674479166665,
+          "ndcg": 0.483650809245981,
+          "recall": 0.5888671875
+        },
+        "mean_overlap": 1.0,
+        "median_ann_seconds": 0.014876999999614782,
+        "median_exact_seconds": 0.05657705000066926,
+        "min_overlap": 1.0,
+        "queries": 1024
+      },
+      {
+        "ann": {
+          "mrr": 0.44874674479166665,
+          "ndcg": 0.483650809245981,
+          "recall": 0.5888671875
+        },
+        "budget": 512,
+        "cohort": "all",
+        "exact": {
+          "mrr": 0.44874674479166665,
+          "ndcg": 0.483650809245981,
+          "recall": 0.5888671875
+        },
+        "mean_overlap": 1.0,
+        "median_ann_seconds": 0.02876494999964052,
+        "median_exact_seconds": 0.05657705000066926,
+        "min_overlap": 1.0,
+        "queries": 1024
+      },
+      {
+        "ann": {
+          "mrr": 0.44874674479166665,
+          "ndcg": 0.483650809245981,
+          "recall": 0.5888671875
+        },
+        "budget": 1024,
+        "cohort": "all",
+        "exact": {
+          "mrr": 0.44874674479166665,
+          "ndcg": 0.483650809245981,
+          "recall": 0.5888671875
+        },
+        "mean_overlap": 1.0,
+        "median_ann_seconds": 0.0564878499999395,
+        "median_exact_seconds": 0.05657705000066926,
+        "min_overlap": 1.0,
+        "queries": 1024
+      },
+      {
+        "ann": {
+          "mrr": 0.4123263888888889,
+          "ndcg": 0.44205759869218386,
+          "recall": 0.53125
+        },
+        "budget": 8,
+        "cohort": "initial",
+        "exact": {
+          "mrr": 0.4162326388888889,
+          "ndcg": 0.44998704159216046,
+          "recall": 0.5520833333333334
+        },
+        "mean_overlap": 0.8229166666666666,
+        "median_ann_seconds": 0.0012103500002922374,
+        "median_exact_seconds": 0.06331204999969486,
+        "min_overlap": 0.2,
+        "queries": 192
+      },
+      {
+        "ann": {
+          "mrr": 0.41336805555555556,
+          "ndcg": 0.4452725787432769,
+          "recall": 0.5416666666666666
+        },
+        "budget": 16,
+        "cohort": "initial",
+        "exact": {
+          "mrr": 0.4162326388888889,
+          "ndcg": 0.44998704159216046,
+          "recall": 0.5520833333333334
+        },
+        "mean_overlap": 0.9354166666666667,
+        "median_ann_seconds": 0.0016774999994595419,
+        "median_exact_seconds": 0.06331204999969486,
+        "min_overlap": 0.6,
+        "queries": 192
+      },
+      {
+        "ann": {
+          "mrr": 0.4162326388888889,
+          "ndcg": 0.44998704159216046,
+          "recall": 0.5520833333333334
+        },
+        "budget": 32,
+        "cohort": "initial",
+        "exact": {
+          "mrr": 0.4162326388888889,
+          "ndcg": 0.44998704159216046,
+          "recall": 0.5520833333333334
+        },
+        "mean_overlap": 0.984375,
+        "median_ann_seconds": 0.0027246999998169485,
+        "median_exact_seconds": 0.06331204999969486,
+        "min_overlap": 0.6,
+        "queries": 192
+      },
+      {
+        "ann": {
+          "mrr": 0.4162326388888889,
+          "ndcg": 0.44998704159216046,
+          "recall": 0.5520833333333334
+        },
+        "budget": 64,
+        "cohort": "initial",
+        "exact": {
+          "mrr": 0.4162326388888889,
+          "ndcg": 0.44998704159216046,
+          "recall": 0.5520833333333334
+        },
+        "mean_overlap": 0.9989583333333333,
+        "median_ann_seconds": 0.0047014000001581735,
+        "median_exact_seconds": 0.06331204999969486,
+        "min_overlap": 0.8,
+        "queries": 192
+      },
+      {
+        "ann": {
+          "mrr": 0.4162326388888889,
+          "ndcg": 0.44998704159216046,
+          "recall": 0.5520833333333334
+        },
+        "budget": 96,
+        "cohort": "initial",
+        "exact": {
+          "mrr": 0.4162326388888889,
+          "ndcg": 0.44998704159216046,
+          "recall": 0.5520833333333334
+        },
+        "mean_overlap": 1.0,
+        "median_ann_seconds": 0.006803199999922072,
+        "median_exact_seconds": 0.06331204999969486,
+        "min_overlap": 1.0,
+        "queries": 192
+      },
+      {
+        "ann": {
+          "mrr": 0.4162326388888889,
+          "ndcg": 0.44998704159216046,
+          "recall": 0.5520833333333334
+        },
+        "budget": 128,
+        "cohort": "initial",
+        "exact": {
+          "mrr": 0.4162326388888889,
+          "ndcg": 0.44998704159216046,
+          "recall": 0.5520833333333334
+        },
+        "mean_overlap": 1.0,
+        "median_ann_seconds": 0.008796900000561436,
+        "median_exact_seconds": 0.06331204999969486,
+        "min_overlap": 1.0,
+        "queries": 192
+      },
+      {
+        "ann": {
+          "mrr": 0.4162326388888889,
+          "ndcg": 0.44998704159216046,
+          "recall": 0.5520833333333334
+        },
+        "budget": 192,
+        "cohort": "initial",
+        "exact": {
+          "mrr": 0.4162326388888889,
+          "ndcg": 0.44998704159216046,
+          "recall": 0.5520833333333334
+        },
+        "mean_overlap": 1.0,
+        "median_ann_seconds": 0.012914550000459712,
+        "median_exact_seconds": 0.06331204999969486,
+        "min_overlap": 1.0,
+        "queries": 192
+      },
+      {
+        "ann": {
+          "mrr": 0.4162326388888889,
+          "ndcg": 0.44998704159216046,
+          "recall": 0.5520833333333334
+        },
+        "budget": 256,
+        "cohort": "initial",
+        "exact": {
+          "mrr": 0.4162326388888889,
+          "ndcg": 0.44998704159216046,
+          "recall": 0.5520833333333334
+        },
+        "mean_overlap": 1.0,
+        "median_ann_seconds": 0.016725550000046496,
+        "median_exact_seconds": 0.06331204999969486,
+        "min_overlap": 1.0,
+        "queries": 192
+      },
+      {
+        "ann": {
+          "mrr": 0.4162326388888889,
+          "ndcg": 0.44998704159216046,
+          "recall": 0.5520833333333334
+        },
+        "budget": 512,
+        "cohort": "initial",
+        "exact": {
+          "mrr": 0.4162326388888889,
+          "ndcg": 0.44998704159216046,
+          "recall": 0.5520833333333334
+        },
+        "mean_overlap": 1.0,
+        "median_ann_seconds": 0.032889249999243475,
+        "median_exact_seconds": 0.06331204999969486,
+        "min_overlap": 1.0,
+        "queries": 192
+      },
+      {
+        "ann": {
+          "mrr": 0.4162326388888889,
+          "ndcg": 0.44998704159216046,
+          "recall": 0.5520833333333334
+        },
+        "budget": 1024,
+        "cohort": "initial",
+        "exact": {
+          "mrr": 0.4162326388888889,
+          "ndcg": 0.44998704159216046,
+          "recall": 0.5520833333333334
+        },
+        "mean_overlap": 1.0,
+        "median_ann_seconds": 0.06426639999972394,
+        "median_exact_seconds": 0.06331204999969486,
+        "min_overlap": 1.0,
+        "queries": 192
+      },
+      {
+        "ann": {
+          "mrr": 0.45096153846153847,
+          "ndcg": 0.4839537448718933,
+          "recall": 0.5829326923076923
+        },
+        "budget": 8,
+        "cohort": "new",
+        "exact": {
+          "mrr": 0.45625,
+          "ndcg": 0.49141937101224725,
+          "recall": 0.5973557692307693
+        },
+        "mean_overlap": 0.826923076923077,
+        "median_ann_seconds": 0.0010608499997033505,
+        "median_exact_seconds": 0.055213849999745435,
+        "min_overlap": 0.2,
+        "queries": 832
+      },
+      {
+        "ann": {
+          "mrr": 0.45390625,
+          "ndcg": 0.4876078741959336,
+          "recall": 0.5889423076923077
+        },
+        "budget": 16,
+        "cohort": "new",
+        "exact": {
+          "mrr": 0.45625,
+          "ndcg": 0.49141937101224725,
+          "recall": 0.5973557692307693
+        },
+        "mean_overlap": 0.9451923076923077,
+        "median_ann_seconds": 0.0014582000012524077,
+        "median_exact_seconds": 0.055213849999745435,
+        "min_overlap": 0.4,
+        "queries": 832
+      },
+      {
+        "ann": {
+          "mrr": 0.45530849358974357,
+          "ndcg": 0.4898358020635598,
+          "recall": 0.59375
+        },
+        "budget": 32,
+        "cohort": "new",
+        "exact": {
+          "mrr": 0.45625,
+          "ndcg": 0.49141937101224725,
+          "recall": 0.5973557692307693
+        },
+        "mean_overlap": 0.9855769230769231,
+        "median_ann_seconds": 0.0023105499994926504,
+        "median_exact_seconds": 0.055213849999745435,
+        "min_overlap": 0.4,
+        "queries": 832
+      },
+      {
+        "ann": {
+          "mrr": 0.45625,
+          "ndcg": 0.49141937101224725,
+          "recall": 0.5973557692307693
+        },
+        "budget": 64,
+        "cohort": "new",
+        "exact": {
+          "mrr": 0.45625,
+          "ndcg": 0.49141937101224725,
+          "recall": 0.5973557692307693
+        },
+        "mean_overlap": 0.9985576923076923,
+        "median_ann_seconds": 0.0040379500005656155,
+        "median_exact_seconds": 0.055213849999745435,
+        "min_overlap": 0.4,
+        "queries": 832
+      },
+      {
+        "ann": {
+          "mrr": 0.45625,
+          "ndcg": 0.49141937101224725,
+          "recall": 0.5973557692307693
+        },
+        "budget": 96,
+        "cohort": "new",
+        "exact": {
+          "mrr": 0.45625,
+          "ndcg": 0.49141937101224725,
+          "recall": 0.5973557692307693
+        },
+        "mean_overlap": 0.9992788461538461,
+        "median_ann_seconds": 0.005766399999629357,
+        "median_exact_seconds": 0.055213849999745435,
+        "min_overlap": 0.8,
+        "queries": 832
+      },
+      {
+        "ann": {
+          "mrr": 0.45625,
+          "ndcg": 0.49141937101224725,
+          "recall": 0.5973557692307693
+        },
+        "budget": 128,
+        "cohort": "new",
+        "exact": {
+          "mrr": 0.45625,
+          "ndcg": 0.49141937101224725,
+          "recall": 0.5973557692307693
+        },
+        "mean_overlap": 0.9995192307692308,
+        "median_ann_seconds": 0.007477900000594673,
+        "median_exact_seconds": 0.055213849999745435,
+        "min_overlap": 0.8,
+        "queries": 832
+      },
+      {
+        "ann": {
+          "mrr": 0.45625,
+          "ndcg": 0.49141937101224725,
+          "recall": 0.5973557692307693
+        },
+        "budget": 192,
+        "cohort": "new",
+        "exact": {
+          "mrr": 0.45625,
+          "ndcg": 0.49141937101224725,
+          "recall": 0.5973557692307693
+        },
+        "mean_overlap": 0.9997596153846153,
+        "median_ann_seconds": 0.011049600000660575,
+        "median_exact_seconds": 0.055213849999745435,
+        "min_overlap": 0.8,
+        "queries": 832
+      },
+      {
+        "ann": {
+          "mrr": 0.45625,
+          "ndcg": 0.49141937101224725,
+          "recall": 0.5973557692307693
+        },
+        "budget": 256,
+        "cohort": "new",
+        "exact": {
+          "mrr": 0.45625,
+          "ndcg": 0.49141937101224725,
+          "recall": 0.5973557692307693
+        },
+        "mean_overlap": 1.0,
+        "median_ann_seconds": 0.01440695000019332,
+        "median_exact_seconds": 0.055213849999745435,
+        "min_overlap": 1.0,
+        "queries": 832
+      },
+      {
+        "ann": {
+          "mrr": 0.45625,
+          "ndcg": 0.49141937101224725,
+          "recall": 0.5973557692307693
+        },
+        "budget": 512,
+        "cohort": "new",
+        "exact": {
+          "mrr": 0.45625,
+          "ndcg": 0.49141937101224725,
+          "recall": 0.5973557692307693
+        },
+        "mean_overlap": 1.0,
+        "median_ann_seconds": 0.027900299999600975,
+        "median_exact_seconds": 0.055213849999745435,
+        "min_overlap": 1.0,
+        "queries": 832
+      },
+      {
+        "ann": {
+          "mrr": 0.45625,
+          "ndcg": 0.49141937101224725,
+          "recall": 0.5973557692307693
+        },
+        "budget": 1024,
+        "cohort": "new",
+        "exact": {
+          "mrr": 0.45625,
+          "ndcg": 0.49141937101224725,
+          "recall": 0.5973557692307693
+        },
+        "mean_overlap": 1.0,
+        "median_ann_seconds": 0.05502794999938487,
+        "median_exact_seconds": 0.055213849999745435,
+        "min_overlap": 1.0,
+        "queries": 832
+      }
+    ]
+  },
+  "validated_batches": 256,
+  "validated_vectors": 2048,
+  "verified_rank_groups": 1024,
+  "verified_records": 10240,
+  "verified_summary_rows": 30,
+  "verifier_sha256": "a3fb51c0e36d1e11e02745329b82f2b26ad26e14cac6fc122d79d941323b7c30"
+}

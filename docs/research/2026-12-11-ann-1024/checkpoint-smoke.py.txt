@@ -1,0 +1,32 @@
+"""Synthetic checks of the exact resumable research script's checkpoint functions."""
+import ast,hashlib,json,math,os,pathlib,sys,tempfile
+source=pathlib.Path(sys.argv[1])
+tree=ast.parse(source.read_text(encoding="utf-8"))
+names={"canonical","atomic_write","publish","read","validate_batch","metrics","check_rank"}
+funcs=[x for x in tree.body if isinstance(x,ast.FunctionDef) and x.name in names]
+assert {x.name for x in funcs}==names
+def refused(f):
+    try:f()
+    except (AssertionError,FileExistsError,ValueError):return
+    raise AssertionError("unexpectedly accepted")
+with tempfile.TemporaryDirectory() as d:
+    ns={"hashlib":hashlib,"json":json,"math":math,"os":os,"pathlib":pathlib,"tempfile":tempfile,"out":pathlib.Path(d),"inputs":["a","b"],"spec":{"batch":2,"dimensions":2}}
+    exec(compile(ast.Module(body=funcs,type_ignores=[]),str(source),"exec"),ns)
+    p=pathlib.Path(d)/"batch.json"
+    v={"start":0,"inputs_sha256":hashlib.sha256(ns["canonical"](["a","b"])).hexdigest(),"vectors":[[1.,0.],[0.,1.]],"requests":1,"seconds":0.1}
+    assert ns["validate_batch"](v,0)==v
+    ns["publish"](p,v);assert ns["read"](p)==v
+    before=p.read_bytes()
+    refused(lambda:ns["publish"](p,{"other":1}));assert p.read_bytes()==before
+    p.write_bytes(before.replace(b'"seconds":0.1',b'"seconds":0.2'))
+    refused(lambda:ns["read"](p))
+    refused(lambda:ns["validate_batch"]({**v,"inputs_sha256":"0"*64},0))
+    refused(lambda:ns["validate_batch"]({**v,"vectors":[[0.,0.],[0.,1.]]},0))
+    refused(lambda:ns["validate_batch"]({**v,"vectors":[[float("nan"),0.],[0.,1.]]},0))
+    ns.update({"queries":[{"id":"q","relevance":{"a":2}}],"docs":[{"id":"a"},{"id":"b"}],"budgets":[1,2],"q":{"k":1},"n":2})
+    r={"query_id":"q","gold":"a","cohort":"initial","budget":1,"exact":["a"],"ann":["b"],"exact_metrics":ns["metrics"](["a"],"a"),"ann_metrics":ns["metrics"](["b"],"a"),"exact_seconds":.1,"ann_seconds":.1,"overlap":0}
+    full={**r,"budget":2,"ann":["a"],"ann_metrics":r["exact_metrics"],"overlap":1}
+    assert ns["check_rank"]([r,full],0)==[r,full]
+    refused(lambda:ns["check_rank"]([r,{**full,"overlap":0}],0))
+    refused(lambda:ns["check_rank"]([r,{**r,"budget":2}],0))
+print("checkpoint validation, tamper, no-overwrite, wrong identity, finite norm and full coverage PASS")

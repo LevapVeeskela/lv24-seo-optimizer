@@ -1,0 +1,80 @@
+{
+  "profile": "real_webmaster_accepted_answer_ann_1024_single_tag_v2",
+  "source_commit": "a2855940664b859593cd7f8dc500022c51e035e8",
+  "source": "Stack Exchange API 2.3, webmasters, accepted-answer SEO-related tags (OR); CC BY-SA 4.0",
+  "selection": {
+    "fromdate": 1525219200,
+    "todate": 1767225599,
+    "sort": "creation",
+    "order": "desc",
+    "pages": 25,
+    "pagesize": 100,
+    "max_documents": 1024,
+    "min_documents": 1024,
+    "exclude_manifest_sha256": "87eff9d2812ec9603b1879d136116df29e09d80038e05d207266266ea5cd6d23",
+    "exclude_prior_question_and_answer_ids": true,
+    "answer_batch": 50,
+    "max_requests": 54,
+    "max_response_bytes": 2000000,
+    "stop_on_backoff": true,
+    "first_page": 1,
+    "initial_manifest_sha256": "1642e88a143ad1f25baf83b242175e82cc6367c905d02205ae55a4c2b8dd9c39",
+    "initial_documents": 192,
+    "max_new_questions": 1200,
+    "tags": [
+      "seo",
+      "google-search",
+      "google-search-console",
+      "robots.txt",
+      "sitemap",
+      "canonical-url"
+    ],
+    "accepted": true,
+    "delay_seconds": 0.5,
+    "max_question_requests": 30
+  },
+  "model": {
+    "file": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+    "sha256": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
+    "runtime": "llama.cpp 9294 (0f3cb3fc8)",
+    "device": "CPU",
+    "threads": 4,
+    "context": 4096,
+    "port": 18133,
+    "pooling": "last",
+    "batch": 8,
+    "dimensions": 1024
+  },
+  "ranking": {
+    "k": 5,
+    "candidates": [
+      8,
+      16,
+      32,
+      64,
+      96,
+      128,
+      192,
+      256,
+      512,
+      1024
+    ],
+    "full_coverage": true,
+    "exact": "cosine with deterministic id tie break",
+    "metrics": [
+      "recall_at_5",
+      "mrr_at_5",
+      "ndcg_at_5",
+      "overlap_exact_at_5",
+      "median_rank_seconds"
+    ]
+  },
+  "limits": [
+    "Fixed extension of previous 192 pairs (not a new holdout); new 832 pairs exclude initial and earlier 32 IDs. Report new and initial cohorts separately.",
+    "Broader tag population; accepted answers are known positives, alternatives unjudged; not independent expert SEO relevance.",
+    "No score-based selection or threshold tuning. Exact remains default. Mutable API pagination may omit records; no representativeness claim.",
+    "Anonymous public API, at most 25 question pages and 24 answer requests, stop on backoff/error. Retain failed gate without relaxing the minimum. Original texts and author attribution remain local.",
+    "No production change or promotion.",
+    "Separate protocol after the combined-tag search returned zero. No scoring observed; use ordered single-tag accepted searches with a shared request ceiling and deduplication. No more query expansion within this protocol."
+  ]
+}
