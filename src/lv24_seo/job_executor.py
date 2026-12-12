@@ -23,6 +23,7 @@ from lv24_seo.crawl.cancellation import CrawlCancellation
 from lv24_seo.services import SeoService
 from lv24_seo.store import Store
 from lv24_seo.store.job_ledger import JobClaim, JobLedger
+from lv24_seo.store.worker_guard import new_worker_guard
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,11 +131,15 @@ def run_crawl_job(
     if request != crawl_request(config, request.start, request.max_urls):
         raise SeoError(code=INVALID_INPUT, message="execution request identity mismatch")
     db = existing_db(config)
-    with Store(db) as worker_store, Store(db) as monitor_store:
+    with (
+        new_worker_guard(db, job_id) as guard,
+        Store(db) as worker_store,
+        Store(db) as monitor_store,
+    ):
         service = SeoService(config, store=worker_store)
         ledger = JobLedger(monitor_store.conn)
         monitor_store.conn.execute("PRAGMA busy_timeout=1000")
-        claim = ledger.claim(job_id, lease_seconds=120, expected_sha256=request.digest)
+        claim = ledger.claim(job_id, lease_seconds=120, expected_sha256=request.digest, guard=guard)
         token = LedgerCancellation(ledger, claim, stop)
         if token.requested:
             if token.monitor_failed:

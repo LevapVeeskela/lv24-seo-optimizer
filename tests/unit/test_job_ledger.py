@@ -92,6 +92,7 @@ def test_schema14_migration_preserves_history(tmp_path):
     db = tmp_path / "seo.sqlite3"
     with Store(db) as store:
         conn = store.conn
+        conn.execute("DROP TABLE execution_job_guards")
         conn.execute("DROP TABLE execution_job_progress")
         conn.execute("DROP TABLE execution_job_runs")
         conn.execute("DROP TABLE execution_jobs")
@@ -100,7 +101,7 @@ def test_schema14_migration_preserves_history(tmp_path):
         before = [tuple(r) for r in conn.execute("SELECT * FROM schema_migrations")]
         with pytest.raises(SeoError, match="schema 14"):
             JobLedger(conn).enqueue(SHA)
-        assert migrate(conn) == [14, 15, 16]
+        assert migrate(conn) == [14, 15, 16, 17]
         assert migrate(conn) == []
         after = [tuple(r) for r in conn.execute("SELECT * FROM schema_migrations WHERE version<14")]
         assert before == after

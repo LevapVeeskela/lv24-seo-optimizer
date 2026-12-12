@@ -134,3 +134,42 @@ when the lease has expired and a run was committed. No PID matching,
 lease takeover, replay, release, or provider write is authorized.
 Verified cross-process worker-stop evidence and explicit reconciliation
 remain future work. No production workspace was migrated.
+
+## Increment 5 — guarded local interrupted-job reconciliation
+
+Schema 17 binds a newly claimed managed crawl to an independently locked
+SQLite guard file, its filesystem identity and the exact workspace file
+identity. The random owner token stays in memory; only its digest is
+recorded. The executor holds BEGIN IMMEDIATE on the guard from before
+claim until after its synchronous crawler and both Store contexts unwind.
+This is a lifetime scope, not a PID lookup or a lease timeout heuristic.
+
+    lv24-seo job recover-inspect ID --config seo.toml --json
+    lv24-seo job recover-failed ID --request-sha256 SHA --confirm-local-interrupted --config seo.toml --json
+
+The explicit recovery operation requires an exact expired active job
+identity, its schema-17 guard binding, the original files and marker,
+and exclusive acquisition of the guard without waiting. It rechecks the
+binding under a workspace write transaction while holding the guard,
+then records failed and a durable reconciliation timestamp atomically.
+A linked committed run and checkpoint are preserved. It never asserts
+successful completion, starts a network request, requeues or retries.
+A subsequent submission is a separate deliberate action. The inspection
+exposes the reconciliation audit, but is not itself recovery authorization.
+
+Only trusted local filesystems with SQLite locking and stable file identity
+are supported. Do not use this operation on shared/network storage, across
+WSL and host accessing the same workspace, or during backup/restore/file
+replacement. The confirmation flag explicitly asserts this precondition;
+network mount detection is not comprehensive. Missing, copied/replaced or
+busy guards and pre-schema-17 claims fail closed. Guard files are retained
+in the workspace's .seo.sqlite3.execution-guards directory, including
+unclaimed artifacts from a failed claim attempt; do not remove them while
+jobs are active. Backup copies may lack the original guard identity and
+are not recoverable by this mechanism. Retention/garbage collection is
+not implemented. No arbitrary worker kill, MCP or Desktop recovery-write
+surface is added. Native platform qualification remains required.
+
+Tests use synthetic workspaces, an abrupt subprocess exit, live subprocess
+refusal, explicit CLI consent, eight concurrent recovery attempts, missing
+and copied guards, and retained linked-run evidence. No production migration.
