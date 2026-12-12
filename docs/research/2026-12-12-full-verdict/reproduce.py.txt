@@ -1,0 +1,71 @@
+"""Synthetic full-verdict diagnostic; no provider access."""
+import hashlib
+import json
+import random
+from collections import Counter
+from datetime import date, timedelta
+
+from lv24_seo.analysis.experiments import CONFOUNDERS, evaluate_experiment, load_protocol
+from lv24_seo.store.datasets import DatasetIdentity
+from lv24_seo.store.repositories import content_hash
+
+N = 20
+REPS = 100
+SEED = 20261212
+SCENARIOS = [(0, 0, 0, False), (2, 0, 0, False), (5, 0, 0, False),
+             (0, 3, 0, False), (5, 0, 3, False), (5, 0, 0, True)]
+
+
+def main():
+    rng = random.Random(SEED)
+    identity = json.loads(json.dumps(DatasetIdentity.gsc("sc-domain:example.com", ("page",)).to_dict()))
+    dataset = content_hash(identity)
+    pairs = [{"treatment": f"https://example.com/t/{j}", "control": f"https://example.com/c/{j}"} for j in range(N)]
+    raw = json.dumps(dict(version=1, hypothesis="Synthetic diagnostic", dataset_id=dataset,
+        pre1_start="2026-10-01", window_days=7, metric="clicks_per_page_day",
+        direction="increase", mde=2, max_pretrend=0.5, pairs=pairs,
+        stopping_rule="fixed_three_windows_no_early_stop")).encode()
+    sha = hashlib.sha256(raw).hexdigest()
+    protocol = load_protocol(raw, sha)
+    results = []
+    for effect, shared_sd, trend, unknown in SCENARIOS:
+        counts = Counter()
+        reasons = Counter()
+        coverage = 0
+        for _ in range(REPS):
+            shock = rng.gauss(0, shared_sd)
+            pre = [round(7 * rng.gauss(trend, 0.3)) for _ in pairs]
+            post = [round(7 * (effect + shock + rng.gauss(0, 2))) for _ in pairs]
+            collections = []
+            for i in range(3):
+                rows = []
+                for j, pair in enumerate(pairs):
+                    base = 350 + 14*i
+                    delta = (pre[j] if i >= 1 else 0) + (post[j] if i == 2 else 0)
+                    rows.extend([dict(page=pair["treatment"], clicks=base+delta, impressions=2000),
+                                 dict(page=pair["control"], clicks=base, impressions=2000)])
+                start = date(2026,10,1)+timedelta(days=7*i)
+                meta = dict(fetched_at="2026-12-01T00:00:00Z", row_cap=1000,
+                            observed_count=len(rows), truncated=False, response_aggregation="byPage")
+                payload = dict(dataset_id=dataset, start=start.isoformat(),
+                               end=(start+timedelta(days=6)).isoformat(), metadata=meta, rows=rows)
+                collections.append(dict(**payload, identity=identity, collection_id=content_hash(payload),
+                                        coverage="provider_limited", fetched_at=meta["fetched_at"]))
+            checks = dict.fromkeys(CONFOUNDERS, "clear")
+            if unknown:
+                checks["tracking_change"] = "unknown"
+            data = evaluate_experiment(protocol, sha, collections, confounders=checks, strict=True)["data"]
+            assert not data["automatic_actions_authorized"]
+            counts[data["verdict"]] += 1
+            reasons.update(data["limitations_reasons"])
+            lo, hi = data["effect_bootstrap95"]
+            coverage += lo <= effect <= hi
+        if trend or unknown:
+            assert counts["observed_gain_above_mde"] == 0
+        results.append(dict(effect=effect, shared_sd=shared_sd, trend=trend, unknown=unknown,
+                            verdicts=dict(counts), reasons=dict(reasons), coverage=coverage))
+    print(json.dumps(dict(seed=SEED, pairs=N, replicates=REPS, results=results), indent=2, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
