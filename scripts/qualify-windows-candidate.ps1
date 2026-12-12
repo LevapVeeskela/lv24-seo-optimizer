@@ -1,4 +1,5 @@
 #Requires -Version 7.0
+param([ValidateSet('Build','Lifecycle')][string]$Phase = 'Build')
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') {
     throw 'Only disposable hosted Windows CI is allowed.'
@@ -16,9 +17,12 @@ New-Item -ItemType Directory -Force $evidence | Out-Null
 Copy-Item 'qualified-release/qualification.json' $evidence
 Set-Location $desktop
 if ((git rev-parse HEAD).Trim() -ne $env:DESKTOP_SHA) { throw 'Desktop commit mismatch.' }
-$root = Join-Path $env:RUNNER_TEMP ("lv24-exact-wheel-" + [guid]::NewGuid().ToString('N'))
+$root = Join-Path $env:RUNNER_TEMP ("lv24-exact-wheel-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT")
 $sidecar = Join-Path $root 'sidecar'
+if ($Phase -eq 'Build') {
 New-Item -ItemType Directory -Path $root | Out-Null
+Start-Transcript -Path (Join-Path $evidence 'windows-build.log')
+try {
 Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY,Env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD -ErrorAction SilentlyContinue
 npm ci
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -40,10 +44,23 @@ git diff --exit-code -- package-lock.json src-tauri/Cargo.lock src-tauri/tauri.c
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 $installers = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*-setup.exe' -File)
 if ($installers.Count -ne 1) { throw 'Expected exactly one installer.' }
+$receipt = @{ desktop = $env:DESKTOP_SHA; backend = $env:BACKEND_SHA; wheel = $digest; installer = $installers[0].FullName; sha256 = (Get-FileHash -LiteralPath $installers[0].FullName).Hash.ToLowerInvariant() }
+$receipt | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $evidence 'windows-build-receipt.json') -Encoding utf8
+} finally { Stop-Transcript }
+return
+}
+$receipt = Get-Content (Join-Path $evidence 'windows-build-receipt.json') -Raw | ConvertFrom-Json
+if ($receipt.desktop -ne $env:DESKTOP_SHA -or $receipt.backend -ne $env:BACKEND_SHA -or $receipt.wheel -ne $digest) { throw 'Build receipt mismatch.' }
+$info = Get-Content "$sidecar/build-info.json" -Raw | ConvertFrom-Json
+if (-not $info.qualificationOnly -or $info.engineWheelSha256 -ne $digest) { throw 'Sidecar metadata mismatch.' }
+$installers = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter '*-setup.exe' -File)
+if ($installers.Count -ne 1 -or $installers[0].FullName -ne $receipt.installer -or (Get-FileHash -LiteralPath $installers[0].FullName).Hash.ToLowerInvariant() -ne $receipt.sha256) { throw 'Installer identity mismatch.' }
+Start-Transcript -Path (Join-Path $evidence 'windows-lifecycle.log')
 $env:GITHUB_WORKSPACE = $desktop
 try {
     ./scripts/test-windows-installer.ps1 -Candidate $installers[0].FullName -ExpectedEngine 0.18.0 -ExpectedVersion 0.10.0 -ExpectedEngineSha256 $info.sha256 -ExpectedEngineRoot src-tauri/engine/lv24-seo
 } finally {
     if (Test-Path installer-lifecycle.json) { Copy-Item installer-lifecycle.json $evidence }
     $env:GITHUB_WORKSPACE = $workspace
+    Stop-Transcript
 }
