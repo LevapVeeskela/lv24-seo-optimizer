@@ -173,3 +173,29 @@ surface is added. Native platform qualification remains required.
 Tests use synthetic workspaces, an abrupt subprocess exit, live subprocess
 refusal, explicit CLI consent, eight concurrent recovery attempts, missing
 and copied guards, and retained linked-run evidence. No production migration.
+
+## Increment 6 — bounded concurrency and process-loss qualification
+
+The automated tests in tests/unit/test_job_concurrency_qualification.py
+exercise independent SQLite Store connections, not a mocked ledger.
+
+* Twelve threads contend in eight synchronized rounds (96 submissions
+  and 96 claim attempts). Each round has one exact request digest and
+  requires exactly one queued identity, one owning claim and one
+  terminal result. All other claims are refused. The final database must
+  contain eight jobs and eight guard bindings, pass integrity_check and
+  have no foreign-key violations.
+* A separate Python subprocess runs the real managed serial crawler
+  against a synthetic httpx transport and exits via os._exit(73) after
+  crawl persistence but before the terminal job receipt. The parent
+  verifies a held active identity, the actual committed run and
+  checkpoint (three HTTP requests), then uses an injected clock beyond
+  the stored lease. The explicit guarded reconciliation must retain
+  exactly that run, record the failed outcome and audit, and start no
+  replay. The clock injection does not alter the stored lease.
+
+This is bounded regression coverage, not a production throughput or
+endurance SLA. It does not qualify network mounts, backup/restore of
+active guards, native Desktop, or public-site acquisition. Local
+Windows execution on the schema-17 main source ae350e6 passed both
+tests; hosted multi-platform checks remain required.
