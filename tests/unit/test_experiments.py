@@ -423,3 +423,19 @@ def test_result_preview_binds_exact_archived_envelope(tmp_path, missing):
     assert db.read_bytes() == before_db
     assert protocol.read_bytes() == raw
     assert len(list(root.iterdir())) == 2
+
+
+def test_shared_shock_sensitivity_margin(tmp_path):
+    db, raw, sha, ids = fixture(tmp_path, gain=5)
+    data = evaluate(db, raw, sha, ids)["data"]
+    sensitivity = data["shared_shock_sensitivity"]
+    assert sensitivity["positive_verdict_robustness_margin"] == 3
+    assert sensitivity["bound_estimated"] is False
+    assert sensitivity["independence_verified"] is False
+    assert data["automatic_actions_authorized"] is False
+
+
+def test_shared_shock_sensitivity_no_positive_margin(tmp_path):
+    db, raw, sha, ids = fixture(tmp_path, gain=0)
+    data = evaluate(db, raw, sha, ids)["data"]
+    assert data["shared_shock_sensitivity"]["positive_verdict_robustness_margin"] is None

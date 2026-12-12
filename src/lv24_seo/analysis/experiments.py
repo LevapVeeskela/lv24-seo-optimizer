@@ -246,6 +246,16 @@ def evaluate_experiment(
             "effect_mean": effect_mean,
             "effect_bootstrap95": interval,
             "effect_pair_sd": stdev(effects) if len(effects) > 1 else None,
+            "shared_shock_sensitivity": {
+                "assumption": "additive differential post-window shock",
+                "bound_estimated": False,
+                "positive_verdict_robustness_margin": (
+                    max(0.0, interval[0] - protocol["mde"])
+                    if verdict == "observed_gain_above_mde" and interval is not None
+                    else None
+                ),
+                "independence_verified": False,
+            },
             "verdict": verdict,
             "limitations_reasons": reasons,
             "pairs": pair_results,
@@ -258,6 +268,8 @@ def evaluate_experiment(
             "Protocol hash binds bytes, not a trusted preregistration timestamp.",
             "Fixed equal weekday-balanced windows; no imputed missing pages or early stop.",
             "Nominal pair bootstrap interval assumes independent pairs; dependence can bias it.",
+            "Shared differential shocks are not identifiable from three windows; "
+            "the robustness margin is conditional, not an estimated shock bound.",
             "MDE/width and pretrend screens are not proof of statistical power or parallel trends.",
             "Confounder checks are caller attestations, not independently verified evidence.",
             "Technical verification and traffic impact are separate; no writes or deployment.",
