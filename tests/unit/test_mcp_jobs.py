@@ -101,7 +101,8 @@ def test_mcp_worker_busy_cancel_and_shutdown(managed, monkeypatch, shutdown):
         launched = call(server, "seo_job_run", job_id=jid, max_urls=5, allow_network=True)
         assert launched["data"]["accepted"] and not launched["data"]["completion_confirmed"]
         assert entered.wait(10)
-        assert call(server, "seo_job_status", job_id=jid)["data"]["job"]["state"] == "running"
+        active = call(server, "seo_job_status", job_id=jid)["data"]["job"]
+        assert active["state"] == "running" and active["progress"]["phase"] == "acquiring"
         busy = call(server, "seo_job_run", job_id=other["id"], max_urls=6, allow_network=True)
         assert busy["error"]["code"] == "UPSTREAM_UNAVAILABLE"
         if shutdown:
@@ -118,7 +119,10 @@ def test_mcp_worker_busy_cancel_and_shutdown(managed, monkeypatch, shutdown):
             while job_status(cfg, jid)["state"] not in ("cancelled", "failed", "succeeded"):
                 assert time.monotonic() < deadline
                 time.sleep(0.05)
-        assert job_status(cfg, jid)["state"] == "cancelled"
+        final = job_status(cfg, jid)
+        assert final["state"] == "cancelled"
+        assert final["progress"]["phase"] == "persisting"
+        assert final["progress"]["http_requests"] == 3
         assert job_status(cfg, other["id"])["state"] == "queued"
         assert calls == ["/robots.txt", "/sitemap.xml", "/"]
         with Store(db) as store:

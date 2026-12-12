@@ -101,6 +101,8 @@ def test_actual_crawl_job_with_separate_connection_cancel(tmp_path, monkeypatch,
             assert not created and held["state"] == "running"
             run = store.conn.execute("SELECT id,stats_json FROM runs").fetchone()
             assert held["result_run_id"] == run["id"]
+            assert held["progress"]["phase"] == "persisting"
+            assert held["progress"]["http_requests"] == 3
             assert json.loads(run["stats_json"])["finding_observations"]
             assert calls == ["/robots.txt", "/sitemap.xml", "/"]
         return
@@ -114,6 +116,9 @@ def test_actual_crawl_job_with_separate_connection_cancel(tmp_path, monkeypatch,
         else receipt["cancel_requested_at"] is None
     )
     assert receipt["result_run_id"] == result["meta"]["finding_run_id"]
+    assert receipt["progress"]["phase"] == "persisting"
+    assert receipt["progress"]["http_requests"] == result["data"]["summary"]["request_count"] == 3
+    assert receipt["progress"]["observed_pages"] == result["data"]["summary"]["urls"]
     assert cli(cfg, "status", jid)["data"]["job"] == receipt
     assert calls == ["/robots.txt", "/sitemap.xml", "/"]
     with Store(db) as store:

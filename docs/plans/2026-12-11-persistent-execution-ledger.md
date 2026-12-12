@@ -105,3 +105,32 @@ Tests cover committed link after simulated loss before terminal receipt,
 actual synthetic crawler success and cancellation, forged ownership,
 duplicate links, non-crawl run rejection, atomic rollback, reopen, and
 additive schema 14 to 15 migration. No public-site acquisition.
+
+## Increment 4 — durable checkpoints and recovery inspection
+
+Schema 16 adds a per-job progress checkpoint. Only the verified current
+claim may record it while the lease is valid. Phase and counters cannot
+regress. The serial crawler records acquiring, analyzing and persisting
+phases; writes within a phase are throttled to at most once a second,
+with phase transitions recorded immediately. observed_pages counts
+completed page observations (including blocked/error observations), not
+successful fetches or persisted rows. http_requests is the actual
+fetcher counter, including discovery. The checkpoint is not a guarantee
+of coverage or ETA. The persisting phase means persistence is being
+attempted; only result_run_id and terminal state establish the separately
+committed evidence. Checkpoint failure stops further acquisition and
+reports a monitor failure; no automatic retry. A blocking call cannot
+be preempted. Historical schema 14/15 status remains read-only compatible;
+no checkpoint is fabricated for historical rows.
+
+    lv24-seo job recover-inspect ID --config seo.toml --json
+
+The inspection returns a single read-only snapshot of the job, its linked
+crawl run if present, and one of queued_not_claimed, active_lease,
+expired_with_committed_run, expired_without_committed_run, terminal.
+It is NOT a recovery apply operation: worker_stop_confirmed and
+replay_authorized are always false. Active identity remains held even
+when the lease has expired and a run was committed. No PID matching,
+lease takeover, replay, release, or provider write is authorized.
+Verified cross-process worker-stop evidence and explicit reconciliation
+remain future work. No production workspace was migrated.

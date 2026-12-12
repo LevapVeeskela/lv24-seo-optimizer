@@ -461,3 +461,12 @@ CREATE TABLE IF NOT EXISTS execution_job_runs (
     job_id INTEGER PRIMARY KEY REFERENCES execution_jobs(id) ON DELETE RESTRICT,
     run_id INTEGER NOT NULL UNIQUE REFERENCES runs(id) ON DELETE RESTRICT
 );
+
+-- Schema 16: bounded managed crawl checkpoint counters.
+CREATE TABLE IF NOT EXISTS execution_job_progress (
+    job_id INTEGER PRIMARY KEY REFERENCES execution_jobs(id) ON DELETE RESTRICT,
+    phase INTEGER NOT NULL CHECK (phase BETWEEN 0 AND 2),
+    observed_pages INTEGER NOT NULL CHECK (observed_pages BETWEEN 0 AND 1000),
+    http_requests INTEGER NOT NULL CHECK (http_requests >= 0),
+    updated_at INTEGER NOT NULL
+);

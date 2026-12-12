@@ -21,6 +21,7 @@ from lv24_seo.core.errors import CONFIG_INVALID, INVALID_INPUT, SeoError
 from lv24_seo.store.db import SCHEMA_VERSION
 
 _SHA = re.compile(r"[0-9a-f]{64}")
+_PHASES = ("acquiring", "analyzing", "persisting")
 _PUBLIC = (
     "id",
     "kind",
@@ -83,6 +84,22 @@ class JobLedger:
                 "SELECT run_id FROM execution_job_runs WHERE job_id=?", (row["id"],)
             ).fetchone()
             result["result_run_id"] = None if link is None else link["run_id"]
+        if self.conn.execute("SELECT 1 FROM schema_migrations WHERE version=16").fetchone():
+            progress = self.conn.execute(
+                "SELECT phase,observed_pages,http_requests,updated_at "
+                "FROM execution_job_progress WHERE job_id=?",
+                (row["id"],),
+            ).fetchone()
+            result["progress"] = (
+                None
+                if progress is None
+                else {
+                    "phase": _PHASES[progress["phase"]],
+                    "observed_pages": progress["observed_pages"],
+                    "http_requests": progress["http_requests"],
+                    "updated_at": progress["updated_at"],
+                }
+            )
         result["lease_expired"] = row["lease_until"] is not None and row["lease_until"] <= now
         return result
 
@@ -196,6 +213,77 @@ class JobLedger:
         self.conn.execute(
             "INSERT INTO execution_job_runs(job_id,run_id) VALUES (?,?)", (claim.job_id, run_id)
         )
+
+    def record_progress(
+        self, claim: JobClaim, phase: str, observed_pages: int, http_requests: int
+    ) -> None:
+        if (
+            phase not in _PHASES
+            or type(observed_pages) is not int
+            or not 0 <= observed_pages <= 1000
+            or type(http_requests) is not int
+            or not 0 <= http_requests <= 2**63 - 1
+        ):
+            raise _invalid("invalid execution checkpoint")
+        step = _PHASES.index(phase)
+        with self._transaction():
+            row = self._owned(claim)
+            now = self._now()
+            if row["lease_until"] <= now:
+                raise _invalid("execution lease expired")
+            if not self.conn.execute("SELECT 1 FROM schema_migrations WHERE version=16").fetchone():
+                raise _invalid("execution progress requires schema 16")
+            previous = self.conn.execute(
+                "SELECT * FROM execution_job_progress WHERE job_id=?", (claim.job_id,)
+            ).fetchone()
+            if previous is not None and (
+                step < previous["phase"]
+                or observed_pages < previous["observed_pages"]
+                or http_requests < previous["http_requests"]
+            ):
+                raise _invalid("execution checkpoint cannot regress")
+            self.conn.execute(
+                """INSERT INTO execution_job_progress
+                (job_id,phase,observed_pages,http_requests,updated_at)
+                VALUES (?,?,?,?,?) ON CONFLICT(job_id) DO UPDATE SET phase=excluded.phase,
+                observed_pages=excluded.observed_pages,http_requests=excluded.http_requests,
+                updated_at=excluded.updated_at""",
+                (claim.job_id, step, observed_pages, http_requests, now),
+            )
+
+    def inspect_recovery(self, job_id: int) -> dict[str, Any]:
+        """A snapshot, never authority to release an active identity."""
+        with self._transaction(write=False):
+            job = self._public(self._row(job_id), self._now())
+            active = job["state"] in ("running", "cancel_requested")
+            run_id = job.get("result_run_id")
+            run = None
+            if run_id is not None:
+                linked = self.conn.execute(
+                    "SELECT id,kind,status,started_at,finished_at FROM runs WHERE id=?", (run_id,)
+                ).fetchone()
+                if linked is None or linked["kind"] != "crawl":
+                    raise _invalid("invalid linked crawl evidence")
+                run = dict(linked)
+            disposition = (
+                "queued_not_claimed"
+                if job["state"] == "queued"
+                else "terminal"
+                if not active
+                else "expired_with_committed_run"
+                if job["lease_expired"] and run is not None
+                else "expired_without_committed_run"
+                if job["lease_expired"]
+                else "active_lease"
+            )
+            return {
+                "job": job,
+                "linked_run": run,
+                "disposition": disposition,
+                "worker_stop_confirmed": False,
+                "replay_authorized": False,
+                "active_identity_held": active or job["state"] == "queued",
+            }
 
     def heartbeat(self, claim: JobClaim, *, lease_seconds: int = 30) -> dict[str, Any]:
         self._lease(lease_seconds)

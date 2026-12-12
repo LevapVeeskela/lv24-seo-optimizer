@@ -72,3 +72,15 @@ def prepare_run(config: SeoConfig, job_id: int, start: str | None, max_urls: int
     if row["state"] != "queued" or row["request_sha256"] != request.digest:
         raise SeoError(code=INVALID_INPUT, message="job not queued or request identity mismatch")
     return request
+
+
+def recovery_inspection(config: SeoConfig, job_id: int) -> dict[str, Any]:
+    return ok(
+        access_jobs(config, lambda ledger: ledger.inspect_recovery(job_id)),
+        meta={
+            "limitations": [
+                "Ledger snapshot only; not proof of worker termination.",
+                "No release, replay or provider action authorized.",
+            ]
+        },
+    )
