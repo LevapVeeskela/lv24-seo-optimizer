@@ -157,6 +157,12 @@ for kind in "$PACKAGE_KIND"; do
   chmod 700 "$gui/runtime"
   shell_rel="${shell#"$extracted"/}"
   engine_rel="${embedded#"$extracted"/}"
+  if [[ "$kind" == appimage ]]; then
+    # Use the packaged entrypoint so linuxdeploy's GTK hooks resolve WebKit
+    # helpers and resources relative to the extracted AppDir, not the home.
+    test -x "$extracted/AppRun"
+    shell_rel=AppRun
+  fi
   # Test packaged binaries in an isolated home, PID and network namespace.
   # Never launch the host desktop or use credentials.
   timeout 75s bwrap --unshare-net --unshare-pid --die-with-parent --ro-bind / / --dev /dev --proc /proc \
