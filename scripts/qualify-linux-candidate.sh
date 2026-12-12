@@ -52,6 +52,54 @@ printf '%s\n' '{"bundle":{"createUpdaterArtifacts":false}}' > "$root/tauri.json"
 export APPIMAGE_EXTRACT_AND_RUN=1
 # Preserve the exact PyInstaller executable, including its appended archive.
 export NO_STRIP=1
+if [[ "$PACKAGE_KIND" == appimage ]]; then
+  # linuxdeploy (including its GTK plugin) rewrites RPATH in every detected
+  # ELF, corrupting the exact PyInstaller sidecar even with NO_STRIP=1.
+  # Preserve only the pinned sidecar tree; normal desktop ELF relocation
+  # continues through the real patchelf.
+  export LV24_REAL_PATCHELF="$(command -v patchelf)"
+  export LV24_PROTECTED_ENGINE="$PWD/src-tauri/target/$TARGET/release/bundle/appimage/LV24 SEO Optimizer.AppDir/usr/lib/LV24 SEO Optimizer/engine/lv24-seo"
+  export LV24_PATCHELF_RECEIPT="$evidence/appimage-patchelf-skips.txt"
+  : > "$LV24_PATCHELF_RECEIPT"
+  cat > "$root/patchelf-preserve-engine" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "$#" -eq 3 && "$1" == --set-rpath ]]; then
+  if target=$(realpath -e -- "$3"); then
+    protected=$(realpath -m -- "$LV24_PROTECTED_ENGINE")
+    case "$target" in
+      "$protected"/*)
+        printf '%s\n' "$target" >> "$LV24_PATCHELF_RECEIPT"
+        exit 0
+        ;;
+    esac
+  fi
+fi
+exec "$LV24_REAL_PATCHELF" "$@"
+SH
+  chmod 700 "$root/patchelf-preserve-engine"
+  export PATCHELF="$root/patchelf-preserve-engine"
+  # Record every original file and symlink; no altered private runtime
+  # dependency may pass merely because the launcher digest matches.
+  cat > "$root/engine-manifest.py" <<'PY'
+import hashlib, json, sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+assert root.is_dir() and not root.is_symlink()
+entries = {}
+for path in sorted(root.rglob("*")):
+    rel = path.relative_to(root).as_posix()
+    if path.is_symlink():
+        entries[rel] = ["symlink", str(path.readlink())]
+    elif path.is_file():
+        entries[rel] = ["file", hashlib.sha256(path.read_bytes()).hexdigest()]
+    elif not path.is_dir():
+        raise ValueError(f"Unexpected engine entry: {rel}")
+print(json.dumps(entries, sort_keys=True))
+PY
+  python3 "$root/engine-manifest.py" src-tauri/engine/lv24-seo > "$evidence/appimage-engine-source.json"
+fi
 (umask 022; npm run tauri build -- --verbose --target "$TARGET" --bundles "$PACKAGE_KIND" --config "$root/tauri.json" -- --locked) 2>&1 | tee "$evidence/bundle.log"
 git diff --exit-code -- package-lock.json src-tauri/Cargo.lock src-tauri/tauri.conf.json
 bundle="$PWD/src-tauri/target/$TARGET/release/bundle"
@@ -96,6 +144,11 @@ for kind in "$PACKAGE_KIND"; do
   if [[ "$actual_engine_digest" != "$engine_digest" ]]; then
     echo 'Packaged engine bytes differ from exact qualified sidecar; refusing runtime gate.' >&2
     exit 1
+  fi
+  if [[ "$kind" == appimage ]]; then
+    grep -Fx -- "$LV24_PROTECTED_ENGINE/lv24-seo" "$LV24_PATCHELF_RECEIPT"
+    python3 "$root/engine-manifest.py" "$(dirname "$embedded")" > "$evidence/appimage-engine-extracted.json"
+    cmp "$evidence/appimage-engine-source.json" "$evidence/appimage-engine-extracted.json"
   fi
   file "$embedded" "$shell" > "$evidence/$kind-architecture.txt"
   test "$(grep -c 'x86-64' "$evidence/$kind-architecture.txt")" -eq 2
