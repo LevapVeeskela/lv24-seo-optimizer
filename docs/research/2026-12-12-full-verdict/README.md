@@ -25,3 +25,5 @@ noise limit generalization. No causal or real-site validation.
 Do not interpret a positive verdict as authorization to act.
 
 Reproduce from repository root: uv run python docs/research/2026-12-12-full-verdict/reproduce.py.txt
+
+The production sensitivity field reports the conditional positive-verdict margin (lower bootstrap endpoint minus MDE), in clicks per page per day. It does not estimate a shock bound or correct coverage. Existing verdicts remain descriptive and unchanged.
