@@ -1,0 +1,132 @@
+{
+  "ledger_prefix_unchanged": true,
+  "limitations": "Synthetic workspace, old wheel and lock verified against retained synthetic rehearsal; new wheel rebuilt offline from exact main, locked runtime dependencies hash-verified; no model or provider requests, not published artifact byte identity. No actual user database, provider calls, server deployment or Desktop. Rollback restores old backup to separate directory; no downgrade of migrated database.",
+  "migration_repeat_noop": true,
+  "new": {
+    "commit": "f5281e51a8ee35a8569ccf7b142410a0459cf160",
+    "lock_sha256": "e5262d2311e542c03ba7b8e4ff3b61eda149fb4972dc5e0d2fc9327e0895a14c",
+    "requirements_sha256": "31b11b5a743dee15ffbd7193307af9dd7df630e248e896a52bcbeb7d52754f5e",
+    "wheel_sha256": "a79558cf82eda53e3a0d114daeda5385a1a982ff9ea5e5b2b9456aa1f12a5163"
+  },
+  "new_archive_sha256": "dc4684c32ba71af8fbc7427020ea4f1d260014d382a919b79881140aec0d9a9a",
+  "new_backup_restore_exact_content": true,
+  "new_tables": 30,
+  "nonempty_old_tables": 8,
+  "old": {
+    "commit": "303c0b20674c6af9aa6760acfaabfe02616c9437",
+    "lock_sha256": "ab3b5402a91444dadbbcf906adeab8f55dc9c2671eac96595866fe1147cf7715",
+    "requirements_sha256": "5a0c4c77272b9f27748d452d2c37fa0827440d5051a663098c5a7a9b8b56c26f",
+    "wheel_sha256": "002adaa334912c4e4a02184a18dd9a175b2ef9cf8110069b9b8e8b389d5e7631"
+  },
+  "old_archive_sha256": "b45055cdb72ece9ceea27349539e5ef7b8e29453fe7dc321b57647a98e50cf6e",
+  "old_columns_unchanged": true,
+  "old_source_sha256": "efdffa577c9b5abd47bfb7aac2c2d71a35473ed560057a39477505d71cb133d5",
+  "old_table_fingerprints": {
+    "bot_daily": {
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "crawl_runs": {
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "gsc_collections": {
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "gsc_datasets": {
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "gsc_legacy_metrics": {
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "indexing_attempt_items": {
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "indexing_attempts": {
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "indexing_events": {
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "indexing_item_reconciliations": {
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "indexing_recovery_handoffs": {
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "indexing_recovery_settlements": {
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "indexing_runs": {
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "indexing_state": {
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "issues": {
+      "rows": 1,
+      "sha256": "be3e3044978dc7f2f6888dcd7386fc2647e3c2373bdbbd5293bcad2b91114736"
+    },
+    "metric_daily": {
+      "rows": 1,
+      "sha256": "f5f4ea127b9a3a1779973b13f37551458496b18262a9c6ee7a0e8be0575981f5"
+    },
+    "metric_windows": {
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "pages": {
+      "rows": 1,
+      "sha256": "cd2717043e21f1c054330f8aaaa530837563e5a88174a15e94e612b8272cb15d"
+    },
+    "properties": {
+      "rows": 1,
+      "sha256": "5b5a79c108b98340cd5aaad773b928bc7069b751fcab175f2a3683fd24670c29"
+    },
+    "quota_usage": {
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "report_delivery_attempts": {
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "runs": {
+      "rows": 1,
+      "sha256": "31fb6e7b931eb86be18390738bd6520df1e1a5da93ca38ba9ec6ed09594c7e06"
+    },
+    "sends": {
+      "rows": 2,
+      "sha256": "c23024c55c2260c9e783131739cce2e55217ca32b3147de589c423f59f0912dc"
+    },
+    "snapshots": {
+      "rows": 2,
+      "sha256": "3f6c45319b7f86d219fc41a906add3da3d2214ea5853d2e74b7717c8645593e5"
+    },
+    "tasks": {
+      "rows": 1,
+      "sha256": "048abac4c210b9491b0f546a91afc2c9931c17a3e46fdabd49bea300c39adef2"
+    },
+    "write_reconciliations": {
+      "rows": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    }
+  },
+  "old_tables": 25,
+  "rollback_schema12_exact_content": true,
+  "schema_after": 17,
+  "schema_before": 12,
+  "snapshot_and_send_history_verified": true,
+  "source_and_old_archive_unchanged": true
+}

@@ -1,0 +1,5 @@
+# Synthetic schema 12 to 17 release rehearsal (2026-12-14)
+
+Backend f5281e51a8ee35a8569ccf7b142410a0459cf160, CI 49325868454 PASS. Reused the verified old schema-12 wheel and lock evidence from the 2026-12-07 rehearsal; rebuilt current wheel from clean main and installed exact hash-locked dependencies in an isolated Python 3.12 environment. The newly bumped platformdirs dependency was downloaded from public PyPI with its lock hash verified. Reused the previous synthetic fixture and backup/restore procedure, with the expected ledger ending at 17 and all four new execution tables empty.
+
+All 25 old table fingerprints and 12 ledger entries matched, eight populated tables; 30 final application tables. Snapshot/delivery history, no-op repeated migration, new backup restoration, separate schema-12 rollback, source/archive integrity and SQLite checks passed. See [rehearsal.json](rehearsal.json) for exact digests and the [original procedure](../2026-12-07-distribution-upgrade/upgrade-rehearsal.py.txt). No actual workspace, provider call, deployment or bit-identical registry artifact claim.
