@@ -9,6 +9,11 @@ All notable changes to this project are documented here. Format follows
 
 Source candidate. See [release notes](docs/releases/0.18.0.md).
 
+* Add guarded managed crawl jobs (schema 14-17), explicit recovery and persisted progress/run identity.
+* Add opt-in isolated Chromium replay, snapshot-bound typed cloud review and bounded ANN diagnostics without default promotion.
+* Add frozen v2 conditional shared-shock bound and independent discrete/Monte Carlo diagnostics; dependence remains a limitation.
+* Pin isolated npm qualification install root and preserve frozen ANN evidence bytes. Synthetic schema 12-to-17 migration, backup and separate rollback verified.
+
 * Refuse unsupported SQLite migration ledgers before WAL setup or schema bootstrap; preserve legacy initialization and avoid opening future-schema databases with an incompatible engine.
 
 * Enforce report snapshot byte budgets, gzip completion and canonical JSON SHA-256 verification before report comparison, without mutating corrupt rows or replacing valid snapshots with oversized payloads.
