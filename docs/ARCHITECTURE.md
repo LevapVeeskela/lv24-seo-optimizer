@@ -1,6 +1,6 @@
 # Architecture
 
-Status: canonical system design for the published `lv24-seo 0.18.0` engine. Front door: [`../README.md`](../README.md);
+Status: canonical system design for the published `lv24-seo 0.18.1` engine. Front door: [`../README.md`](../README.md);
 agent contract: [`../AGENTS.md`](../AGENTS.md); diagram sources: [`architecture/`](architecture/).
 
 ## 1. Purpose and scope

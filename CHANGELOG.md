@@ -5,7 +5,9 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
-## [0.18.1] - candidate
+## [0.18.1] - 2026-12-14
+
+Published on PyPI, MCP Registry and npm. See [release notes](docs/releases/0.18.1.md).
 
 * Reject malformed network/PID namespace readiness before acknowledging the isolated Chromium worker; reject trailing IPC data, missing approved root and nonzero worker exit in regression tests. The synthetic WSL rerun after #161 passed; no default rendering or native Windows/macOS browser support is added.
 * Fix npm publication to pass an explicit local qualified tarball path; guarded recovery verifies immutable source and public Python artifact identity. No retagging.
