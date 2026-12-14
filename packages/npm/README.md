@@ -20,10 +20,7 @@ into the unpinned (`latest`) lookup.
 
 ## Status
 
-Beta. The source candidate `@lv24/seo 0.18.0` pins `lv24-seo 0.18.0` (not published). Engine 0.17.0 was published on 2026-12-06. The launcher
-ships 12 MCP tools (10 read-class: 7 pure read-only plus the 3 local-state
-writers annotated `readOnlyHint: false`), 3 resources, 3 prompts, 3 skills, the 25-command CLI,
-scheduler generators and a product-grade weekly email. Recent additions:
+Beta. The published `@lv24/seo 0.18.0` pins engine `0.18.0`; the source patch candidate `0.18.1` is not yet published. The engine exposes 20 MCP tools, three resources and three prompts, with distinct local-state and provider-write gates, and 26 top-level CLI commands. Recent additions:
 
 * **Full-platform read depth** — GSC URL Inspection, sitemap list/get and filtered search analytics;
   Yandex events/sitemaps/history/samples and a gated recrawl queue; organic Metrika pages, goals,
