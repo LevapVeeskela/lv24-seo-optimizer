@@ -5,6 +5,12 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.18.1] - candidate
+
+* Reject malformed network/PID namespace readiness before acknowledging the isolated Chromium worker; reject trailing IPC data, missing approved root and nonzero worker exit in regression tests. The synthetic WSL rerun after #161 passed; no default rendering or native Windows/macOS browser support is added.
+* Fix npm publication to pass an explicit local qualified tarball path; guarded recovery verifies immutable source and public Python artifact identity. No retagging.
+* Keep SQLite schema 17, CLI/MCP interfaces, provider quotas and confirmation gates unchanged. See [patch release notes](docs/releases/0.18.1.md).
+
 ## [0.18.0] - 2026-12-14
 
 Published on PyPI, MCP Registry and npm; recovered npm archive integrity independently verified. See [release notes](docs/releases/0.18.0.md).
