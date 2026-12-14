@@ -13,6 +13,7 @@ import io
 import json
 import os
 import platform
+import re
 import select
 import struct
 import subprocess
@@ -290,9 +291,9 @@ def _protocol(
         or ready["kind"] != "ready"
         or ready["browser"] != _BROWSER
         or not isinstance(ready["netns"], str)
-        or not ready["netns"].startswith("net:[")
+        or re.fullmatch(r"net:\[[1-9][0-9]*\]", ready["netns"]) is None
         or not isinstance(ready["pidns"], str)
-        or not ready["pidns"].startswith("pid:[")
+        or re.fullmatch(r"pid:\[[1-9][0-9]*\]", ready["pidns"]) is None
         or ready["netns"] == os.readlink("/proc/self/ns/net")
         or ready["pidns"] == os.readlink("/proc/self/ns/pid")
     ):

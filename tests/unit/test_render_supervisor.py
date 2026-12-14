@@ -95,7 +95,9 @@ def test_fixed_argv_has_no_network_or_shell_fallback(tmp_path):
     assert "--no-sandbox" not in argv and "--share-net" not in argv
 
 
-def protocol_setup(monkeypatch, tmp_path, *, ready_patch=None, result_patch=None, html=BODY):
+def protocol_setup(
+    monkeypatch, tmp_path, *, ready_patch=None, result_patch=None, html=BODY, include_request=True
+):
     proc = Mock()
     proc.stdin = Mock()
     proc.stdout = Mock()
@@ -124,7 +126,10 @@ def protocol_setup(monkeypatch, tmp_path, *, ready_patch=None, result_patch=None
         "sha256": hashlib.sha256(html).hexdigest(),
     }
     result.update(result_patch or {})
-    frames = [json.dumps(x).encode() for x in (ready, req, result)] + [html]
+    frames = [
+        json.dumps(x).encode()
+        for x in ([ready, req, result] if include_request else [ready, result])
+    ] + [html]
     reader = Mock(side_effect=frames)
     writer = Mock()
     verify = Mock()
@@ -288,3 +293,40 @@ def test_cancel_during_cleanup_discards_success(monkeypatch, tmp_path):
     monkeypatch.setattr(rs, "_cleanup", cleanup)
     with pytest.raises(SeoError, match="cancelled"):
         rs.render_replay(broker(), runtime=tmp_path, cancellation=token)
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"netns": "net:["},
+        {"netns": "net:[not-a-number]"},
+        {"pidns": "pid:[2]trailing"},
+        {"pidns": "pid:[0]"},
+    ],
+)
+def test_malformed_namespace_rejected_before_ack(monkeypatch, tmp_path, patch):
+    proc, writer, verify = protocol_setup(monkeypatch, tmp_path, ready_patch=patch)
+    with pytest.raises(SeoError, match="readiness rejected"):
+        rs._protocol(proc, broker(), "fixture.scope", time.monotonic() + 3, [])
+    writer.assert_not_called()
+    verify.assert_not_called()
+
+
+def test_result_without_approved_document_rejected(monkeypatch, tmp_path):
+    proc, _, _ = protocol_setup(monkeypatch, tmp_path, include_request=False)
+    with pytest.raises(SeoError, match="incomplete session"):
+        rs._protocol(proc, broker(), "fixture.scope", time.monotonic() + 3, [])
+
+
+def test_trailing_bytes_reject_capture(monkeypatch, tmp_path):
+    proc, _, _ = protocol_setup(monkeypatch, tmp_path)
+    rs.os.read.return_value = b"x"
+    with pytest.raises(SeoError, match="trailing data"):
+        rs._protocol(proc, broker(), "fixture.scope", time.monotonic() + 3, [])
+
+
+def test_nonzero_worker_exit_rejects_capture(monkeypatch, tmp_path):
+    proc, _, _ = protocol_setup(monkeypatch, tmp_path)
+    proc.wait.return_value = 1
+    with pytest.raises(SeoError, match="worker failed"):
+        rs._protocol(proc, broker(), "fixture.scope", time.monotonic() + 3, [])
