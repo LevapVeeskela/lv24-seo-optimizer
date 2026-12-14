@@ -5,9 +5,9 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
-## [0.18.0] - Unreleased
+## [0.18.0] - 2026-12-14
 
-Source candidate. See [release notes](docs/releases/0.18.0.md).
+Published on PyPI and MCP Registry; npm recovery tracked separately. See [release notes](docs/releases/0.18.0.md).
 
 * Add guarded managed crawl jobs (schema 14-17), explicit recovery and persisted progress/run identity.
 * Add opt-in isolated Chromium replay, snapshot-bound typed cloud review and bounded ANN diagnostics without default promotion.

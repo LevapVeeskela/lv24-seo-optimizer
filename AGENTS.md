@@ -2,7 +2,7 @@
 
 ## Start here
 
-1. `README.md` — product, quick start, status (source candidate `0.18.0`; published engine `0.17.0`).
+1. `README.md` — product, quick start, status (published engine `0.18.0` on PyPI and MCP Registry; check npm status in release notes).
 2. `docs/ARCHITECTURE.md` — layers, provider envelope, schema v17, report/delivery, release gates.
 3. `docs/README.md` — doc map; `docs/architecture/` — four diagrams and their `.mmd` sources.
 4. Code entry points: `src/lv24_seo/cli/main.py`, `src/lv24_seo/mcp/registry.py` (tool metadata
@@ -24,7 +24,7 @@ Cursor, Gemini, Aider). `CLAUDE.md` is a pointer to this file — never let the 
 | Surface | Entry point | Contract |
 |---|---|---|
 | CLI | `src/lv24_seo/cli/` | every command supports `--json`, returns `{ok,data,meta,warnings}`, stable exit codes |
-| MCP server | `src/lv24_seo/mcp/` | 13 stable tools, read-only by default, `structuredContent` + text fallback |
+| MCP server | `src/lv24_seo/mcp/` | 20 stable tools, read-only by default, `structuredContent` + text fallback |
 | Skills | `skills/*/SKILL.md` | canonical skill, installed anywhere via `lv24-seo export skills` (editor mirrors planned) |
 | Automation | `src/lv24_seo/automation/` | cron / systemd / Task Scheduler generators, email + Telegram delivery |
 
@@ -46,7 +46,7 @@ Single source of truth for tool metadata: `src/lv24_seo/mcp/registry.py`. CLI he
 5. **No scraping of SERPs.** Rank tracking uses provider APIs (GSC, Yandex Webmaster), never HTML
    scraping of Google/Yandex result pages.
 6. **No vendor resale.** If a paid provider is integrated, the user supplies their own key and the
-   data stays local.
+   data stays local by default; optional cloud review may send only bounded typed evidence with explicit consent.
 7. **Windows, macOS and Linux must all work.** No POSIX-only paths in user-facing commands; shell
    snippets in docs come in both bash and PowerShell where relevant.
 8. **Deterministic output.** Report and CLI output is stable enough to diff between runs (sorted keys,

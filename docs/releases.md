@@ -7,7 +7,7 @@ The pipeline is **release plumbing only**: it verifies the exact tagged commit (
 offline tests, schema drift, installed-wheel smoke), builds the sdist/wheel, publishes them to
 PyPI with OIDC Trusted Publishing, publishes the thin `@lv24/seo` npm launcher with npm OIDC
 trusted publishing, and publishes `server.json` to the MCP Registry. No long-lived NPM_TOKEN or
-PyPI token exists. Engine `0.17.0` was published on 2026-12-06; `0.16.0` was published on PyPI on 2026-12-04. `0.15.4` was the earlier build (2026-11-20, notes:
+PyPI token exists. Engine `0.18.0` was published on PyPI and MCP Registry on 2026-12-14; npm recovery is separate. Engine `0.17.0` was published on 2026-12-06; `0.16.0` was published on PyPI on 2026-12-04. `0.15.4` was the earlier build (2026-11-20, notes:
 [`releases/0.15.4.md`](releases/0.15.4.md)) on PyPI, npm and the MCP Registry. Desktop `0.9.9` is
 the current desktop release, bundles engine `0.15.3`, requires engine `>= 0.15.3`, adds the
 read-only Indexing automation card and shows OAuth readiness in the Connect card. `0.15.3` was
@@ -38,7 +38,7 @@ release, and `0.5.3` the P0 hardening release.
 | `server.json` (MCP Registry) | this repository | `publish-mcp-registry` job, OIDC, automatic after PyPI | $0 |
 | GHCR image (optional) | disabled job in `release.yml` | not enabled | public container package storage/egress free; build minutes still count |
 
-The proposed 0.18.0 source candidate is described in [draft release notes](releases/0.18.0.md).
+See [0.18.0 release notes](releases/0.18.0.md).
 It is not published merely by merging main. The release tag and registry publication
 are separate, gated operations.
 
@@ -434,3 +434,13 @@ actionlint .github/workflows/release.yml
 
 `mcp-publisher validate server.json` is the authoritative manifest check; a JSON parse only proves
 the file is syntactically valid.
+
+## Recovering a failed npm upload without retagging
+
+If a tagged release qualified its distributions and PyPI succeeded but npm failed, keep the tag and original artifact bytes immutable. After merging a reviewed workflow repair, the repository owner can dispatch the recovery-only mode:
+
+```bash
+gh workflow run release.yml --ref main -f recover_npm_run=49330045717 -f recover_npm_tag=v0.18.0
+```
+
+Use the original tagged run ID and tag for the affected release, before its artifact retention expires. The recovery checks repository, tag SHA, run identity and successful build, verification and PyPI jobs, then downloads the original qualified tarball, verifies its digest and package identity and compares the public PyPI file inventory with the receipt. A version already present on npm is accepted only if its integrity matches those bytes. Any other registry error fails closed. The retry publishes the absolute local archive path using the existing OIDC trusted publisher; it does not rebuild packages, move tags, change versions or retry PyPI/MCP. The recovery workflow commit and original artifact source commit are distinct and recorded.

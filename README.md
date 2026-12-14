@@ -12,7 +12,7 @@
 
 **Free-first SEO control plane for humans and AI agents.** Pull Search Console, Yandex Webmaster and
 Metrika, Bing, CrUX and your own crawl into one local history — then read it as a weekly diff, a
-25-command CLI or a small MCP server. No paid platform, no SERP scraping, no vendor account.
+26-command CLI or a small MCP server. No paid platform, no SERP scraping, no vendor account.
 
 **Docs:** [Architecture](docs/ARCHITECTURE.md) · [Agent entry](AGENTS.md) · [seo.lv24.by](https://seo.lv24.by/)
 
@@ -20,10 +20,10 @@ Metrika, Bing, CrUX and your own crawl into one local history — then read it a
 
 - **Is:** a local Python engine that normalizes six provider APIs into one `ProviderResult` envelope,
   runs a 35-rule crawl, stores both in SQLite and renders comparable weekly reports.
-- **Is:** agent-native — every CLI command accepts `--json`, and the MCP server exposes 13
+- **Is:** agent-native — every CLI command accepts `--json`, and the MCP server exposes 20
   tools, 3 resources and 3 prompts over the same services and the same history.
 - **Is not:** an LLM or a hosted analytics service. There is no server component, no telemetry and
-  no provider data upload; tokens stay in the OS keychain or a local `0600` file.
+  no automatic provider-data upload; optional cloud review sends bounded typed evidence only with explicit consent and selected credentials. Tokens stay in the OS keychain or a local `0600` file.
 - **Is not:** a rank tracker built on scraping. Rank data comes from provider APIs, with the caps
   and limitations they report.
 
@@ -31,8 +31,8 @@ Metrika, Bing, CrUX and your own crawl into one local history — then read it a
 
 | Item | Value |
 |---|---|
-| Version | Source candidate `0.18.0`; published engine `0.17.0` (2026-12-06) |
-| Ship state | Beta; 0.18.0 candidate is not published; [draft release notes](docs/releases/0.18.0.md) |
+| Version | `0.18.0` (PyPI and MCP Registry, 2026-12-14) |
+| Ship state | Beta; PyPI and MCP Registry published; npm launcher recovery pending; [release notes](docs/releases/0.18.0.md) |
 | Visibility | public, Apache-2.0 |
 | Repo | <https://github.com/LevapVeeskela/lv24-seo-optimizer> |
 | Prod | none — local tool; documentation at <https://seo.lv24.by/> |
@@ -92,7 +92,7 @@ Commands and flags live in [docs/cli.md](docs/cli.md); tool inputs, outputs and 
   SMTP/Telegram delivery is content-hash idempotent.
 - **Write gate and secrets.** Provider writes go through plan → confirm token → pending claim →
   provider call → `sent`, shared by CLI and MCP; tokens live in the OS keychain, `0600` files or
-  `LV24_SEO_*` env vars. No LLM and no SaaS in any path.
+  `LV24_SEO_*` env vars. No mandatory LLM or SaaS; optional cloud model review is explicitly gated.
 
 Full design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
 [diagrams](docs/architecture/README.md) · [ADRs](docs/decisions/).
