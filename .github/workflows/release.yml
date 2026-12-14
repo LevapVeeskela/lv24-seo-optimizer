@@ -21,6 +21,14 @@ on:
         description: "Publish server.json to the MCP Registry from this ref (no tag needed)"
         type: boolean
         default: false
+      recover_npm_run:
+        description: "Original successful-build tagged release run ID (npm retry only)"
+        type: string
+        default: ""
+      recover_npm_tag:
+        description: "Existing immutable release tag to recover"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -32,6 +40,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_dispatch' || (inputs.recover_npm_run == '' && inputs.recover_npm_tag == '')
     name: build distributions
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -360,7 +369,7 @@ jobs:
         #     --repository LevapVeeskela/lv24-seo-optimizer --allow-publish
         # A new trust relationship must complete its first publish within 2 days.
         if: steps.exists.outputs.skip != 'true'
-        run: npm publish qualified-release/*.tgz --access public --provenance
+        run: npm publish ./qualified-release/*.tgz --access public --provenance
 
   publish-mcp-registry:
     name: publish to MCP Registry
@@ -431,6 +440,51 @@ jobs:
       - name: Publish
         if: steps.exists.outputs.skip != 'true'
         run: mcp-publisher publish
+
+  recover-npm:
+    name: Recover qualified tagged npm publication
+    if: github.event_name == 'workflow_dispatch' && (inputs.recover_npm_run != '' || inputs.recover_npm_tag != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - name: Check out recovery workflow and tag history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify original tagged release run
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_RUN: ${{ inputs.recover_npm_run }}
+          RELEASE_TAG: ${{ inputs.recover_npm_tag }}
+        run: python3 scripts/recover_npm_release.py run --run "$RELEASE_RUN" --tag "$RELEASE_TAG"
+      - name: Download original qualified artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: qualified-release
+          path: qualified-release/
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.recover_npm_run }}
+      - name: Install Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+      - name: Verify original artifact and published engine
+        id: artifact
+        env:
+          RELEASE_TAG: ${{ inputs.recover_npm_tag }}
+          RELEASE_SHA: ${{ steps.source.outputs.sha }}
+        run: python3 scripts/recover_npm_release.py artifact --tag "$RELEASE_TAG" --sha "$RELEASE_SHA"
+      - name: Publish original qualified tarball with OIDC
+        if: steps.artifact.outputs.skip != 'true'
+        env:
+          NPM_ARTIFACT: ${{ steps.artifact.outputs.path }}
+        run: npm publish "$NPM_ARTIFACT" --access public --provenance
 
   # ---------------------------------------------------------------------------
   # Optional and disabled: GHCR image for Docker/VPS users (WP10.3).
