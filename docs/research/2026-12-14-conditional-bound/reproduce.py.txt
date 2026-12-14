@@ -1,0 +1,49 @@
+"""Exploratory synthetic v2 verdict check; no provider access."""
+import json,random,hashlib,sys
+from datetime import date,timedelta
+from collections import Counter
+from lv24_seo.analysis.experiments import CONFOUNDERS,evaluate_experiment,load_protocol
+from lv24_seo.store.datasets import DatasetIdentity
+from lv24_seo.store.repositories import content_hash
+if sys.flags.optimize:raise RuntimeError("assertions required")
+N=20
+REPS=40
+B=3
+rng=random.Random(2026121407)
+identity=json.loads(json.dumps(DatasetIdentity.gsc("sc-domain:fixture.invalid",("page",)).to_dict()))
+dataset=content_hash(identity)
+pairs=[{"treatment":f"https://fixture.invalid/t/{j}","control":f"https://fixture.invalid/c/{j}"} for j in range(N)]
+raw=json.dumps(dict(version=2,hypothesis="Synthetic conditional bound",dataset_id=dataset,pre1_start="2026-10-01",window_days=7,metric="clicks_per_page_day",direction="increase",mde=2,max_pretrend=0.5,pairs=pairs,stopping_rule="fixed_three_windows_no_early_stop",shared_shock_bound=B)).encode()
+sha=hashlib.sha256(raw).hexdigest()
+p=load_protocol(raw,sha)
+results=[]
+for label,effect,shock_mode,cluster_sd in [("bounded_null",0,"bounded",0),("bounded_gain",5,"bounded",0),("violated_bound_null",0,"violation",0),("bounded_clustered_null",0,"bounded",3)]:
+ counts=Counter()
+ for i in range(REPS):
+  shock=rng.uniform(-B,B) if shock_mode=="bounded" else 5
+  cluster=[rng.gauss(0,cluster_sd) for _ in range(4)]
+  post=[round(7*(effect+shock+cluster[j//5]+rng.gauss(0,2))) for j in range(N)]
+  cols=[]
+  for w in range(3):
+   rows=[]
+   for j,pair in enumerate(pairs):
+    base=350+14*w
+    rows.extend([dict(page=pair["treatment"],clicks=base+(post[j] if w==2 else 0),impressions=2000),dict(page=pair["control"],clicks=base,impressions=2000)])
+   start=date(2026,10,1)+timedelta(days=7*w)
+   meta=dict(fetched_at="2026-12-01T00:00:00Z",row_cap=1000,observed_count=len(rows),truncated=False,response_aggregation="byPage")
+   payload=dict(dataset_id=dataset,start=start.isoformat(),end=(start+timedelta(days=6)).isoformat(),metadata=meta,rows=rows)
+   cols.append(dict(**payload,identity=identity,collection_id=content_hash(payload),coverage="provider_limited",fetched_at=meta["fetched_at"]))
+  data=evaluate_experiment(p,sha,cols,confounders=dict.fromkeys(CONFOUNDERS,"clear"),strict=True)["data"]
+  lo,hi=data["effect_bootstrap95"]
+  sens=data["shared_shock_sensitivity"]
+  a,b=sens["conditional_interval"]
+  assert abs(a-(lo-B))<1e-12 and abs(b-(hi+B))<1e-12
+  assert not sens["bound_estimated"] and not sens["independence_verified"] and not data["automatic_actions_authorized"]
+  if data["verdict"]=="observed_gain_above_mde":assert a>=2 and not data["limitations_reasons"]
+  if data["verdict"]=="observed_gain_below_mde":assert b<2 and not data["limitations_reasons"]
+  counts["raw_coverage"]+=lo<=effect<=hi
+  counts["conditional_coverage"]+=a<=effect<=b
+  counts["raw_lower_ge_mde"]+=lo>=2
+  counts[data["verdict"]]+=1
+ results.append(dict(scenario=label,replicates=REPS,**counts))
+print(json.dumps(dict(seed=2026121407,pairs=N,bound=B,protocol_sha256=sha,results=results,checks="PASS"),sort_keys=True))
