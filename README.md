@@ -32,7 +32,7 @@ Metrika, Bing, CrUX and your own crawl into one local history — then read it a
 | Item | Value |
 |---|---|
 | Version | `0.18.0` (PyPI and MCP Registry, 2026-12-14) |
-| Ship state | Beta; PyPI and MCP Registry published; npm launcher recovery pending; [release notes](docs/releases/0.18.0.md) |
+| Ship state | Beta; PyPI, MCP Registry and npm launcher published; [release notes](docs/releases/0.18.0.md) |
 | Visibility | public, Apache-2.0 |
 | Repo | <https://github.com/LevapVeeskela/lv24-seo-optimizer> |
 | Prod | none — local tool; documentation at <https://seo.lv24.by/> |

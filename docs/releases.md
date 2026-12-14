@@ -7,7 +7,7 @@ The pipeline is **release plumbing only**: it verifies the exact tagged commit (
 offline tests, schema drift, installed-wheel smoke), builds the sdist/wheel, publishes them to
 PyPI with OIDC Trusted Publishing, publishes the thin `@lv24/seo` npm launcher with npm OIDC
 trusted publishing, and publishes `server.json` to the MCP Registry. No long-lived NPM_TOKEN or
-PyPI token exists. Engine `0.18.0` was published on PyPI and MCP Registry on 2026-12-14; npm recovery is separate. Engine `0.17.0` was published on 2026-12-06; `0.16.0` was published on PyPI on 2026-12-04. `0.15.4` was the earlier build (2026-11-20, notes:
+PyPI token exists. Engine `0.18.0` was published on PyPI, MCP Registry and npm on 2026-12-14; the original qualified npm archive was recovered by [workflow 49342963279](https://github.com/LevapVeeskela/lv24-seo-optimizer/actions/runs/49342963279). Engine `0.17.0` was published on 2026-12-06; `0.16.0` was published on PyPI on 2026-12-04. `0.15.4` was the earlier build (2026-11-20, notes:
 [`releases/0.15.4.md`](releases/0.15.4.md)) on PyPI, npm and the MCP Registry. Desktop `0.9.9` is
 the current desktop release, bundles engine `0.15.3`, requires engine `>= 0.15.3`, adds the
 read-only Indexing automation card and shows OAuth readiness in the Connect card. `0.15.3` was
