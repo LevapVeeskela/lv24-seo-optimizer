@@ -1,0 +1,74 @@
+[
+  {
+    "groups": 20,
+    "shock": -3,
+    "exact_nominal": 0.05765819549560547,
+    "exact_guarded": 0.9793052673339844,
+    "fixed_order_production_nominal": 0.05765819549560547,
+    "fixed_order_production_guarded": 0.9793052673339844,
+    "max_endpoint_difference": 0.40000000000000013
+  },
+  {
+    "groups": 20,
+    "shock": 0,
+    "exact_nominal": 0.9586105346679688,
+    "exact_guarded": 0.9999980926513672,
+    "fixed_order_production_nominal": 0.9586105346679688,
+    "fixed_order_production_guarded": 0.9999980926513672,
+    "max_endpoint_difference": 0.40000000000000013
+  },
+  {
+    "groups": 20,
+    "shock": 3,
+    "exact_nominal": 0.05765819549560547,
+    "exact_guarded": 0.9793052673339844,
+    "fixed_order_production_nominal": 0.05765819549560547,
+    "fixed_order_production_guarded": 0.9793052673339844,
+    "max_endpoint_difference": 0.3999999999999999
+  },
+  {
+    "groups": 20,
+    "shock": 5,
+    "exact_nominal": 0.0,
+    "exact_guarded": 0.41190147399902344,
+    "fixed_order_production_nominal": 0.0,
+    "fixed_order_production_guarded": 0.41190147399902344,
+    "max_endpoint_difference": 0.39999999999999947
+  },
+  {
+    "groups": 4,
+    "shock": -3,
+    "exact_nominal": 0.25,
+    "exact_guarded": 0.6875,
+    "fixed_order_production_nominal": 0.25,
+    "fixed_order_production_guarded": 0.6875,
+    "max_endpoint_difference": 0.0
+  },
+  {
+    "groups": 4,
+    "shock": 0,
+    "exact_nominal": 0.375,
+    "exact_guarded": 0.875,
+    "fixed_order_production_nominal": 0.375,
+    "fixed_order_production_guarded": 0.875,
+    "max_endpoint_difference": 0.0
+  },
+  {
+    "groups": 4,
+    "shock": 3,
+    "exact_nominal": 0.25,
+    "exact_guarded": 0.6875,
+    "fixed_order_production_nominal": 0.25,
+    "fixed_order_production_guarded": 0.6875,
+    "max_endpoint_difference": 0.0
+  },
+  {
+    "groups": 4,
+    "shock": 5,
+    "exact_nominal": 0.0,
+    "exact_guarded": 0.3125,
+    "fixed_order_production_nominal": 0.0,
+    "fixed_order_production_guarded": 0.3125,
+    "max_endpoint_difference": 0.0
+  }
+]
