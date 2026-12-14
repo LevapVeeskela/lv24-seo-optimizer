@@ -121,3 +121,12 @@ crawl-snapshot-smoke.py.txt and crawl-snapshot-result.json.
 41 targeted regression tests passed on Windows; browser qualification
 is WSL only. Public-site, native distribution and independent security
 qualification remain open.
+
+
+### Readiness and termination guard regression (2026-12-14)
+
+The parent rejects malformed namespace identifiers before scope verification
+or the start acknowledgement. Offline regression tests also reject a result
+without an approved root document, trailing IPC data and a nonzero worker
+exit. Namespace syntax and worker-reported identity are not independent
+kernel attestation or a substitute for native sandbox qualification.
