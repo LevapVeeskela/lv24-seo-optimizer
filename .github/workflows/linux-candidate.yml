@@ -25,9 +25,9 @@ jobs:
         package: [deb, rpm, appimage]
     timeout-minutes: 60
     env:
-      BACKEND_SHA: dae046960d1e3582f613a9f3b901c6cf64c5b330
-      DESKTOP_SHA: 2e1852bedf837377b0ff33661b1b05d4a054bfb3
-      QUALIFIED_RUN: "48761023492"
+      BACKEND_SHA: 42f110481e5647d9e49050b57d367995051ace9a
+      DESKTOP_SHA: f420aed7eabaa2ec938acf756423c7691c5babc2
+      QUALIFIED_RUN: "49195783647"
       TARGET: x86_64-unknown-linux-gnu
       PACKAGE_KIND: ${{ matrix.package }}
     steps:
