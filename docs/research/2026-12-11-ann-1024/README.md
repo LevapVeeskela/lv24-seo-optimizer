@@ -72,3 +72,15 @@ known positives; alternatives are unjudged. This completed diagnostic
 does not promote ANN, establish expert relevance, or tune thresholds.
 Exact ranking remains the default. The original combined-tag and
 uncheckpointed failures remain part of the research record.
+
+## Windows checkout byte identity
+
+The frozen JSON and Python research scripts in this directory use LF checkout
+via .gitattributes, even when core.autocrlf=true. Use a fresh checkout of the
+revision containing that rule (or re-extract the original Git blobs into a
+separate directory if using a historical revision). Do not rewrite the frozen
+hashes, scripts, corpus or checkpoints to compensate for CRLF conversion.
+The regression test tests/unit/test_frozen_ann_evidence.py checks the original
+protocol, reproducer and verifier SHA-256. A scoring resume also requires the
+original pinned module, model, runtime and local corpus/checkpoint identities;
+this checkout rule alone does not qualify a new scoring environment.
