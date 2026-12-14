@@ -330,6 +330,8 @@ def qualify(output: Path, dist: Path | None, offline: bool) -> None:
             "--no-audit",
             "--no-fund",
             "--no-save",
+            "--prefix",
+            str(target),
             str(tarball),
         ],
         target,

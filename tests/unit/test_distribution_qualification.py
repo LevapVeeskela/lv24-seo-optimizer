@@ -73,6 +73,41 @@ def test_npm_environment_drops_inherited_credentials_and_config(tmp_path, monkey
     assert env["NPM_CONFIG_OFFLINE"] == "true"
 
 
+def test_qualifier_npm_install_uses_explicit_isolated_prefix():
+    """The real qualifier must pin the install root; cwd alone is insufficient on npm 11."""
+    import ast
+
+    source = (ROOT / "scripts/qualify_distributions.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    qualifier = next(
+        node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "qualify"
+    )
+    installs = [
+        call
+        for call in ast.walk(qualifier)
+        if isinstance(call, ast.Call)
+        and isinstance(call.func, ast.Name)
+        and call.func.id == "run"
+        and call.args
+        and isinstance(call.args[0], ast.List)
+        and any(
+            isinstance(arg, ast.Constant) and arg.value == "--no-save" for arg in call.args[0].elts
+        )
+    ]
+    assert len(installs) == 1, "expected exactly one npm install invocation"
+    args = installs[0].args[0].elts
+    prefixes = [
+        i for i, arg in enumerate(args) if isinstance(arg, ast.Constant) and arg.value == "--prefix"
+    ]
+    assert len(prefixes) == 1
+    assert isinstance(args[prefixes[0] + 1], ast.Call) and isinstance(
+        args[prefixes[0] + 1].func, ast.Name
+    )
+    assert args[prefixes[0] + 1].func.id == "str"
+    assert isinstance(args[prefixes[0] + 1].args[0], ast.Name)
+    assert args[prefixes[0] + 1].args[0].id == "target"
+
+
 def _workflow_gate(name):
     source = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
     section = source.split(f"      - name: {name}\n", 1)[1]
