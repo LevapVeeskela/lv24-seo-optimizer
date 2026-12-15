@@ -1,0 +1,58 @@
+# W2 CPU-only software replay preparation (2026-12-15)
+
+Branch: `research/w2-cpu-only-20261215` (separate worktree; **not merged**).
+No browser, GPU, network or provider was used in preparing this worktree.
+
+## Version / release distinction
+
+This is a **proposed post-0.18.1 source change**, not part of the published
+`0.18.1` wheel/sdist/npm or tag `v0.18.1` (`dfbe018`). The verified released
+0.18.1 wheel (SHA-256 `3e6d50f28d81f2fbac1ded0d4cbc953dad6a5a236c75d17b5fca3ba6573e3065`)
+does not contain these launch flags. Do not claim the released wheel has this
+change; a future patch version and separate owner-approved browser qualification
+would be required before any release claim.
+
+## Change
+
+`src/lv24_seo/crawl/render_worker.mjs` now passes an explicit immutable launch
+argument list:
+
+- `--disable-gpu`
+- `--disable-gpu-compositing`
+
+to Playwright `chromium.launch` in addition to `headless: true` and
+`chromiumSandbox: true`. The existing supervisor sandbox is unchanged:
+`systemd-run --user --scope` with memory/swap/tasks/CPU limits,
+`bwrap --unshare-net --unshare-pid --unshare-ipc --unshare-uts`,
+`--cap-drop ALL`, clear environment, fixed 25s deadline and exact-scope cleanup.
+No sandbox flag is weakened.
+
+## Device isolation qualification (offline, no browser)
+
+`render_supervisor._argv` uses `bwrap --dev /dev`, which creates a minimal
+device tmpfs inside the sandbox rather than bind-mounting host `/dev`.
+`device-isolation.py.txt` runs only `/usr/bin/ls -1 /dev` inside the same
+namespace/device flags (no node, Playwright, browser, GPU open or network) and
+fails if `dri` is visible. Run it inside WSL/Linux:
+`python3 docs/research/2026-12-15-w2-cpu-only/device-isolation.py.txt`.
+On the Home WSL Ubuntu guest, host `/dev/dri` exists (card0/renderD128) while
+the sandbox `/dev` contains only null/zero/full/random/urandom/tty/ptmx/pts/shm.
+The regression tests also assert `--dev /dev` with no `/dev/dri` bind and that
+the worker declares both CPU-only flags.
+
+## Remaining gate (not claimed)
+
+This branch does **not** execute Chromium and does not close the post-#161 raw
+browser replay evidence gap. Before a browser replay can be claimed, an owner-
+approved bounded run must:
+
+1. run from this CPU-only worktree with an isolated synthetic fixture only;
+2. check `/dev/dri` is absent inside the actual scope before/after launch and
+   verify launch logs contain both CPU-only flags;
+3. verify zero residual `lv24-seo-replay-*.scope`, bounded elapsed time and
+   zero public/network requests;
+4. capture raw stdout/JSON and exit code, with no public-site/model/provider
+   call, no GPU use and no sandbox weakening.
+
+Until that run, the raw post-#161 WSL Chromium artifact remains missing and
+must not be claimed.

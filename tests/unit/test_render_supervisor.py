@@ -93,6 +93,17 @@ def test_fixed_argv_has_no_network_or_shell_fallback(tmp_path):
     assert "--clearenv" in argv and "--die-with-parent" in argv
     assert "MemorySwapMax=0" in argv and "TimeoutStopSec=2s" in argv
     assert "--no-sandbox" not in argv and "--share-net" not in argv
+    # `--dev /dev` creates a minimal device tmpfs inside bwrap; host /dev/dri
+    # must never be bind-mounted into the replay sandbox.
+    assert argv[argv.index("--dev") + 1] == "/dev"
+    assert not any("/dev/dri" in arg for arg in argv)
+
+
+def test_render_worker_declares_cpu_only_launch_flags():
+    source = rs._WORKER.read_text(encoding="utf-8")
+    assert "--disable-gpu" in source
+    assert "--disable-gpu-compositing" in source
+    assert "args: CPU_ONLY_LAUNCH_ARGS" in source
 
 
 def protocol_setup(

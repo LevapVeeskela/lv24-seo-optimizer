@@ -10,6 +10,9 @@ const MAX_RESOURCE_BYTES = 500000;
 const MAX_RESPONSE_FRAME = 4 * Math.ceil(MAX_RESOURCE_BYTES / 3) + 4096;
 const MAX_REQUEST_FRAME = 8192;
 const VERSION = "159.0.8154.6";
+// Explicit software-only rendering: the bwrap sandbox hides /dev/dri, and these
+// flags keep Chromium from attempting GPU/compositor acceleration inside it.
+const CPU_ONLY_LAUNCH_ARGS = Object.freeze(["--disable-gpu", "--disable-gpu-compositing"]);
 let sequence = 0;
 let refused = false;
 
@@ -75,7 +78,12 @@ function request(req, page) {
 }
 
 check(require("playwright/package.json").version === "1.65.1");
-const browser = await chromium.launch({ headless: true, chromiumSandbox: true, timeout: 8000 });
+const browser = await chromium.launch({
+  headless: true,
+  chromiumSandbox: true,
+  timeout: 8000,
+  args: CPU_ONLY_LAUNCH_ARGS,
+});
 let dom;
 try {
   check(browser.version() === VERSION);
