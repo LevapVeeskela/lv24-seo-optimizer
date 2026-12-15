@@ -1,6 +1,6 @@
 # W2 CPU-only software replay preparation (2026-12-15)
 
-Branch: `research/w2-cpu-only-20261215` (separate worktree; **not merged**).
+Branch: `fix/w2-cpu-only-flags-20261215` (separate worktree; **not merged**).
 No browser, GPU, network or provider was used in preparing this worktree.
 
 ## Version / release distinction
@@ -39,6 +39,22 @@ On the Home WSL Ubuntu guest, host `/dev/dri` exists (card0/renderD128) while
 the sandbox `/dev` contains only null/zero/full/random/urandom/tty/ptmx/pts/shm.
 The regression tests also assert `--dev /dev` with no `/dev/dri` bind and that
 the worker declares both CPU-only flags.
+
+## Synthetic worker VM probe (no browser, not Chromium evidence)
+
+`worker-mock-probe.cjs` loads the actual `render_worker.mjs` through Node VM
+synthetic modules, never Playwright/browser. It checks the actual launch object
+(including CPU-only args), package/version guards, launch failure, bad start
+ack, crash refusal, context/page cleanup and result hash. Run from the repo
+root:
+
+```bash
+node --experimental-vm-modules docs/research/2026-12-15-w2-cpu-only/worker-mock-probe.cjs
+```
+
+Expected: `WORKER_MOCK_PASS 6/6` and `source_sha256=...` for this source. This is
+a synthetic module test, **not** Chromium/browser/GPU/network evidence; it does
+not close the raw post-#161 browser replay artifact gap.
 
 ## Remaining gate (not claimed)
 
