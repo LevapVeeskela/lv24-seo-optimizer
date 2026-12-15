@@ -1,0 +1,67 @@
+"""Deterministic W3 order-variation diagnostic; synthetic only, offline.
+
+Run from a checkout in the existing environment and compare stdout JSON with
+result.json (ignore formatting/elapsed time). No providers, network or writes.
+"""
+
+import hashlib
+import json
+import math
+import random
+from fractions import Fraction
+from importlib.metadata import version
+from pathlib import Path
+
+import lv24_seo.analysis.experiments as mod
+from lv24_seo.analysis.experiments import _interval
+
+SEED = 20261215011
+N = 20
+CALLS = 12 * 4 * (21 + 5)
+rng = random.Random(SEED)
+results = []
+for groups in (20, 4):
+    for shock in (-3, 0, 3, 5):
+        samples = []
+        endpoints = set()
+        for repeat in range(12):
+            nominal = guarded = Fraction(0)
+            for j in range(groups + 1):
+                k = j * (20 // groups)
+                values = [-4.0 + shock] * (20 - k) + [4.0 + shock] * k
+                if repeat:
+                    rng.shuffle(values)
+                lo, hi = _interval(values)
+                if not lo <= hi:
+                    raise RuntimeError("reversed interval")
+                weight = Fraction(math.comb(groups, j), 2**groups)
+                nominal += weight * (lo <= 0 <= hi)
+                guarded += weight * (lo - 3 <= 0 <= hi + 3)
+                endpoints.add((k, lo, hi))
+            if guarded < nominal:
+                raise RuntimeError("coverage nesting failed")
+            samples.append([float(nominal), float(guarded)])
+        results.append(
+            dict(
+                groups=groups,
+                shock=shock,
+                fixed_order=samples[0],
+                nominal_range=[min(x[0] for x in samples), max(x[0] for x in samples)],
+                guarded_range=[min(x[1] for x in samples), max(x[1] for x in samples)],
+                different_coverage_orders=sum(x != samples[0] for x in samples[1:]),
+                endpoint_variants=len(endpoints),
+                samples=samples,
+            )
+        )
+receipt = dict(
+    protocol=(
+        "12 orders per cell, sorted baseline plus 11 deterministic random permutations per count; "
+        "exact binomial weights, production percentile interval, synthetic only"
+    ),
+    seed=SEED,
+    engine_version=version("lv24-seo"),
+    source_sha256=hashlib.sha256(Path(mod.__file__).read_bytes()).hexdigest(),
+    calls=CALLS,
+    result=results,
+)
+print(json.dumps(receipt, indent=2))
