@@ -7,10 +7,10 @@ const root = 'https://fixture.invalid/';
 const body = '<html>fixture</html>';
 const csp = "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'; connect-src 'none'; object-src 'none'";
 const good = {'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':csp};
-function frame(x) {const b=Buffer.from(JSON.stringify(x));const h=Buffer.alloc(4);h.writeUInt32BE(b.length);return Buffer.concat([h,b]);}
-async function run(headers, responsePatch = {}, chunk = Infinity, kind = 'document') {
+function frameRaw(x) {const b=Buffer.from(x);const h=Buffer.alloc(4);h.writeUInt32BE(b.length);return Buffer.concat([h,b]);}
+async function run(headers, responsePatch = {}, chunk = Infinity, kind = 'document', wire = x => x) {
   const response={version:1,id:1,reason:'approved',response:{headers,body_base64:Buffer.from(body).toString('base64')},...responsePatch};
-  const input=Buffer.concat([frame({version:1,kind:'start'}),frame(response)]);
+  const input=Buffer.concat([frameRaw(JSON.stringify({version:1,kind:'start'})),frameRaw(wire(JSON.stringify(response)))]);
   let offset=0, route, fulfilled=0, aborted=0, closed=0, contextClosed=0;
   const out=[];
   const ctx=vm.createContext({Buffer,process:{argv:['node','worker',root]}});
@@ -43,5 +43,13 @@ async function run(headers, responsePatch = {}, chunk = Infinity, kind = 'docume
     ['script MIME in stylesheet',{...good,'Content-Type':'text/javascript; charset=utf-8'},false,{},Infinity,'stylesheet'],
     ['unexpected resource kind',good,false,{},Infinity,'image']
   );
-  let failures=0;for(const [name,headers,expected,patch,chunk,kind] of cases){let observed;try{observed=await run(headers,patch,chunk,kind)}catch(error){console.log(JSON.stringify({name,expected,pass:false,error:String(error)}));failures++;continue}const ok=expected?observed.fulfilled===1&&observed.aborted===0&&!observed.rejected&&observed.result:observed.fulfilled===0&&observed.aborted===1&&observed.rejected&&!observed.result;console.log(JSON.stringify({name,expected,observed,pass:ok}));if(!ok)failures++;}console.log(`${cases.length-failures}/${cases.length} PASS`);process.exitCode=failures?1:0;
+  cases.push(
+    ['duplicate version',good,false,{},Infinity,'document',x=>x.replace('"version":1','"version":0,"version":1')],
+    ['duplicate response id',good,false,{},Infinity,'document',x=>x.replace('"id":1','"id":2,"id":1')],
+    ['duplicate header',good,false,{},Infinity,'document',x=>x.replace('"Cache-Control":"no-store"','"Cache-Control":"public","Cache-Control":"no-store"')],
+    ['duplicate body',good,false,{},Infinity,'document',x=>x.replace('"body_base64":','"body_base64":"QQ==","body_base64":')],
+    ['noncanonical version number',good,false,{},Infinity,'document',x=>x.replace('"version":1','"version":1.0')],
+    ['noncanonical whitespace',good,false,{},Infinity,'document',x=>' '+x]
+  );
+  let failures=0;for(const [name,headers,expected,patch,chunk,kind,wire] of cases){let observed;try{observed=await run(headers,patch,chunk,kind,wire)}catch(error){console.log(JSON.stringify({name,expected,pass:false,error:String(error)}));failures++;continue}const ok=expected?observed.fulfilled===1&&observed.aborted===0&&!observed.rejected&&observed.result:observed.fulfilled===0&&observed.aborted===1&&observed.rejected&&!observed.result;console.log(JSON.stringify({name,expected,observed,pass:ok}));if(!ok)failures++;}console.log(`${cases.length-failures}/${cases.length} PASS`);process.exitCode=failures?1:0;
 })().catch(e=>{console.error(e);process.exitCode=1});

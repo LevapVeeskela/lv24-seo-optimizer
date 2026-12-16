@@ -58,7 +58,13 @@ function sendJson(value) {
 function readJson() {
   const size = readExact(4).readUInt32BE();
   check(size > 0 && size <= MAX_RESPONSE_FRAME);
-  return JSON.parse(readExact(size).toString("utf8"));
+  // The supervisor and ReplaySession emit compact JSON with ASCII-only
+  // keys and values. Require that exact wire form before schema validation:
+  // JSON.parse collapses duplicate keys; UTF-8 decoding may replace bad bytes.
+  const raw = readExact(size);
+  const value = JSON.parse(raw.toString("utf8"));
+  check(raw.equals(Buffer.from(JSON.stringify(value), "utf8")));
+  return value;
 }
 function exactKeys(value, keys) {
   return value !== null && typeof value === "object" &&

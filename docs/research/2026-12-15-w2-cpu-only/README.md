@@ -69,7 +69,7 @@ Run from the repository root:
 node --experimental-vm-modules tests/node/worker-header-keys-probe.cjs
 ```
 
-Expected: `24/24 PASS` (including fragmented I/O, exact resource size limit,
+Expected: `30/30 PASS` (including fragmented I/O, exact resource size limit,
 over-limit, empty and noncanonical Base64). Both probes are now mandatory in the
 existing npm CI job; moving them under tests/ ensures changes trigger CI.
 The original delimiter-joined key comparison accepted
@@ -100,3 +100,12 @@ approved bounded run must:
 
 Until that run, the raw post-#161 WSL Chromium artifact remains missing and
 must not be claimed.
+
+## Canonical IPC response wire format (offline)
+
+The supervisor start frame and ReplaySession responses use compact JSON with
+ASCII-only keys and values. The worker requires exact JSON round-trip bytes
+before checking the schema, rejecting duplicate keys (including nested headers
+and body), alternate number spellings and extra whitespace. The synthetic
+protocol probe covers six additional negative cases; this is not browser or
+external exploit evidence.
