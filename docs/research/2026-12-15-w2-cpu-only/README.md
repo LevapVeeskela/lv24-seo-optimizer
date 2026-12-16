@@ -31,14 +31,19 @@ No sandbox flag is weakened.
 
 `render_supervisor._argv` uses `bwrap --dev /dev`, which creates a minimal
 device tmpfs inside the sandbox rather than bind-mounting host `/dev`.
-`device-isolation.py.txt` runs only `/usr/bin/ls -1 /dev` inside the same
-namespace/device flags (no node, Playwright, browser, GPU open or network) and
-fails if `dri` is visible. Run it inside WSL/Linux:
+The standalone `device-isolation.py.txt` uses the same device/namespace
+prefix and a cleared environment. It runs only Python's JSON directory
+inventory inside bwrap, with a 15-second timeout. It requires the exact
+14-name minimal device set (including standard symlinks); unexpected,
+missing or duplicate names, malformed output, stderr and command failure
+all reject the preflight. This replaces the earlier DRM-only check.
+Run inside WSL/Linux only as part of an authorized qualification:
+
 `python3 docs/research/2026-12-15-w2-cpu-only/device-isolation.py.txt`.
-On the Home WSL Ubuntu guest, host `/dev/dri` exists (card0/renderD128) while
-the sandbox `/dev` contains only null/zero/full/random/urandom/tty/ptmx/pts/shm.
-The regression tests also assert `--dev /dev` with no `/dev/dri` bind and that
-the worker declares both CPU-only flags.
+
+The standalone inventory is not a check inside the actual replay process
+and does not prove runtime GPU non-use. The tests mock subprocess and verify
+the namespace prefix against the actual supervisor argv.
 
 ## Synthetic worker VM probe (no browser, not Chromium evidence)
 
@@ -63,7 +68,7 @@ browser replay evidence gap. Before a browser replay can be claimed, an owner-
 approved bounded run must:
 
 1. run from this CPU-only worktree with an isolated synthetic fixture only;
-2. check `/dev/dri` is absent inside the actual scope before/after launch and
+2. verify the exact device inventory inside the actual scope before/after launch and
    verify launch logs contain both CPU-only flags;
 3. verify zero residual `lv24-seo-replay-*.scope`, bounded elapsed time and
    zero public/network requests;

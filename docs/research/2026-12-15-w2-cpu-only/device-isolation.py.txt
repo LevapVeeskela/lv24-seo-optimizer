@@ -1,29 +1,100 @@
-"""Read-only W2 device-isolation check; run inside Linux/WSL, no browser/GPU/network.
-
-Uses the same bwrap --dev /dev namespace flags as render_supervisor._argv and
-only lists /dev. Fails if the host DRM device directory is visible inside.
+"""Strict synthetic-replay device inventory gate; no browser launch.
+Run in Linux/WSL only after required authorization. Tests mock subprocess.
+This standalone namespace preflight is not proof of actual browser GPU non-use.
 """
+
+import json
 import subprocess
 import sys
 
+EXPECTED = frozenset(
+    [
+        "core",
+        "fd",
+        "full",
+        "null",
+        "ptmx",
+        "pts",
+        "random",
+        "shm",
+        "stderr",
+        "stdin",
+        "stdout",
+        "tty",
+        "urandom",
+        "zero",
+    ]
+)
+
+
+def validate_inventory(raw):
+    names = json.loads(raw)
+    if type(names) is not list or any(type(n) is not str for n in names):
+        raise ValueError("expected JSON array of device names")
+    if len(names) != len(EXPECTED) or set(names) != EXPECTED:
+        raise ValueError("unexpected, missing or duplicate device names")
+    return sorted(names)
+
+
 cmd = [
     "/usr/bin/bwrap",
-    "--unshare-net", "--unshare-pid", "--unshare-ipc", "--unshare-uts",
-    "--die-with-parent", "--new-session", "--cap-drop", "ALL",
-    "--ro-bind", "/usr", "/usr",
-    "--ro-bind", "/lib", "/lib",
-    "--ro-bind", "/lib64", "/lib64",
-    "--ro-bind", "/etc/fonts", "/etc/fonts",
-    "--ro-bind", "/etc/ld.so.cache", "/etc/ld.so.cache",
-    "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
-    "/usr/bin/ls", "-1", "/dev",
+    "--unshare-net",
+    "--unshare-pid",
+    "--unshare-ipc",
+    "--unshare-uts",
+    "--die-with-parent",
+    "--new-session",
+    "--cap-drop",
+    "ALL",
+    "--ro-bind",
+    "/usr",
+    "/usr",
+    "--ro-bind",
+    "/lib",
+    "/lib",
+    "--ro-bind",
+    "/lib64",
+    "/lib64",
+    "--ro-bind",
+    "/etc/fonts",
+    "/etc/fonts",
+    "--ro-bind",
+    "/etc/ld.so.cache",
+    "/etc/ld.so.cache",
+    "--proc",
+    "/proc",
+    "--dev",
+    "/dev",
+    "--tmpfs",
+    "/tmp",  # noqa: S108 - private sandbox tmpfs
+    "--clearenv",
+    "--setenv",
+    "PATH",
+    "/usr/bin:/bin",
+    "--setenv",
+    "HOME",
+    "/tmp",  # noqa: S108 - private sandbox tmpfs
+    "--chdir",
+    "/tmp",  # noqa: S108 - private sandbox tmpfs
+    "/usr/bin/python3",
+    "-I",
+    "-S",
+    "-c",
+    'import os,json; print(json.dumps(os.listdir("/dev")))',
 ]
-result = subprocess.run(cmd, capture_output=True, text=True)
-print(result.stdout, end="")
-if result.returncode != 0:
-    print(result.stderr, file=sys.stderr, end="")
-    raise SystemExit(result.returncode)
-if "dri" in set(result.stdout.split()):
-    print("FAIL: /dev/dri visible inside replay sandbox", file=sys.stderr)
-    raise SystemExit(1)
-print("PASS: /dev/dri absent inside replay sandbox")
+
+
+def main():
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=15)  # noqa: S603 - fixed argv
+        if result.returncode or result.stderr:
+            raise ValueError("namespace inventory command failed or emitted stderr")
+        print(json.dumps({"ok": True, "names": validate_inventory(result.stdout)}))
+        return 0
+    except (ValueError, OSError, subprocess.TimeoutExpired) as exc:
+        print("FAIL: " + type(exc).__name__, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
