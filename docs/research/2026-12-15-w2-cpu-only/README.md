@@ -69,7 +69,7 @@ Run from the repository root:
 node --experimental-vm-modules tests/node/worker-header-keys-probe.cjs
 ```
 
-Expected: `30/30 PASS` (including fragmented I/O, exact resource size limit,
+Expected: `44/44 PASS` (including fragmented I/O, exact resource size limit,
 over-limit, empty and noncanonical Base64). Both probes are now mandatory in the
 existing npm CI job; moving them under tests/ ensures changes trigger CI.
 The original delimiter-joined key comparison accepted
@@ -109,3 +109,5 @@ before checking the schema, rejecting duplicate keys (including nested headers
 and body), alternate number spellings and extra whitespace. The synthetic
 protocol probe covers six additional negative cases; this is not browser or
 external exploit evidence.
+
+Additional negative frame controls cover response ID/version and schema drift, explicit refusal, malformed UTF-8, empty/oversized frames, truncated JSON, incomplete IPC length/payload, and non-object JSON. All must abort the route, close the browser/context mocks, and emit no result.
