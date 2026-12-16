@@ -61,6 +61,20 @@ Expected: `WORKER_MOCK_PASS 6/6` and `source_sha256=...` for this source. This i
 a synthetic module test, **not** Chromium/browser/GPU/network evidence; it does
 not close the raw post-#161 browser replay artifact gap.
 
+## Exact response header key regression (offline)
+
+Run from the repository root:
+
+```bash
+node --experimental-vm-modules docs/research/2026-12-15-w2-cpu-only/worker-header-keys-probe.cjs
+```
+
+Expected: `8/8 PASS`. The original delimiter-joined key comparison accepted
+three malformed header maps (5/8 PASS). Compare key counts and own-property
+membership instead. The synthetic worker probe checks route rejection, no
+result frame, and browser/context mock cleanup for invalid responses. This is
+not real browser evidence or proof of an exploitable external input path.
+
 ## Remaining gate (not claimed)
 
 This branch does **not** execute Chromium and does not close the post-#161 raw

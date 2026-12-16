@@ -53,7 +53,8 @@ function readJson() {
 }
 function exactKeys(value, keys) {
   return value !== null && typeof value === "object" &&
-    !Array.isArray(value) && Object.keys(value).sort().join(",") === keys.slice().sort().join(",");
+    !Array.isArray(value) && Object.keys(value).length === keys.length &&
+    keys.every(key => Object.hasOwn(value, key));
 }
 function request(req, page) {
   const id = ++sequence;
