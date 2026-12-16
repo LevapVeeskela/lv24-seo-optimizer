@@ -1,8 +1,8 @@
 # Quickstart
 
-Applies to the published 0.18.1 CLI (`lv24-seo <command> --help` is the authority when in doubt); the
-list has 26 top-level commands (19 groups + 7 commands). `0.18.1` is the latest published engine
-(2026-12-14), and desktop `0.9.9` bundles engine `0.15.3`.
+Applies to the published 0.18.2 CLI (`lv24-seo <command> --help` is the authority when in doubt); the
+list has 26 top-level commands (19 groups + 7 commands). `0.18.2` is the latest published engine
+(2026-12-16), and desktop `0.10.0` bundles engine `0.18.0`.
 
 ## 1. Install
 

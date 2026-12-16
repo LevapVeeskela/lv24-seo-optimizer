@@ -31,8 +31,8 @@ Metrika, Bing, CrUX and your own crawl into one local history — then read it a
 
 | Item | Value |
 |---|---|
-| Version | `0.18.1` (PyPI, MCP Registry and npm, 2026-12-14) |
-| Ship state | Beta; PyPI, MCP Registry and npm launcher published; [release notes](docs/releases/0.18.1.md) · [GitHub release](https://github.com/LevapVeeskela/lv24-seo-optimizer/releases/tag/v0.18.1) |
+| Version | `0.18.2` (PyPI, MCP Registry and npm, 2026-12-16) |
+| Ship state | Beta; PyPI, MCP Registry and npm launcher published; [release notes](docs/releases/0.18.2.md) · [GitHub release](https://github.com/LevapVeeskela/lv24-seo-optimizer/releases/tag/v0.18.2) |
 | Visibility | public, Apache-2.0 |
 | Repo | <https://github.com/LevapVeeskela/lv24-seo-optimizer> |
 | Prod | none — local tool; documentation at <https://seo.lv24.by/> |
