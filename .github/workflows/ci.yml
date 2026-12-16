@@ -169,6 +169,12 @@ jobs:
         run: node --check bin/lv24-seo.js
       - name: Launcher tests (offline)
         run: node --test test/launcher.test.js
+      - name: Restricted replay worker regressions (synthetic, offline)
+        working-directory: .
+        timeout-minutes: 1
+        run: |
+          node --experimental-vm-modules tests/node/worker-mock-probe.cjs
+          node --experimental-vm-modules tests/node/worker-header-keys-probe.cjs
       - name: Package contents
         run: npm pack --dry-run
 

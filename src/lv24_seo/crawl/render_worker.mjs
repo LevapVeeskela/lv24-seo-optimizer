@@ -10,6 +10,18 @@ const MAX_RESOURCE_BYTES = 500000;
 const MAX_RESPONSE_FRAME = 4 * Math.ceil(MAX_RESOURCE_BYTES / 3) + 4096;
 const MAX_REQUEST_FRAME = 8192;
 const VERSION = "159.0.8154.6";
+// Match the canonical headers emitted by ReplayResponse.headers in render_broker.py.
+const REPLAY_CSP = "default-src 'none'; script-src 'self' 'unsafe-inline'; " +
+  "style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; " +
+  "frame-src 'none'; worker-src 'none'; connect-src 'none'; object-src 'none'";
+const REPLAY_MIME = Object.freeze({
+  document: ["text/html; charset=utf-8"],
+  script: ["application/javascript; charset=utf-8", "text/javascript; charset=utf-8"],
+  stylesheet: ["text/css; charset=utf-8"],
+});
+// Explicit software-only rendering: the bwrap sandbox hides /dev/dri, and these
+// flags keep Chromium from attempting GPU/compositor acceleration inside it.
+const CPU_ONLY_LAUNCH_ARGS = Object.freeze(["--disable-gpu", "--disable-gpu-compositing"]);
 let sequence = 0;
 let refused = false;
 
@@ -46,17 +58,25 @@ function sendJson(value) {
 function readJson() {
   const size = readExact(4).readUInt32BE();
   check(size > 0 && size <= MAX_RESPONSE_FRAME);
-  return JSON.parse(readExact(size).toString("utf8"));
+  // The supervisor and ReplaySession emit compact JSON with ASCII-only
+  // keys and values. Require that exact wire form before schema validation:
+  // JSON.parse collapses duplicate keys; UTF-8 decoding may replace bad bytes.
+  const raw = readExact(size);
+  const value = JSON.parse(raw.toString("utf8"));
+  check(raw.equals(Buffer.from(JSON.stringify(value), "utf8")));
+  return value;
 }
 function exactKeys(value, keys) {
   return value !== null && typeof value === "object" &&
-    !Array.isArray(value) && Object.keys(value).sort().join(",") === keys.slice().sort().join(",");
+    !Array.isArray(value) && Object.keys(value).length === keys.length &&
+    keys.every(key => Object.hasOwn(value, key));
 }
 function request(req, page) {
   const id = ++sequence;
+  const resourceType = req.resourceType();
   check(id <= 64);
   sendJson({ version: 1, id, method: req.method(), url: req.url(),
-    resource_type: req.resourceType(), main_frame: req.frame() === page.mainFrame(),
+    resource_type: resourceType, main_frame: req.frame() === page.mainFrame(),
     navigation: req.isNavigationRequest() });
   const result = readJson();
   check(exactKeys(result, ["version", "id", "reason", "response"]) &&
@@ -68,6 +88,11 @@ function request(req, page) {
   check(exactKeys(headers, ["Content-Type", "Cache-Control", "X-Content-Type-Options",
     "Content-Security-Policy"]) && Object.values(headers).every(x => typeof x === "string") &&
     typeof body_base64 === "string");
+  check(Object.hasOwn(REPLAY_MIME, resourceType) &&
+    REPLAY_MIME[resourceType].includes(headers["Content-Type"]) &&
+    headers["Cache-Control"] === "no-store" &&
+    headers["X-Content-Type-Options"] === "nosniff" &&
+    headers["Content-Security-Policy"] === REPLAY_CSP);
   const body = Buffer.from(body_base64, "base64");
   check(body.length > 0 && body.length <= MAX_RESOURCE_BYTES &&
     body.toString("base64") === body_base64);
@@ -75,7 +100,12 @@ function request(req, page) {
 }
 
 check(require("playwright/package.json").version === "1.65.1");
-const browser = await chromium.launch({ headless: true, chromiumSandbox: true, timeout: 8000 });
+const browser = await chromium.launch({
+  headless: true,
+  chromiumSandbox: true,
+  timeout: 8000,
+  args: CPU_ONLY_LAUNCH_ARGS,
+});
 let dom;
 try {
   check(browser.version() === VERSION);
