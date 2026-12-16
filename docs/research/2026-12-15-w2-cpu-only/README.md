@@ -69,7 +69,7 @@ Run from the repository root:
 node --experimental-vm-modules tests/node/worker-header-keys-probe.cjs
 ```
 
-Expected: `13/13 PASS` (including fragmented I/O, exact resource size limit,
+Expected: `24/24 PASS` (including fragmented I/O, exact resource size limit,
 over-limit, empty and noncanonical Base64). Both probes are now mandatory in the
 existing npm CI job; moving them under tests/ ensures changes trigger CI.
 The original delimiter-joined key comparison accepted
@@ -77,6 +77,12 @@ three malformed header maps (5/8 PASS). Compare key counts and own-property
 membership instead. The synthetic worker probe checks route rejection, no
 result frame, and browser/context mock cleanup for invalid responses. This is
 not real browser evidence or proof of an exploitable external input path.
+The response must also match the broker's canonical MIME/UTF-8, cache, nosniff
+and CSP values for the requested resource type. Eight malformed synthetic
+responses previously passed; all are now rejected, with positive controls
+for document, both JavaScript MIME types and stylesheet responses. This is
+an independent worker-side check of the trusted broker contract, not evidence
+of an externally reachable attack or runtime GPU non-use.
 
 ## Remaining gate (not claimed)
 
