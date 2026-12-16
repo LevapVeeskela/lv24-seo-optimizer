@@ -20,7 +20,7 @@ into the unpinned (`latest`) lookup.
 
 ## Status
 
-Beta. The published `@lv24/seo 0.18.1` pins engine `0.18.1` (2026-12-14). The engine exposes 20 MCP tools, three resources and three prompts, with distinct local-state and provider-write gates, and 26 top-level CLI commands. Recent additions:
+Beta. The published `@lv24/seo 0.18.1` pins engine `0.18.1` (2026-12-14); the source patch candidate `0.18.2` is not yet published. The engine exposes 20 MCP tools, three resources and three prompts, with distinct local-state and provider-write gates, and 26 top-level CLI commands. Recent additions:
 
 * **Full-platform read depth** — GSC URL Inspection, sitemap list/get and filtered search analytics;
   Yandex events/sitemaps/history/samples and a gated recrawl queue; organic Metrika pages, goals,

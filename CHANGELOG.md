@@ -5,6 +5,11 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.18.2] - candidate
+
+* Harden isolated Chromium replay with explicit CPU-only launch flags (`--disable-gpu`, `--disable-gpu-compositing`), strict exact device inventory checks, canonical replay response headers/frames and mandatory Node synthetic worker probes (PR #166). Actual bounded offline WSL replay passed synthetic 2-capture checks with zero parent HTTP requests and zero residual scopes; no public-site rendering, default activation or native-distribution qualification is claimed.
+* Keep SQLite schema 17, CLI/MCP interfaces, provider quotas, confirmation gates and write behavior unchanged. See [patch release notes](docs/releases/0.18.2.md).
+
 ## [0.18.1] - 2026-12-14
 
 Published on PyPI, MCP Registry and npm. See [release notes](docs/releases/0.18.1.md).
