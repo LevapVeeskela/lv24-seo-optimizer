@@ -54,7 +54,7 @@ ack, crash refusal, context/page cleanup and result hash. Run from the repo
 root:
 
 ```bash
-node --experimental-vm-modules docs/research/2026-12-15-w2-cpu-only/worker-mock-probe.cjs
+node --experimental-vm-modules tests/node/worker-mock-probe.cjs
 ```
 
 Expected: `WORKER_MOCK_PASS 6/6` and `source_sha256=...` for this source. This is
@@ -66,10 +66,13 @@ not close the raw post-#161 browser replay artifact gap.
 Run from the repository root:
 
 ```bash
-node --experimental-vm-modules docs/research/2026-12-15-w2-cpu-only/worker-header-keys-probe.cjs
+node --experimental-vm-modules tests/node/worker-header-keys-probe.cjs
 ```
 
-Expected: `8/8 PASS`. The original delimiter-joined key comparison accepted
+Expected: `13/13 PASS` (including fragmented I/O, exact resource size limit,
+over-limit, empty and noncanonical Base64). Both probes are now mandatory in the
+existing npm CI job; moving them under tests/ ensures changes trigger CI.
+The original delimiter-joined key comparison accepted
 three malformed header maps (5/8 PASS). Compare key counts and own-property
 membership instead. The synthetic worker probe checks route rejection, no
 result frame, and browser/context mock cleanup for invalid responses. This is
